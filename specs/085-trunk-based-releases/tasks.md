@@ -199,3 +199,15 @@ Task: "Update .changeset/config.json baseBranch"
 ## Phase 9: Convergence
 
 - [x] T031 Add pre-mutation detection in `.github/workflows/release.yml` for any open `chore/version-v*` pull request targeting the selected release branch and skip all version mutation/branch/PR creation when one exists per FR-010 (partial)
+
+---
+
+## Phase 10: Review Hardening
+
+- [x] T032 Exclude the running release-preparation check by its displayed/name variants and keep check-run output outside the committed workspace in `.github/workflows/release.yml`
+- [x] T033 Validate pre-bump and post-bump version/tag consistency, including patch-line membership, before remote mutation in `.github/workflows/release.yml`
+- [x] T034 Correct push-branch detection and patch-line membership validation in `.github/workflows/release-publish.yml`
+- [x] T035 Lowercase GHCR image coordinates and serialize release publication globally in `.github/workflows/release-publish.yml`
+- [x] T036 Make `scripts/trunk-branch-settings.sh` convergent by clearing branch-ruleset bypass actors and deleting obsolete two-branch rulesets after replacement design
+- [x] T037 Rebuild production docs for API-created tags and fail closed when no stable release tag exists in `.github/workflows/docs.yml`
+- [x] T038 Document patch-line workflow backporting and migration PR check timing in `docs/branching-and-releasing.md` and `specs/085-trunk-based-releases/quickstart.md`
