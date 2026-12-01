@@ -101,7 +101,8 @@
 | [ADR-028](./adrs/ADR-028-deployment-docker-compose-only-for-v1.md)             | Deployment: Docker Compose only for v1; Amendment 1 — `agent` service builds `Dockerfile.agent` with the stack but starts 0 replicas (ADR-116) |
 | [ADR-029](./adrs/ADR-029-testing-shared-importer-harness-integration-tests.md) | Testing: shared importer harness + integration tests; Amendment 1 — per-spec Playwright coverage (post-v1 E2E deferral ended) |
 | [ADR-030](./adrs/ADR-030-documentation-readme-docs-folder-markdown-only.md)    | Documentation: README + docs/ folder, Markdown only                                                                                            |
-| [ADR-031](./adrs/ADR-031-ci-cd-github-actions-changesets.md)                   | CI/CD: GitHub Actions + changesets                                                                                                             |
+| [ADR-031](./adrs/ADR-031-ci-cd-github-actions-changesets.md)                   | CI/CD: GitHub Actions + changesets; amended by ADR-134 — changesets feed approval-gated tag/GHCR/GitHub Release publication, not npm publication                            |
+| [ADR-134](./adrs/ADR-134-trunk-based-branching-and-tag-releases.md)             | Trunk-based branching and tag releases: `main` trunk, immutable `v*` artifacts, exceptional `release/X.Y` patch lines, production-environment approval, split release GitHub Apps (amends ADR-031; supersedes spec-084 branching model) |
 | [ADR-032](./adrs/ADR-032-observability-full.md)                                | Observability: full (Pino + Prometheus + OpenTelemetry)                                                                                        |
 
 ### Session 2 — Architecture (Q1–Q51)
