@@ -10,7 +10,7 @@ Never paste private keys into chat, issues, logs, or files in the repository.
 
 ## Prerequisites
 
-- Migration PR `085-trunk-based-releases` is open against `develop` and green.
+- Migration PR `085-trunk-based-releases` is open against `develop`. It may not have checks yet because the migration intentionally moves PR triggers to `main`/`release/**`; required green validation happens after retargeting to `main`.
 - You have repository admin access.
 - `gh` CLI is authenticated as the owner/admin.
 - Merges are frozen: no contributor or agent merges anything during cutover.
