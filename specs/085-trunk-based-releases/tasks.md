@@ -214,3 +214,4 @@ Task: "Update .changeset/config.json baseBranch"
 - [x] T039 Add an owner credential-setup wizard that configures the release app IDs/secrets and production environment without exposing private-key contents in `specs/085-trunk-based-releases/owner-setup-wizard.sh`
 - [x] T040 Remove dependency-cache use from dynamic multi-ref docs builds so GitHub Actions cache-poisoning analysis passes in `.github/workflows/docs.yml`
 - [x] T041 Remove manual dispatch from dynamic-ref docs publishing so externally triggerable runs cannot execute tag-resolved documentation code in `.github/workflows/docs.yml`
+- [x] T042 Mention the trunk-release spec in the shipped roadmap so the docs oracle passes in `docs/roadmap.md`
