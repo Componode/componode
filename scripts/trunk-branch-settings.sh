@@ -23,15 +23,6 @@ gh api -X PATCH "repos/${REPO}" \
   -F allow_rebase_merge=false \
   -F allow_auto_merge=false >/dev/null
 
-# Remove legacy branch-protection API settings after moving enforcement into
-# rulesets. If left in place, stale required contexts can conflict with the
-# trunk ruleset even though the old repository rulesets themselves are disabled.
-if gh api "repos/${REPO}/branches/main/protection" >/dev/null 2>&1; then
-  gh api -X DELETE "repos/${REPO}/branches/main/protection" >/dev/null
-  echo "removed legacy branch protection: main"
-else
-  echo "no legacy branch protection present: main"
-fi
 
 upsert_ruleset() {
   local name="$1" file="$2"
@@ -125,6 +116,16 @@ cat > "$tmpdir/tags.json" <<EOF_JSON
 }
 EOF_JSON
 upsert_ruleset 'release tag protection' "$tmpdir/tags.json"
+
+# Remove legacy branch-protection API settings after moving enforcement into
+# rulesets. If left in place, stale required contexts can conflict with the
+# trunk ruleset even though the old repository rulesets themselves are disabled.
+if gh api "repos/${REPO}/branches/main/protection" >/dev/null 2>&1; then
+  gh api -X DELETE "repos/${REPO}/branches/main/protection" >/dev/null
+  echo "removed legacy branch protection: main"
+else
+  echo "no legacy branch protection present: main"
+fi
 
 cat <<EOF_NOTE
 
