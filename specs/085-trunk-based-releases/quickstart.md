@@ -21,6 +21,12 @@ Never paste private keys into chat, issues, logs, or files in the repository.
 
 Perform these steps before running the settings script.
 
+A guided local helper for this credential surface is available at
+`specs/085-trunk-based-releases/owner-setup-wizard.sh`. Run it in Git Bash
+from the repository. It never prints private-key contents; it only accepts
+local PEM file paths and pipes those files directly into the correct GitHub
+secret stores. The manual steps below remain the authoritative reference.
+
 ### 1. Create the release-preparation GitHub App
 
 Create a GitHub App named `componode-release-prep`:
@@ -67,7 +73,7 @@ In repository settings → Environments, create `production`:
 - Allow administrators to bypass: off
 - Deployment branches/tags:
   - `main`
-  - `release/**`
+  - `release/*`
   - `v*` (for manual publish repair runs, if used)
 - Add environment secret `RELEASE_APP_PRIVATE_KEY`
 

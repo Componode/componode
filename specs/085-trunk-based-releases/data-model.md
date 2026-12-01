@@ -121,7 +121,7 @@ tag version without the leading `v`.
 - GitHub Environment: `production`
 - Required reviewer: owner
 - Admin bypass: off
-- Deployment refs: `main`, `release/**`, and `v*` for manual re-run support
+- Deployment refs: `main`, `release/*`, and `v*` for manual re-run support
 - Secret boundary: contains `RELEASE_APP_PRIVATE_KEY` only, never the prep
   app's private key
 

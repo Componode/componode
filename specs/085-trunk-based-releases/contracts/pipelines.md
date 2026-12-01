@@ -118,7 +118,7 @@ The `production` environment contract is owner-configured:
 
 - required reviewer: owner
 - admin bypass: off
-- deployment refs: `main`, `release/**`, `v*`
+- deployment refs: `main`, `release/*`, `v*`
 - secret: `RELEASE_APP_PRIVATE_KEY`
 
 ### Secrets and variables
