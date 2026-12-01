@@ -42,6 +42,7 @@ if [ -f .github/workflows/release.yml ]; then
   has .github/workflows/release.yml 'RELEASE_PREP_APP_PRIVATE_KEY' || fail "release.yml missing prep app secret name"
   has .github/workflows/release.yml 'sleep ' && fail "release.yml contains polling sleep" || pass "release.yml has no polling sleep"
   has .github/workflows/release.yml 'promotion' && fail "release.yml still mentions promotion" || pass "release.yml has no promotion flow"
+  has .github/workflows/release.yml 'persist-credentials: false' || fail "release.yml must not persist the default GITHUB_TOKEN git credential before pushing with the release-prep app token" || pass "release.yml disables persisted checkout credentials for app-token push"
 fi
 if [ -f .github/workflows/release-publish.yml ]; then
   has .github/workflows/release-publish.yml 'environment:' || fail "release-publish.yml missing environment"
