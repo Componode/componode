@@ -2,7 +2,7 @@ import { defineConfig, type HeadConfig } from "vitepress";
 import { withMermaid } from "vitepress-plugin-mermaid";
 
 // Dual-track publishing: production docs build with the default base; the
-// development track (built from the develop branch) sets DOCS_BASE and
+// development track (built from the main branch) sets DOCS_BASE and
 // DOCS_DEV so it lives under /dev/ and carries a visible non-production
 // banner. See docs/branching-and-releasing.md.
 const docsBase = process.env.DOCS_BASE || "/componode/";
@@ -18,7 +18,7 @@ const devBannerHead: HeadConfig[] = isDev
       [
         "script",
         {},
-        'document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("div");b.className="dev-docs-banner";b.textContent="DEVELOPMENT DOCUMENTATION — built from the develop branch, not the production release";document.body.prepend(b)})',
+        'document.addEventListener("DOMContentLoaded",function(){var b=document.createElement("div");b.className="dev-docs-banner";b.textContent="DEVELOPMENT DOCUMENTATION — built from main, not the production release";document.body.prepend(b)})',
       ],
     ]
   : [];
@@ -109,7 +109,7 @@ export default withMermaid(
     outline: { level: [2, 3], label: "On this page" },
     search: { provider: "local" },
     editLink: {
-      pattern: "https://github.com/Componode/componode/edit/develop/docs/:path",
+      pattern: "https://github.com/Componode/componode/edit/main/docs/:path",
       text: "Edit this page on GitHub",
     },
     socialLinks: [

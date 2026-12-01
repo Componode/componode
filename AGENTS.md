@@ -287,28 +287,30 @@ Delete the temporary file after the command succeeds.
 
 ## Branching & Release Model
 
-Two long-lived branches — full detail in `docs/branching-and-releasing.md`:
+Trunk-based development — full detail in `docs/branching-and-releasing.md`:
 
-- **`develop`** is the repository default branch and the integration line.
-  **All PRs target `develop`** — features, bugfixes, dependabot, everything.
-  Never open a PR to `main` unless it is a `hotfix/*` branch.
-- **`main`** is release-only. It receives automated promotion PRs from
-  `develop` and `hotfix/*` PRs — nothing else. Every merge to `main` is a
-  release: version bumps happen only at promotion time or inside a hotfix
-  PR, never ad-hoc.
-- Promotion and back-merge PRs (`develop`↔`main`) MUST merge with merge
-  commits, never squash — squash diverges the histories. Feature PRs into
-  `develop` may squash.
-- Hotfixes: branch `hotfix/*` off `main`, carry fix + changeset + the output
-  of `pnpm changeset version` in the same PR, merge to `main` (merge
-  commit). A bot opens the back-merge PR to `develop` automatically.
-- Releases: a maintainer runs the Release workflow manually; automation
-  validates gates, derives the version from changesets, opens the version
-  PR and the promotion PR. The human merge of the promotion PR is the
-  release approval — never enable auto-merge on PRs to `main`.
-- Scan results (code scanning, Dependabot) on `develop` are the
-  pre-release monitoring surface — agents should check and act on them
-  before suggesting a promotion.
+- **`main`** is the repository default branch and the only integration line.
+  **All PRs target `main`** — features, bugfixes, dependabot, documentation,
+  everything. There is no `develop` branch in the target model.
+- **Releases are immutable artifact sets**, not branches: protected annotated
+  `vX.Y.Z` tag + GHCR image digest + provenance attestation + GitHub Release.
+  Never say “`main` is production.”
+- All integration PRs squash-merge. Merge commits and rebase merges are
+  disabled, and auto-merge is disabled; a human must click merge.
+- Never create, update, delete, or push `v*` tags manually. Tags are created
+  only by the approved Release Publish job through the `componode-release`
+  GitHub App.
+- A maintainer runs the Release workflow manually; it verifies gates, derives
+  the version from changesets, and opens a same-branch version PR. A human
+  merges that PR. Publication then waits for `production` approval.
+- `production` approval is an anti-automation control, not four-eyes review,
+  while there is only one maintainer.
+- Hotfixes merge to `main` first. `release/X.Y` patch branches are exceptional,
+  receive `cherry-pick -x` fixes, and never back-merge wholesale into `main`.
+  Forward-port patch CHANGELOG entries to `main`.
+- Scan results (code scanning, Dependabot) on `main` are the pre-release
+  monitoring surface — agents should check and act on them before suggesting
+  a release.
 
 ---
 
@@ -329,8 +331,8 @@ Required sequence for a feature:
 
 Branch naming is determined by `.specify/init-options.json`
 (`feature_numbering: sequential`). When a valid `speckit-specify` command is
-issued, the agent MUST work on the designated feature branch and never on `main`,
-`develop`, or an unrelated branch. PRs are opened against `develop`.
+issued, the agent MUST work on the designated feature branch and never on
+`main` or an unrelated branch. PRs are opened against `main`.
 
 `.specify/feature.json` is the machine-local pointer to the **current** feature
 directory — `speckit-specify` rewrites it, and `speckit-plan`/`tasks`/etc.
@@ -399,7 +401,7 @@ Required sequence for a bugfix:
 
 Branch naming for bugfixes: `bugfix/{NNN}-{short-name}` (or the feature branch
 if the fix belongs to an in-flight feature). Never commit a bugfix directly to
-`develop` or `main` without a spec, a regression test, and an updated ADR where
+`main` without a spec, a regression test, and an updated ADR where
 the fix touches an architecture decision.
 
 ---

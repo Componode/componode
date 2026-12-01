@@ -1,0 +1,305 @@
+name: Release Publish
+
+# Approval-gated publication for the trunk model. Branch pushes only detect a
+# pending version bump. The publish job enters the production environment, so
+# the protected tag is created only after owner approval. Manual dispatch is
+# the idempotent repair path for an existing tag whose artifact publication
+# previously failed.
+
+on:
+  push:
+    branches:
+      - main
+      - "release/**"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to repair/republish (for example v1.2.3)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detect pending release
+    runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.detect.outputs.publish }}
+      tag: ${{ steps.detect.outputs.tag }}
+      version: ${{ steps.detect.outputs.version }}
+      sha: ${{ steps.detect.outputs.sha }}
+    steps:
+      - name: Checkout pushed commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.inputs.tag || github.sha }}
+          fetch-depth: 0
+
+      - name: Detect release state
+        id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          BRANCH: ${{ github.event.ref_name }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force >/dev/null 2>&1 || true
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+            if ! printf '%s' "$TAG" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "::error::Dispatch tag '$TAG' must be a stable semver tag vX.Y.Z."
+              exit 1
+            fi
+            if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+              echo "::error::Dispatch tag '$TAG' does not exist. Refusing to create a manual release through the repair path."
+              exit 1
+            fi
+            SHA=$(git rev-list -n 1 "$TAG")
+            VERSION="${TAG#v}"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
+            echo "Repair/republish requested for existing tag ${TAG}."
+            exit 0
+          fi
+
+          if [ "$BRANCH" != "main" ] && ! printf '%s' "$BRANCH" | grep -qE '^release/[0-9]+\.[0-9]+$'; then
+            echo "::error::Unexpected release-publish branch '$BRANCH'."
+            exit 1
+          fi
+
+          VERSION=$(node -p "require('./package.json').version")
+          if ! printf '%s' "$VERSION" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::package.json version '$VERSION' is not stable semver X.Y.Z."
+            exit 1
+          fi
+          TAG="v${VERSION}"
+
+          if [[ "$BRANCH" =~ ^release/([0-9]+)\.([0-9]+)$ ]]; then
+            LINE_PREFIX="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            HIGHEST=$(git tag -l "${LINE_PREFIX}.*" --sort=-v:refname | grep -E "^${LINE_PREFIX}\.[0-9]+$" | head -1 || true)
+            SCOPE="patch line ${LINE_PREFIX}"
+          else
+            HIGHEST=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+            SCOPE="trunk"
+          fi
+          echo "Declared version: ${VERSION}; highest applicable ${SCOPE} tag: ${HIGHEST:-none}"
+
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+            echo "sha=${PUSH_SHA}" >> "$GITHUB_OUTPUT"
+            echo "No release pending: tag ${TAG} already exists. Use manual dispatch for artifact repair."
+            exit 0
+          fi
+
+          if [ -n "$HIGHEST" ]; then
+            CMP=$(node -e "const x=process.argv[1].split('.').map(Number),y=process.argv[2].split('.').map(Number);let c=0;for(let i=0;i<3;i++){if(x[i]!==y[i]){c=x[i]>y[i]?1:-1;break}}console.log(c)" "$VERSION" "${HIGHEST#v}")
+            if [ "$CMP" -lt 0 ]; then
+              echo "::error::Declared version ${VERSION} is behind highest applicable tag ${HIGHEST}; branch state is inconsistent."
+              exit 1
+            fi
+            if [ "$CMP" -eq 0 ]; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+              echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+              echo "sha=${PUSH_SHA}" >> "$GITHUB_OUTPUT"
+              echo "No release pending: declared version equals highest applicable tag ${HIGHEST}."
+              exit 0
+            fi
+          fi
+
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "sha=${PUSH_SHA}" >> "$GITHUB_OUTPUT"
+          echo "Release ${TAG} is pending publication from ${BRANCH} at ${PUSH_SHA}."
+
+  publish:
+    name: Publish approved release
+    needs: detect
+    if: needs.detect.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: production
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      REGISTRY: ghcr.io
+      IMAGE_NAME: ${{ github.repository }}
+    steps:
+      - name: Generate release app token after approval
+        id: release-app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+
+      - name: Checkout approved commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.detect.outputs.sha }}
+          fetch-depth: 0
+
+      - name: Verify version and create protected tag
+        env:
+          GH_TOKEN: ${{ steps.release-app-token.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.detect.outputs.tag }}
+          EXPECTED_VERSION: ${{ needs.detect.outputs.version }}
+          EXPECTED_SHA: ${{ needs.detect.outputs.sha }}
+        run: |
+          set -euo pipefail
+          DECLARED=$(node -p "require('./package.json').version")
+          if [ "$DECLARED" != "$EXPECTED_VERSION" ]; then
+            echo "::error::Declared version ${DECLARED} does not match pending release version ${EXPECTED_VERSION}."
+            exit 1
+          fi
+          CHECKED_OUT=$(git rev-parse HEAD)
+          if [ "$CHECKED_OUT" != "$EXPECTED_SHA" ]; then
+            echo "::error::Checked-out commit ${CHECKED_OUT} does not match approved commit ${EXPECTED_SHA}."
+            exit 1
+          fi
+
+          git fetch --tags --force >/dev/null 2>&1 || true
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            EXISTING=$(git rev-list -n 1 "$TAG")
+            if [ "$EXISTING" != "$EXPECTED_SHA" ]; then
+              echo "::error::Tag ${TAG} already exists at ${EXISTING}, not approved commit ${EXPECTED_SHA}. Refusing to overwrite it."
+              exit 1
+            fi
+            echo "Tag ${TAG} already exists at the approved commit; continuing idempotently."
+            exit 0
+          fi
+
+          NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          TAG_OBJECT=$(gh api "repos/${GH_REPO}/git/tags" \
+            -f tag="$TAG" \
+            -f message="Release ${TAG}" \
+            -f object="$EXPECTED_SHA" \
+            -f type=commit \
+            -f tagger[name]="componode-release[bot]" \
+            -f tagger[email]="componode-release[bot]@users.noreply.github.com" \
+            -f tagger[date]="$NOW" \
+            --jq '.sha')
+          gh api "repos/${GH_REPO}/git/refs" \
+            -f ref="refs/tags/${TAG}" \
+            -f sha="$TAG_OBJECT" >/dev/null
+          echo "Created protected annotated tag ${TAG} at ${EXPECTED_SHA}."
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Decide whether this publish is the latest release
+        id: latest
+        env:
+          TAG: ${{ needs.detect.outputs.tag }}
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: |
+          set -euo pipefail
+          git fetch --tags --force >/dev/null 2>&1 || true
+          HIGHEST=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+          if [ -z "$HIGHEST" ] || [ "$HIGHEST" = "$TAG" ]; then
+            {
+              echo 'tags<<EOF_TAGS'
+              echo "${REGISTRY}/${IMAGE_NAME}:${VERSION}"
+              echo "${REGISTRY}/${IMAGE_NAME}:latest"
+              echo 'EOF_TAGS'
+            } >> "$GITHUB_OUTPUT"
+            echo "This is the highest stable release — :latest will move."
+          else
+            {
+              echo 'tags<<EOF_TAGS'
+              echo "${REGISTRY}/${IMAGE_NAME}:${VERSION}"
+              echo 'EOF_TAGS'
+            } >> "$GITHUB_OUTPUT"
+            echo "Higher tag ${HIGHEST} exists — publishing without moving :latest."
+          fi
+
+      - name: Build and push container image
+        id: image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.latest.outputs.tags }}
+
+      - name: Attest image build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
+
+      - name: Save image tarball
+        env:
+          VERSION: ${{ needs.detect.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker pull "${REGISTRY}/${IMAGE_NAME}:${VERSION}"
+          docker save "${REGISTRY}/${IMAGE_NAME}:${VERSION}" | gzip > "componode-${VERSION}-image.tar.gz"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.detect.outputs.version }}
+          TAG: ${{ needs.detect.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if [ -f CHANGELOG.md ]; then
+            awk "/^## ${VERSION}/{flag=1; next} /^## [0-9]+\./{flag=0} flag" CHANGELOG.md > "release-notes-${VERSION}.md" || true
+          fi
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists — uploading assets only (idempotent re-run)."
+            gh release upload "${TAG}" "componode-${VERSION}-image.tar.gz" --clobber
+          elif [ -s "release-notes-${VERSION}.md" ]; then
+            gh release create "${TAG}" \
+              --title "Componode v${VERSION}" \
+              --notes-file "release-notes-${VERSION}.md" \
+              "componode-${VERSION}-image.tar.gz"
+          else
+            gh release create "${TAG}" \
+              --title "Componode v${VERSION}" \
+              --generate-notes \
+              "componode-${VERSION}-image.tar.gz"
+          fi

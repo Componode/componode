@@ -2,13 +2,13 @@ name: CodeQL
 
 # Advanced in-repo CodeQL configuration. Replaces the repository-level
 # default setup (which can only scan the default branch) so both main and
-# develop are scanned with parity — cutover disables the default setup.
+# patch lines are scanned with parity — cutover disables the default setup.
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, "release/**"]
   pull_request:
-    branches: [main, develop]
+    branches: [main, "release/**"]
   schedule:
     - cron: "27 3 * * 4"
 
