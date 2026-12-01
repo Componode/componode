@@ -12,6 +12,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  # REST/API-created annotated tags emit `create`, not necessarily `push`.
+  # The build job filters branch-create events out below.
+  create:
   workflow_dispatch:
 
 permissions:
@@ -24,6 +27,7 @@ concurrency:
 jobs:
   build:
     name: Build combined docs site
+    if: github.event_name != 'create' || github.event.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - name: Resolve production docs tag
