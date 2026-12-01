@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-publish-${{ github.ref }}
+  group: release-publish-global
   cancel-in-progress: false
 
 jobs:

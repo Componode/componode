@@ -193,6 +193,19 @@ jobs:
         if: steps.preflight.outputs.existing_url == ''
         run: pnpm changeset version
 
+      - name: Validate computed version before remote mutation
+        if: steps.preflight.outputs.existing_url == ''
+        env:
+          BRANCH: ${{ github.event.inputs.branch }}
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          if [[ "$BRANCH" =~ ^release/([0-9]+)\.([0-9]+)$ ]] && ! [[ "$VERSION" =~ ^${BASH_REMATCH[1]}\.${BASH_REMATCH[2]}\.[0-9]+$ ]]; then
+            echo "::error::Computed version ${VERSION} does not belong to patch line ${BRANCH}. Refusing to push a version branch or open a version PR."
+            exit 1
+          fi
+          echo "Computed version ${VERSION} is valid for ${BRANCH}."
+
       - name: Detect duplicate version preparation
         if: steps.preflight.outputs.existing_url == ''
         id: duplicate
