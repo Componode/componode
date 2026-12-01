@@ -74,10 +74,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: prod-src/.nvmrc
-          cache: pnpm
-          cache-dependency-path: |
-            prod-src/pnpm-lock.yaml
-            dev-src/pnpm-lock.yaml
 
       - name: Install dependencies (production)
         working-directory: prod-src

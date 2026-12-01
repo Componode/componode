@@ -212,3 +212,4 @@ Task: "Update .changeset/config.json baseBranch"
 - [x] T037 Rebuild production docs for API-created tags and fail closed when no stable release tag exists in `.github/workflows/docs.yml`
 - [x] T038 Document patch-line workflow backporting and migration PR check timing in `docs/branching-and-releasing.md` and `specs/085-trunk-based-releases/quickstart.md`
 - [x] T039 Add an owner credential-setup wizard that configures the release app IDs/secrets and production environment without exposing private-key contents in `specs/085-trunk-based-releases/owner-setup-wizard.sh`
+- [x] T040 Remove dependency-cache use from dynamic multi-ref docs builds so GitHub Actions cache-poisoning analysis passes in `.github/workflows/docs.yml`
