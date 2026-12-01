@@ -22,4 +22,3 @@ mechanism, but repository release publication is the approval-gated tag +
 GHCR image + GitHub Release flow defined by trunk-based branching; the
 generic npm-publication statement does not describe Componode's release
 artifact.
-
