@@ -6,15 +6,17 @@ Componode is a self-hosted, single-organization product that ships as a
 monorepo release. Security fixes are applied to `main` and released under
 the next version tag; only the versions below receive security updates.
 
-| Version         | Supported          |
-| --------------- | ------------------ |
-| Latest release  | :white_check_mark: |
-| `main`          | :white_check_mark: |
-| Older releases  | :x:                |
+| Version                  | Supported          |
+| ------------------------ | ------------------ |
+| Latest minor release line | :white_check_mark: |
+| `main`                   | :white_check_mark: |
+| Older minor release lines | :x:                |
 
-Deployments tracking tagged releases should upgrade to the latest release
-to receive security fixes. Deployments tracking `main` receive fixes as
-they land.
+Deployments tracking tagged releases should upgrade to the latest release to
+receive security fixes. Deployments tracking `main` receive fixes as they land.
+Only the latest minor release line is supported for tagged self-hosted installs;
+older lines may receive a patch solely as an explicit maintainer-initiated
+exception through a temporary `release/X.Y` branch.
 
 ## Reporting a Vulnerability
 

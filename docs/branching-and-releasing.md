@@ -1,161 +1,155 @@
 ---
 title: Branching & releasing
-description: The two-branch model — develop for integration, main for releases — plus promotion, hotfix, and recovery procedures.
+description: Trunk-based development on main, immutable tag releases, approval-gated publication, exceptional patch lines, and cutover operations.
 ---
 
 # Branching & releasing
 
-Componode uses a two-branch model:
+Componode uses trunk-based development:
 
 ```text
-feature/* ──squash PR──▶ develop ══promotion PR (merge commit)══▶ main ──auto-tag──▶ publish
-                            │                                      ▲
-hotfix/* ──PR with version bump (merge commit)─────────────────────┘
-                            └──── automatic back-merge PR main→develop ──┘
+feature/* ──squash PR──▶ main ──version PR──▶ main ──production approval──▶ vX.Y.Z tag + artifacts
+                              │
+                              └── exceptional fix ──cherry-pick PR──▶ release/X.Y ──patch release
 ```
 
-- **`develop`** is the repository's **default branch** and the integration
-  line. Every feature, bugfix, and dependency update targets it. It is
-  protected: no direct pushes, all quality gates (lint, typecheck, tests,
-  build, end-to-end browser tests, dependency audit and review, security
-  scans) must be green before merge.
-- **`main`** is the release line. It only ever receives merges from
-  `develop` (a promotion) or from `hotfix/*` branches. **Every merge to
-  `main` is a release** — the version in `package.json` on `main` is always
-  ahead of the last tag, and merging triggers tagging and publishing
-  automatically.
+A **release** is the immutable artifact set: a protected annotated `vX.Y.Z`
+tag, the GHCR image digest built from that tag's commit, its provenance
+attestation, and the GitHub Release. A branch is never “production.”
+`release/X.Y` is an exceptional maintenance/patch line, not a standing release
+branch.
 
-## Why this model
+## Branches
 
-- Problems are caught on `develop` — where developers and AI tools monitor
-  scan results — **before** they can reach a release.
-- Versions are only ever bumped at promotion time, never ad-hoc.
-- The release decision stays human (two clicks: trigger the workflow, merge
-  the promotion PR) while every mechanical step is automated.
+- **`main`** is the only integration branch and the repository default.
+  Every feature, bugfix, documentation change, dependency update, and hotfix
+  PR targets `main` unless it is an explicit patch-line cherry-pick.
+- **`main` is always releasable intent, not already-production.** Work may be
+  merged before release; it becomes production only through an approved tag
+  release.
+- **`release/X.Y`** exists only when a critical patch cannot wait for the next
+  normal release from `main`. It is created from the latest `vX.Y.*` tag and
+  deleted after the patch line is no longer needed.
+- **No `develop` branch** exists in the target model. After cutover, old
+  `develop` history remains reachable through `main`.
 
-## The release flow
+## Merge and review controls
 
-1. A maintainer decides `develop` is worth releasing and manually runs the
-   **Release** workflow from the Actions tab.
-2. The workflow refuses to start unless `develop`'s latest quality gates
-   are green.
-3. It derives the version bump from the accumulated changesets (the
-   `major/minor/patch` input is only a fallback for when no changesets
-   exist) and opens a `chore/version-x.y.z` PR **to develop**. The release
-   workflow then waits for that PR's gates to go green, merges it, and
-   opens the promotion PR itself — all in one workflow run, because
-   pushes and merges made with the default automation token do not
-   trigger further workflows.
-4. The workflow then opens the promotion PR `develop → main`
-   automatically (the independent **Promote** workflow acts as a safety
-   net for the same job on human pushes to develop — an open promotion
-   PR tracks develop, so it self-updates).
-5. A human merges the promotion PR with a **merge commit** (never squash —
-   squash would diverge the histories and make every future promotion diff
-   meaningless). This merge **is** the release approval.
-6. The **Tag** workflow creates `v<version>` automatically and dispatches
-   the **Publish** workflow, which builds and pushes the container image
-   to GHCR and creates the GitHub Release.
+- Pull requests are required for `main` and `release/X.Y`.
+- Squash is the only merge method. Merge-commit and rebase merging are disabled
+  because there is no longer a second long-lived branch whose genealogy must be
+  preserved.
+- Auto-merge is disabled repository-wide. A human must click merge.
+- Required approving reviews are zero while the repository has only one human
+  maintainer. This is not four-eyes review; the practical controls are required
+  checks, branch protection, human merge action, and production approval.
 
-If a merge to `main` ever lacks a version bump, the tag step **fails
-loudly** — that failure is the alarm, not a bug.
+## Normal release flow
 
-## Hotfixes
+1. A maintainer runs **Actions → Release** for `main`.
+2. The workflow refuses to prepare a release unless the required checks on the
+   branch head are green.
+3. It consumes unreleased changesets and derives the next version. If no
+   changesets exist, it creates the fallback bump selected by the maintainer.
+4. It opens exactly one same-branch `chore(release): vX.Y.Z` PR using the
+   least-privilege `componode-release-prep` GitHub App. It does not poll,
+   auto-merge, merge, or promote anything.
+5. A human reviews and squash-merges the version PR after checks pass.
+6. **Release Publish** detects that the declared version on `main` is ahead of
+   the highest stable tag and waits for the `production` environment approval.
+7. Only after approval, the publish job uses the separate `componode-release`
+   GitHub App to create the protected annotated tag at the approved commit.
+8. The same job builds and pushes the multi-platform GHCR image, attaches
+   build provenance, and creates or updates the GitHub Release and image
+   artifact. Re-runs for the same tag are idempotent repair operations.
 
-For critical defects that cannot wait for `develop`'s unreleased work:
+The `production` approval is an anti-automation control. It prevents workflow
+or agent automation from publishing without a deliberate owner action; it is
+not independent four-eyes review while there is only one maintainer.
 
-1. Branch `hotfix/<name>` off `main`.
-2. Include in the same PR: the fix, its changeset, **and** the output of
-   running `pnpm changeset version` in the branch — the whole release is
-   auditable in one PR.
-3. Merge to `main` with a merge commit. Tagging and publishing fire
-   exactly as for a promotion.
-4. The **Back-merge** workflow automatically opens a `main → develop` PR.
-   Merge it (merge commit); resolve conflicts manually if needed —
-   `develop`'s pending changesets must survive unconsumed.
+## Hotfixes and patch lines
 
-## Documentation publishing
+Critical fixes merge to `main` first. Releasing directly from `main` is the
+default. Create `release/X.Y` only when `main` contains unreleased work that
+must not ship:
 
-The docs site is dual-track on the single GitHub Pages site:
+1. Merge the fix to `main` with a changeset.
+2. Create `release/X.Y` from the latest `vX.Y.*` tag.
+3. Because GitHub loads workflows from the pushed branch, cherry-pick the
+   trunk-release migration merge commit (or otherwise apply the current
+   `.github/workflows/` release automation) onto `release/X.Y` before using
+   the patch line. Old release tags predate this automation.
+4. Cherry-pick the fix with `git cherry-pick -x` into a PR targeting
+   `release/X.Y`.
+5. Run the Release workflow for `release/X.Y`; its version comparison considers
+   only `vX.Y.*` tags.
+6. Merge the patch version PR and approve production publication.
+7. Forward-port the patch CHANGELOG entry back to `main` in a small follow-up
+   PR so trunk history does not omit the published patch.
 
-| Path | Content | Source branch |
-|------|---------|---------------|
-| `/componode/` | Production documentation | `main` |
-| `/componode/dev/` | Development documentation (bannered, non-production) | `develop` |
+Do not create standing hotfix branches and do not back-merge entire release
+branches into `main`.
 
-A push to either branch rebuilds **both** halves from their own branches
-and deploys one combined artifact — Pages deployments are immutable
-whole-site artifacts, so partial updates are impossible. Validate docs
-changes on the `/dev/` track before they reach production.
+## Repository automation and credentials
 
-## Scan coverage
+Two GitHub Apps separate pre-approval and post-approval authority:
 
-Every scan runs on both branches: CI lint/typecheck/test/build/audit,
-end-to-end browser tests, dependency review (PRs), CodeQL ( pushes, PRs,
-weekly), and OpenSSF Scorecard. Results land in the repository's
-code-scanning and security dashboards per branch — query them with
-`gh api` or the Security tab. There are deliberately no auto-issue bots:
-the alerts and the blocking checks are the signal.
+- `componode-release-prep`: repository variable/secret; `contents:write` and
+  `pull-requests:write`; creates version branches/PRs. It is not a tag-ruleset
+  bypass actor.
+- `componode-release`: private key only in the `production` environment;
+  `contents:write`; the only tag-ruleset bypass actor; used only after owner
+  approval.
 
-## Publish failure recovery
+The protected `v*` tag ruleset forbids manual tag creation, update, and
+deletion. Tags are never created manually.
 
-The publish workflow is **idempotent** — if it fails partway (registry
-outage, asset upload error), re-run the failed workflow run from the
-Actions tab; it converges instead of erroring on existing artifacts.
+## Documentation tracks
 
-If re-running does not recover:
+GitHub Pages publishes two tracks in one site artifact:
 
-1. Check what exists: `gh release view vX.Y.Z`, and the package list in
-   GHCR.
-2. If the tag itself is wrong (wrong commit), delete the release and the
-   tag (`gh release delete vX.Y.Z`, `git push origin :refs/tags/vX.Y.Z`),
-   fix forward with a new patch version — **never** reuse a version number.
-3. There is no automatic rollback of `main`: recovery is a human judgment
-   call, deliberately.
+| Path | Meaning | Source |
+| ---- | ------- | ------ |
+| `/componode/` | Production documentation | Latest stable `v*` tag |
+| `/componode/dev/` | Development documentation | `main` |
 
-## Bootstrap note: the first release
+## Owner cutover and operations
 
-The model was cut over before the repository had ever been tagged. The
-merge of the cutover change itself therefore triggered the automatic
-tagging of **v1.0.0 as the baseline first release** — a deliberate,
-one-time bootstrap that established the invariant (the version on `main`
-is always tagged) rather than a violation of the human-release-decision
-principle. Every release after that baseline follows the normal promotion
-flow above.
+`scripts/trunk-branch-settings.sh` is the idempotent owner-run settings script.
+It configures:
 
-## Repository settings reference
+- default branch `main`
+- squash-only merging
+- auto-merge disabled
+- active rulesets for `main`, `release/*`, and protected `v*` tags
+- removal of legacy branch-protection API settings in favor of rulesets
+- the `componode-release` app as the sole tag-protection bypass actor
 
-The branching model depends on these settings (applied at cutover by
-`scripts/cutover-branch-settings.sh`):
+The script never handles GitHub App private keys. Owner credential setup,
+cutover sequencing, positive/negative validation, Dependabot cleanup, token
+revocation, `develop` deletion, and rollback are in
+`specs/085-trunk-based-releases/quickstart.md`.
 
-- Default branch: `develop`.
-- Branch ruleset for `develop`: no direct pushes, pull request required,
-  required checks (`check`, `e2e`, `dependency-review`, CodeQL analyses),
-  squash and merge-commit allowed, auto-merge allowed, zero required
-  approvals — the gates are the enforcement.
-- Branch ruleset for `main`: no direct pushes, pull request required, same
-  required checks plus `main-guard`.
+## Recovery
 
-Two controls are **procedural, not settings-enforced**, because GitHub
-rulesets cannot restrict merge types per branch (merge-type settings are
-repository-wide) and auto-merge is likewise repository-wide:
+- **Release preparation fails before mutation**: fix the reported gate or
+  version state and re-run it; preparation is safe to repeat.
+- **Version PR is wrong**: close it unmerged, fix forward on `main`, and run
+  release preparation again. No tag or production artifact exists yet.
+- **Publication fails after approval but before tag creation**: re-run the
+  same workflow or reject/cancel the deployment; no production artifact exists.
+- **Publication fails after tag creation**: use **Release Publish → Run
+  workflow** with the existing tag. The dispatch path verifies the tag and
+  republishes missing artifacts idempotently; it never moves a tag.
+- **Tag points at the wrong commit**: publication fails loudly. Do not delete
+  or overwrite the tag silently; treat it as a release-integrity incident.
+- **Accidental non-version merge to `main`**: publication completes as an
+  explicit no-op when no version bump is pending.
 
-- Promotion/hotfix/back-merge PRs must be merged with **merge commits** —
-  the human clicking merge on `main` chooses the merge type and is the
-  trusted control.
-- Auto-merge must never be enabled on PRs to `main` — the manual merge act
-  is the release approval.
-- **Secret `RELEASE_TOKEN`**: a fine-grained personal access token scoped
-  to this repository with contents:write and pull-requests:write. The
-  release automation uses it for PR creation and merges because
-  PRs created by the default workflow token do not reliably trigger CI.
-  Without it the automation degrades: version PRs need a manual
-  close/reopen to start their checks. Rotate before expiry (max 1 year).
-- CodeQL runs from the in-repo advanced workflow (`.github/workflows/codeql.yml`);
-  the repository-level default setup must stay **disabled** or the two
-  configurations conflict.
+## Cutover rollback
 
-## See also
-
-- [Release process](release.md) — changesets mechanics for contributors.
-- [Contributing](contributing.md) — development setup and quality gates.
+Before the migration PR is merged on `main`, rollback is closing the migration
+PR and restoring prior repository settings. After it is merged, revert it
+through a normal PR before deleting `develop` or revoking legacy credentials.
+Deleting `develop` is the point of no convenient return, though its commits
+remain reachable through `main`.

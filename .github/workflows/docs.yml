@@ -1,52 +1,64 @@
 name: Docs
 
 # Dual-track publishing on the single GitHub Pages site:
-#   /componode/      — production documentation, always built from main
-#   /componode/dev/  — development documentation, always built from develop
+#   /componode/      — production documentation, built from the latest stable v* release tag
+#   /componode/dev/  — development documentation, built from main
 #
-# A push to either branch rebuilds BOTH halves from their own branches and
-# deploys them as one combined artifact, because Pages deployments are
-# immutable whole-site artifacts — partial updates are impossible.
+# A push to main or a release tag rebuilds BOTH halves and deploys them as one
+# combined artifact, because Pages deployments are immutable whole-site
+# artifacts — partial updates are impossible.
 
 on:
   push:
-    branches: [main, develop]
-  workflow_dispatch:
+    branches: [main]
+    tags: ["v*"]
+  # REST/API-created annotated tags emit `create`, not necessarily `push`.
+  # The build job filters branch-create events out below.
+  create:
 
 permissions:
   contents: read
 
 concurrency:
-  # Single shared group: simultaneous pushes to main and develop must
-  # serialize, not race-deploy conflicting combined artifacts.
   group: docs-deploy
   cancel-in-progress: true
 
 jobs:
   build:
     name: Build combined docs site
+    if: github.event_name != 'create' || github.event.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main (production docs)
+      - name: Resolve production docs tag
+        id: prodref
+        env:
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG=$(git ls-remote --tags "https://github.com/${GH_REPO}" 'refs/tags/v*' |
+            awk -F/ '{print $3}' |
+            sed 's/\^{}//' |
+            sort -u |
+            grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' |
+            sort -V |
+            tail -n 1 || true)
+          if [ -z "$TAG" ]; then
+            echo "::error::No stable release tag found; production docs must not fall back to unreleased trunk content."
+            exit 1
+          fi
+          echo "Production docs ref: ${TAG}"
+          echo "ref=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout production docs source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.prodref.outputs.ref }}
+          path: prod-src
+
+      - name: Checkout main (development docs)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
-          path: prod-src
-
-      - name: Resolve development docs ref
-        id: devref
-        run: |
-          if git ls-remote --exit-code --heads https://github.com/${{ github.repository }} develop >/dev/null 2>&1; then
-            echo "ref=develop" >> "$GITHUB_OUTPUT"
-          else
-            echo "develop branch does not exist yet (pre-cutover) — falling back to main for the dev build"
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout develop (development docs)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.devref.outputs.ref }}
           path: dev-src
 
       # Both checkouts land in subdirectories, so no package.json exists at
@@ -61,10 +73,6 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: prod-src/.nvmrc
-          cache: pnpm
-          cache-dependency-path: |
-            prod-src/pnpm-lock.yaml
-            dev-src/pnpm-lock.yaml
 
       - name: Install dependencies (production)
         working-directory: prod-src

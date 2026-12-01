@@ -566,6 +566,13 @@ file tracks shipped and upcoming work — update it when a spec completes.
   and promotion PRs, auto-tagging with loud invariant enforcement,
   idempotent publishing, dual-track docs (`/` from main, `/dev/` from
   develop), and the hotfix flow with automatic back-merge.
+- `085-trunk-based-releases` — replacement of the two-branch release model
+  with trunk-based delivery: `main` as the only integration branch,
+  exceptional `release/X.Y` patch lines, squash-only/no-auto-merge rulesets,
+  manual same-branch version PR preparation, approval-gated immutable `v*`
+  tags + GHCR images + provenance attestations + GitHub Releases, split
+  least-privilege release GitHub Apps, production docs from the latest stable
+  tag with development docs under `/dev/`, and an owner cutover runbook.
 
 ## Next — post-v1.1
 

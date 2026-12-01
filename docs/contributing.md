@@ -57,16 +57,15 @@ pnpm --filter @componode/frontend dev    # UI on :5173, proxies to :3000
 
 ## Branches and pull requests
 
-Componode uses a two-branch model — full detail in
+Componode uses trunk-based development — full detail in
 [Branching & releasing](branching-and-releasing.md):
 
-- **`develop`** is the default branch. **All pull requests target
-  `develop`** — features, bugfixes, dependency updates, everything.
-- **`main`** is release-only. Nobody opens PRs to `main` by hand except
-  `hotfix/*` branches; promotions from `develop` are automated.
-- PRs to `develop` merge once the quality gates are green — there are no
-  mandatory human approvals, the gates are the enforcement. Squash merge
-  is fine for feature branches.
+- **`main`** is the default and only integration branch. **All pull requests
+  target `main`** — features, bugfixes, dependency updates, everything.
+- **`release/X.Y`** branches are exceptional patch lines only; contributors do
+  not normally target them.
+- PRs merge manually once required quality gates are green. Squash is the only
+  merge method, and auto-merge is disabled.
 
 ## Quality gates
 
