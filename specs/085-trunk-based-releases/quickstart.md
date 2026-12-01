@@ -229,8 +229,12 @@ Use a fork or carefully controlled test branch for this validation unless a
 real patch is needed:
 
 1. Create `release/X.Y` from tag `vX.Y.0` or latest `vX.Y.*`.
-2. Simulate declared version `X.Y.(Z+1)` while a newer `vX.(Y+1).0` tag exists.
-3. Run detection.
+2. Cherry-pick the merged trunk-release migration commit (or otherwise apply
+   the current `.github/workflows/` release automation) onto the patch branch;
+   old release tags do not contain it, and GitHub loads workflows from the
+   pushed branch.
+3. Simulate declared version `X.Y.(Z+1)` while a newer `vX.(Y+1).0` tag exists.
+4. Run detection.
 
 Expected: the patch line compares against `vX.Y.*` only and still detects the
 patch release.

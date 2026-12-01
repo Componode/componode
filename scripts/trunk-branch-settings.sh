@@ -44,6 +44,7 @@ branch_rules_json() {
   "name": "__NAME__",
   "target": "branch",
   "enforcement": "active",
+  "bypass_actors": [],
   "conditions": {
     "ref_name": {
       "include": ["${include}"],
@@ -81,6 +82,23 @@ branch_rules_json() {
 }
 EOF_JSON
 }
+
+delete_legacy_ruleset() {
+  local legacy_name="$1"
+  local id
+  id=$(gh api "repos/${REPO}/rulesets?per_page=100" --jq ".[] | select(.name == \"${legacy_name}\") | .id" | head -n 1 || true)
+  if [ -n "$id" ]; then
+    gh api -X DELETE "repos/${REPO}/rulesets/${id}" >/dev/null
+    echo "deleted obsolete ruleset: ${legacy_name} (${id})"
+  fi
+}
+
+# Replace, rather than layer over, rulesets from the retired two-branch model.
+# They are disabled in the pre-migration repository, so deleting them creates
+# no additional protection gap before the trunk rulesets are upserted below.
+delete_legacy_ruleset 'Main'
+delete_legacy_ruleset 'develop protection'
+delete_legacy_ruleset 'main protection'
 
 branch_rules_json 'refs/heads/main' "$tmpdir/main.json"
 sed -i 's/__NAME__/main trunk protection/' "$tmpdir/main.json"

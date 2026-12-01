@@ -44,12 +44,11 @@ jobs:
             sort -V |
             tail -n 1 || true)
           if [ -z "$TAG" ]; then
-            echo "No stable release tag found; using main as the pre-release production fallback"
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          else
-            echo "Production docs ref: ${TAG}"
-            echo "ref=${TAG}" >> "$GITHUB_OUTPUT"
+            echo "::error::No stable release tag found; production docs must not fall back to unreleased trunk content."
+            exit 1
           fi
+          echo "Production docs ref: ${TAG}"
+          echo "ref=${TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout production docs source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

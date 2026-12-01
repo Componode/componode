@@ -72,14 +72,14 @@ jobs:
           echo "Checking check runs on ${BRANCH} HEAD (${HEAD_SHA})..."
           gh api "repos/${GH_REPO}/commits/${HEAD_SHA}/check-runs?per_page=100" \
             --jq '.check_runs[] | "\(.name)\t\(.status)\t\(.conclusion // "pending")"' \
-            | grep -v '^prepare\b' | tee check-runs.txt
-          if [ ! -s check-runs.txt ]; then
+            | grep -v '^prepare\b' | grep -v '^Prepare version PR\b' | tee "$RUNNER_TEMP/check-runs.txt"
+          if [ ! -s "$RUNNER_TEMP/check-runs.txt" ]; then
             echo "::error::No check runs found on ${BRANCH} HEAD; refusing to prepare a release."
             exit 1
           fi
           FAILED=0
           for REQUIRED in "check" "e2e" "Analyze (javascript-typescript)" "Analyze (actions)"; do
-            CONCLUSION=$(awk -F'\t' -v r="$REQUIRED" '$1 == r { print $3; exit }' check-runs.txt)
+            CONCLUSION=$(awk -F'\t' -v r="$REQUIRED" '$1 == r { print $3; exit }' "$RUNNER_TEMP/check-runs.txt")
             if [ -z "$CONCLUSION" ]; then
               echo "::error::Required check '${REQUIRED}' has not run on ${BRANCH} HEAD."
               FAILED=1
@@ -88,11 +88,11 @@ jobs:
               FAILED=1
             fi
           done
-          if awk -F'\t' '$3 == "failure" || $3 == "cancelled" || $3 == "timed_out" || $3 == "action_required" { bad=1 } END { exit bad ? 0 : 1 }' check-runs.txt; then
+          if awk -F'\t' '$3 == "failure" || $3 == "cancelled" || $3 == "timed_out" || $3 == "action_required" { bad=1 } END { exit bad ? 0 : 1 }' "$RUNNER_TEMP/check-runs.txt"; then
             echo "::error::${BRANCH} has failing check runs."
             FAILED=1
           fi
-          if awk -F'\t' '$2 != "completed" { bad=1 } END { exit bad ? 0 : 1 }' check-runs.txt; then
+          if awk -F'\t' '$2 != "completed" { bad=1 } END { exit bad ? 0 : 1 }' "$RUNNER_TEMP/check-runs.txt"; then
             echo "::error::${BRANCH} has check runs still in progress."
             FAILED=1
           fi
@@ -115,6 +115,31 @@ jobs:
           else
             echo "No in-flight version preparation PR found for ${BRANCH}."
           fi
+
+      - name: Validate version and tag baseline before mutation
+        if: steps.preflight.outputs.existing_url == ''
+        env:
+          BRANCH: ${{ github.event.inputs.branch }}
+        run: |
+          set -euo pipefail
+          CURRENT=$(node -p "require('./package.json').version")
+          if [[ "$BRANCH" =~ ^release/([0-9]+)\.([0-9]+)$ ]]; then
+            LINE_MAJOR="${BASH_REMATCH[1]}"
+            LINE_MINOR="${BASH_REMATCH[2]}"
+            if ! [[ "$CURRENT" =~ ^${LINE_MAJOR}\.${LINE_MINOR}\.[0-9]+$ ]]; then
+              echo "::error::Declared version ${CURRENT} does not belong to patch line ${LINE_MAJOR}.${LINE_MINOR}."
+              exit 1
+            fi
+            LINE="v${LINE_MAJOR}.${LINE_MINOR}"
+            HIGHEST=$(git tag -l "${LINE}.*" --sort=-v:refname | grep -E "^${LINE}\.[0-9]+$" | head -1 || true)
+          else
+            HIGHEST=$(git tag -l 'v*' --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+          fi
+          if [ -n "$HIGHEST" ] && [ "v${CURRENT}" != "$HIGHEST" ]; then
+            echo "::error::Declared version ${CURRENT} does not equal highest applicable tag ${HIGHEST}. Publish the pending version or reconcile branch state before preparing another release."
+            exit 1
+          fi
+          echo "Version/tag baseline is consistent: declared ${CURRENT}, highest applicable ${HIGHEST:-none}."
 
       - name: Install pnpm
         if: steps.preflight.outputs.existing_url == ''

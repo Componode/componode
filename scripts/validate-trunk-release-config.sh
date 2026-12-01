@@ -49,7 +49,6 @@ if [ -f .github/workflows/release-publish.yml ]; then
   has .github/workflows/release-publish.yml 'RELEASE_APP_ID' || fail "release-publish.yml missing release app id"
   has .github/workflows/release-publish.yml 'RELEASE_APP_PRIVATE_KEY' || fail "release-publish.yml missing release app secret name"
   has .github/workflows/release-publish.yml 'attest-build-provenance' || fail "release-publish.yml missing provenance attestation"
-  has .github/workflows/release-publish.yml 'vX.Y' || true
 else
   fail "release-publish.yml missing"
 fi

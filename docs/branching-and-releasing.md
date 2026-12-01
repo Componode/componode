@@ -75,12 +75,16 @@ must not ship:
 
 1. Merge the fix to `main` with a changeset.
 2. Create `release/X.Y` from the latest `vX.Y.*` tag.
-3. Cherry-pick the fix with `git cherry-pick -x` into a PR targeting
+3. Because GitHub loads workflows from the pushed branch, cherry-pick the
+   trunk-release migration merge commit (or otherwise apply the current
+   `.github/workflows/` release automation) onto `release/X.Y` before using
+   the patch line. Old release tags predate this automation.
+4. Cherry-pick the fix with `git cherry-pick -x` into a PR targeting
    `release/X.Y`.
-4. Run the Release workflow for `release/X.Y`; its version comparison considers
+5. Run the Release workflow for `release/X.Y`; its version comparison considers
    only `vX.Y.*` tags.
-5. Merge the patch version PR and approve production publication.
-6. Forward-port the patch CHANGELOG entry back to `main` in a small follow-up
+6. Merge the patch version PR and approve production publication.
+7. Forward-port the patch CHANGELOG entry back to `main` in a small follow-up
    PR so trunk history does not omit the published patch.
 
 Do not create standing hotfix branches and do not back-merge entire release
