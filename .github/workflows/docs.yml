@@ -15,7 +15,6 @@ on:
   # REST/API-created annotated tags emit `create`, not necessarily `push`.
   # The build job filters branch-create events out below.
   create:
-  workflow_dispatch:
 
 permissions:
   contents: read
