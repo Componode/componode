@@ -13,6 +13,11 @@ Replace the two-branch model shipped in spec 084 (`develop` = integration, `main
 > `develop`, switch settings, retarget the migration PR to `main`, then
 > merge it as the first trunk PR.
 
+## Implementation status
+
+Shipped in spec `085-trunk-based-releases`. This document is retained as the
+research/design record — do not re-run its implementation steps as new work.
+
 ## Scope
 
 - In scope: GitHub repository settings, rulesets, environments, release credentials, `.github/workflows/*`, `.github/dependabot.yml`, release and contributor docs, agent instructions (`AGENTS.md`), the settings script in `scripts/`.

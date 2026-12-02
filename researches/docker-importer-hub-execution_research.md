@@ -1,8 +1,9 @@
 # Docker Importer Hub Execution Research
 
 **Status:** Research only. Grilling completed and design accepted on
-2026-11-01. This remains informative input, not an ADR, feature specification,
-implementation plan, or executable tasks. The execution handoff is tracked in
+2026-11-01; implementation shipped in spec `049-docker-hub-execution`. This
+remains informative input, not an ADR, feature specification, implementation
+plan, or executable tasks. The execution handoff is tracked in
 [`docker-importer-implementation-tracking.md`](./docker-importer-implementation-tracking.md)
 Phase 6.
 
@@ -447,8 +448,8 @@ the record of which trade-offs were tested.
 
 ## Likely Follow-On Sequence
 
-The handoff is to start the next numbered feature through `speckit-auto`,
-with the ADR change map and verification matrix in
+The handoff was executed through `speckit-auto` and shipped as spec
+`049-docker-hub-execution`; the ADR change map and verification matrix remain in
 [`docker-importer-implementation-tracking.md`](./docker-importer-implementation-tracking.md)
 Phase 6. The existing ADR-121, ADR-056, ADR-058, ADR-116, ADR-119, and
 Docker specs are the main conflict points. Do not implement from this

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-12
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User request — "The GitHub importer is not bringing or presenting all the branches from the repositories… reassess the GitHub Importer code, check the official GitHub API reference and propose what can be fixed and included as valuable information for the DPAM scope." Research completed in `researches/github-importer-branches-research.md`. Confirmed root cause: the importer enumerates every branch but emits a `ComponentInstance` only for branch names matching the environment mapping (classifier-and-selector per spec 011 FR-007); `main`, `master`, `feature/*`, `dependabot/*` etc. are silently dropped — verified live: `Componode/componode` (7 branches) and `Componode/v0-componode-dpam` (5 branches) both produce **zero** branch instances. Ratified approach (research §4–§7): keep spec-011 mapped-branch *instances* unchanged and add a **complete inventory layer** carried on the repository component's details — branches, releases, tags, and repository/environment metadata the GitHub API already returns or cheaply provides. Governing docs: ADR-014 (environment-as-instance), ADR-034 (instance upsert key), ADR-057 (no importer-declared product edges), ADR-119/ADR-120 (source identity & membership details), spec 011 (GitHub importer expansion — its branch-instance semantics stay valid). **Amended during implementation review**: the user directed that branches belong in the instance model per the DPAM pattern — see Clarifications session 2 below; spec-011 selector semantics are amended accordingly.
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User request — "Extend declared-edge carriers — `importer-sbom-file` is the natural second carrier: SPDX/CycloneDX `DEPENDS_ON` edges already parse into the shared `BomParseResult.edges`; it just needs the opt-in switch + `relationships[]` emission. Smallest incremental spec." This is a follow-on to spec `076-bom-importer-native` (Phase 3 of the SBOM programme, `researches/sbom_research.md`), which ratified ADR-133 — the v2 `relationships[]` contract — and shipped `importer-github` as the first declared-edge carrier. ADR-133 explicitly anticipated additional carriers ("sbom-file ingest can be added later under the same contract"). This spec makes `importer-sbom-file` the second carrier: the shared SPDX and CycloneDX parsers in `packages/core` already project document dependency graphs into `BomParseResult.edges` (version-free purl identities, `SUBJECT` sentinel for the document-described element); the importer only needs the per-config opt-in switch, the manifest declaration, and emission of `relationships[]` — subject→component edges on the configured component, library→library edges on yielded `LIBRARY` assets. Governing docs: ADR-133 (the contract being exercised — unchanged), ADR-057 A2, ADR-119 (source-scoped retirement — inherited), ADR-065 (importer↔core dependency boundary), spec 076 `spec.md` (carrier-1 precedent), `docs/ux.md` flag `bomImporterEdges` / gap G39 (already ON, generic gating).
 

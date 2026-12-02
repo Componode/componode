@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-20
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User request — drive `NNN-bom-inventory` end-to-end through the spec-kit pipeline. This is **Phase 1 of the SBOM / Bill of Materials programme** defined in `researches/sbom_research.md` (normative input; all eight UX questions resolved 2026-11-20 and all decisions accepted). Phase 1 lets importers report the package inventory of any component (npm, PyPI, OS packages, container layers, firmware, etc.), stores it in a typed, queryable `bom_entries` model with tree structure, surfaces it through paginated read APIs and a read-only **Bill of materials** tab on the component detail page, and imports/exports CycloneDX 1.5 and SPDX 2.3 documents. Governing docs: ADR-057 (importer contract — `bomEntries` is added by Amendment 1 as *factual inventory*, not a graph edge), ADR-035/036/037/038/047 (source-scoped reconciliation), ADR-104 (openapi.yaml in the same change), ADR-113 (no auto-wiring — BOM never writes graph edges in Phase 1), ADR-119/120 (ImporterSource identity), ADR-130 (server-paginated lists), ADR-131 (new — BomEntry entity, ratified in this spec run), `docs/ux.md` §4–§7 (routes, states, flag governance). Phase 1b (`UX-PKG` packages explorer), Phase 2 (`bom-catalog-promotion`) and Phase 3 (`bom-importer-native`) are **separate specs** and out of scope here.
 

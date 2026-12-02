@@ -5,6 +5,8 @@ strategy across spec-kit sessions; it is not a spec, plan, or executable
 `tasks.md`. Implementation authority always comes from the generated
 `specs/{NNN-feature-name}/` artifacts, never from this file.
 
+**Program status:** complete through Phase 6 / spec `049-docker-hub-execution`.
+
 **Design inputs (approved):**
 
 - [docker-importer-research.md](./docker-importer-research.md) — Docker API facts
@@ -51,18 +53,18 @@ converge → PR). Run one spec at a time; do not interleave waves.
 - [x] Update `researches/architecture-decisions.md` index and add
       `**Amended by ADR-XXX**` back-pointers on every amended ADR.
 
-## Phase 1 — Generic ImporterSource core (Wave A)
+## Phase 1 — Generic ImporterSource core (Wave A) — SHIPPED (044)
 
-- [ ] Numbered spec for: `ImporterSource` entity, source-identification
+- [x] Numbered spec for: `ImporterSource` entity, source-identification
       callback, one-config-per-Source binding, `ImportRun.sourceId` +
       nullable `configId`, durable Source→Component/Instance memberships,
       source-scoped reconciliation and retirement, generic Agent target
       resolver/preflight contract, best-effort legacy handling.
-- [ ] Verification: two-source shared Component, no cross-source GONE,
+- [x] Verification: two-source shared Component, no cross-source GONE,
       retire-one vs retire-last, empty inventory registers Source, config
       deletion preserves Source + run history.
 
-## Phase 2 — Staged migration of existing importers (Wave B)
+## Phase 2 — Staged migration of existing importers (Wave B) — SHIPPED (045)
 
 - [x] Per-importer provider-native source identity keys documented and
       implemented in explicit waves.
@@ -70,7 +72,7 @@ converge → PR). Run one spec at a time; do not interleave waves.
 - [x] Backfill source memberships only where run/config provenance is
       defensible.
 
-## Phase 3 — Docker Engine workload inventory (Wave C)
+## Phase 3 — Docker Engine workload inventory (Wave C) — SHIPPED (046)
 
 - [x] `@componode/importer-docker` package; lockstep registration in
       core, backend, agent.
@@ -102,12 +104,11 @@ converge → PR). Run one spec at a time; do not interleave waves.
 
 ---
 
-## Phase 6 — Hub execution and managed Docker targets (HANDOFF READY; NOT STARTED)
+## Phase 6 — Hub execution and managed Docker targets — SHIPPED (049)
 
-**Status:** The design was grilled and accepted on 2026-11-01. No spec,
-ADR, schema, API, UI, or source implementation for this phase has been
-created. This section is a handoff/tracking aid only; the generated
-`specs/{NNN-feature-name}/tasks.md` remains the implementation authority.
+**Status:** shipped in spec `049-docker-hub-execution`. The handoff below
+is retained as the design record; the generated spec artifacts and ADRs are
+the implementation authority.
 
 **Design input:** [Hub execution research](./docker-importer-hub-execution_research.md)
 contains the current architecture map and repository citations.
@@ -163,7 +164,7 @@ contains the current architecture map and repository citations.
   different Engine ID yields a different Source; the previous Source
   becomes `UNMONITORED` and is not automatically retired.
 
-### Speckit-auto handoff
+### Speckit-auto handoff (completed)
 
 Recommended unit of work: one end-to-end feature, candidate
 `049-docker-hub-execution`. Hub target CRUD and Hub execution are coupled:

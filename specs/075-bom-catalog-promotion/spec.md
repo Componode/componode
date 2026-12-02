@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-21
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User request — drive `Phase 2 (bom-catalog-promotion)` end-to-end through the spec-kit pipeline. This is **Phase 2 of the SBOM / Bill of Materials programme** defined in `researches/sbom_research.md` (normative input; all decisions settled in the research grill, 2026-11-20). Phase 1 (spec 073) landed `bom_entries`, the BOM read/summary/export APIs, and the **Bill of materials** tab; Phase 1b (spec 074) shipped the `/packages` explorer with `catalogComponent`/`pendingSuggestionCount` contract fields held null. Phase 2 turns package inventory into curated catalog data: a run-completion **matching pass** resolves BOM entries to catalog Components and stages **dependency suggestions** (ADR-113 pattern — never auto-wired), curators **Add to catalog** unmatched packages as `LIBRARY` Components or **Link** them to existing ones, and the catalog stays legible while thousands of libraries arrive. Governing docs: `researches/sbom_research.md` § Phase 2 / UX-ADD / UX-SUG / UX-LIB / write contract (normative), ADR-113 (suggestion lifecycle), ADR-013 Amendment 2 (ecosystem providers), new ADR-132 (promotion rules), ADR-104 (openapi.yaml in the same change), ADR-094/095/097 (route contract), `docs/ux.md` §4–§7 (routes, states, flag governance — flag `bomCuration`, gap G38). Phase 3 (`bomImporterEdges` — importer-declared edges) is a **separate spec** and out of scope here.
 

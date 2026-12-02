@@ -84,10 +84,12 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 ## The spec-kit workflow
 
-Feature work is spec-driven. Each feature gets `specs/{NNN-feature}/` with
-`spec.md` → `plan.md` → `tasks.md`, produced and executed via the repo's
-`speckit-*` skills. Bugfixes use a lighter `NNN-bugfix-*` variant that still
-requires a regression test.
+Feature and bugfix work is spec-driven. AI agents use the repo's
+`speckit-auto` skill by default; it drives specify → clarify → plan → tasks →
+implement → converge/review → verification → PR as one pipeline. Each feature
+gets `specs/{NNN-feature}/` with `spec.md` → `plan.md` → `tasks.md`. Bugfixes
+use a lighter `NNN-bugfix-*` variant of the same pipeline and still require a
+regression test before the fix.
 
 The binding rules live in
 [`.specify/memory/constitution.md`](https://github.com/Componode/componode/blob/main/.specify/memory/constitution.md)

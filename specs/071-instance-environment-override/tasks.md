@@ -82,7 +82,7 @@
 - [x] T020 [P] Docs: `docs/using-the-catalog.md` — document environment override semantics on the instances surface (effective vs reported, who can edit, reset); amend `researches/adrs/ADR-034-componentinstance-upsert-key.md` with the environment field-ownership split (reported column vs override columns); check `docs/roadmap.md` convention and add entry if prior specs did
 - [x] T021 [P] `docs:oracle:check`, `docs:sidebar:check`, `docs:api:check` all green (no new error codes expected — verify)
 - [x] T022 Full verification sweep: `pnpm lint && pnpm typecheck && pnpm test && pnpm build` at root (or per-package equivalents); backend integration suite; frontend suite; targeted Playwright spec; `git status` clean except intended files
-- [ ] T023 Commit spec artifacts + implementation on `071-instance-environment-override`; push; open PR per repo convention (do NOT include `.devin/sec-review/`)
+- [x] T023 Commit spec artifacts + implementation on `071-instance-environment-override`; push; open PR per repo convention (do NOT include `.devin/sec-review/`)
 
 ---
 
