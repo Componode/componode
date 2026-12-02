@@ -37,6 +37,20 @@ upsert_ruleset() {
   fi
 }
 
+ensure_environment_deployment_policy() {
+  local environment="$1" policy_name="$2" policy_type="$3"
+  local existing
+  existing=$(gh api "repos/${REPO}/environments/${environment}/deployment-branch-policies" \
+    --jq ".branch_policies[] | select(.name == \"${policy_name}\" and .type == \"${policy_type}\") | .id" 2>/dev/null | head -n 1 || true)
+  if [ -n "$existing" ]; then
+    echo "deployment policy exists: ${environment} ${policy_type}:${policy_name}"
+    return 0
+  fi
+  gh api -X POST "repos/${REPO}/environments/${environment}/deployment-branch-policies" \
+    -f name="$policy_name" -f type="$policy_type" >/dev/null
+  echo "created deployment policy: ${environment} ${policy_type}:${policy_name}"
+}
+
 branch_rules_json() {
   local include="$1" file="$2"
   cat > "$file" <<EOF_JSON
@@ -135,6 +149,13 @@ cat > "$tmpdir/tags.json" <<EOF_JSON
 EOF_JSON
 upsert_ruleset 'release tag protection' "$tmpdir/tags.json"
 
+# GitHub Pages is a pre-existing environment outside the release credential
+# boundary. The dual-track docs workflow deploys from main and release tags,
+# so both ref types must be allowed or tag-triggered deployments fail before
+# their first step.
+ensure_environment_deployment_policy github-pages main branch
+ensure_environment_deployment_policy github-pages 'v*' tag
+
 # Remove legacy branch-protection API settings after moving enforcement into
 # rulesets. If left in place, stale required contexts can conflict with the
 # trunk ruleset even though the old repository rulesets themselves are disabled.
@@ -157,6 +178,7 @@ Verify in repository settings that:
   - release patch-line protection is active
   - release tag protection is active
   - only the componode-release app (${RELEASE_APP_ID}) bypasses tag protection
+  - github-pages accepts deployments from branch main and tags matching v*
 
 This script intentionally does not create GitHub Apps, install apps, store
 private keys, configure the production environment, close Dependabot PRs,

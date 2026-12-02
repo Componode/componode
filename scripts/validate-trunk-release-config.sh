@@ -64,6 +64,8 @@ fi
 if [ -f .github/workflows/docs.yml ]; then
   has .github/workflows/docs.yml 'refs/tags/v' || fail "docs.yml does not resolve production docs from v* tags"
   has .github/workflows/docs.yml 'ref: develop' && fail "docs.yml still checks out develop" || pass "docs.yml does not check out develop"
+  has .github/workflows/docs.yml 'skip_deploy' || fail "docs.yml missing same-SHA pre-release deployment safeguard"
+  has .github/workflows/docs.yml 'needs\.build\.outputs\.skip_deploy' || fail "docs deploy job does not honor the pre-release deployment safeguard"
 fi
 if [ -f .github/workflows/release-publish.yml ]; then
   has .github/workflows/release-publish.yml 'LINE_PREFIX' || fail "release-publish.yml missing patch-line-scoped tag comparison"
@@ -74,6 +76,8 @@ if [ -f scripts/trunk-branch-settings.sh ]; then
   has scripts/trunk-branch-settings.sh 'allow_auto_merge=false' || fail "trunk settings script does not disable auto-merge"
   has scripts/trunk-branch-settings.sh 'allowed_merge_methods.*squash' || fail "trunk settings script does not enforce squash-only merges"
   has scripts/trunk-branch-settings.sh 'target": "tag"' || fail "trunk settings script missing tag ruleset"
+  has scripts/trunk-branch-settings.sh 'github-pages main branch' || fail "trunk settings script missing github-pages main deployment policy"
+  has scripts/trunk-branch-settings.sh "github-pages 'v\*' tag" || fail "trunk settings script missing github-pages tag deployment policy"
 fi
 
 for doc in AGENTS.md README.md docs/branching-and-releasing.md docs/release.md docs/contributing.md; do
