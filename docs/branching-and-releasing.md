@@ -44,6 +44,22 @@ branch.
   maintainer. This is not four-eyes review; the practical controls are required
   checks, branch protection, human merge action, and production approval.
 
+## CI gate topology
+
+`check` remains the stable required correctness gate for pull requests and
+protected branches. Its internal implementation fans out into static/build/docs
+validation, workspace unit tests, and backend integration shards; shard-specific
+job names are not branch-protection contracts and must not replace the aggregate
+`check` context. The backend shard count is centralized in
+`.github/ci/backend-integration-shards.json` so tuning remains a reviewed
+repository change. The separate `e2e` gate is unchanged.
+
+CI timing summaries and JSON artifacts are measurement evidence only; they never
+fail a pull request because a wall-clock budget was exceeded. Superseded
+pull-request runs for the same pull request may cancel, but push runs on `main`
+and `release/X.Y` are authoritative branch-head evidence and are never cancelled
+by CI concurrency control.
+
 ## Normal release flow
 
 1. A maintainer runs **Actions → Release** for `main`.

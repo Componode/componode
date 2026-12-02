@@ -573,6 +573,12 @@ file tracks shipped and upcoming work — update it when a spec completes.
   tags + GHCR images + provenance attestations + GitHub Releases, split
   least-privilege release GitHub Apps, production docs from the latest stable
   tag with development docs under `/dev/`, and an owner cutover runbook.
+- `086-ci-speed-fanout` — first ADR-135 CI-speed slice: the monolithic
+  correctness job fans out behind the stable aggregate `check` gate, backend
+  integration tests run in a centralized six-shard Vitest matrix separate
+  from unit tests, CI timing lands in job summaries and machine-readable
+  artifacts, and only superseded pull-request runs cancel — never push
+  evidence on `main`/`release/**`.
 
 ## Next — post-v1.1
 
@@ -582,12 +588,16 @@ from `researches/` and the deferred queues below.
 Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
-1. **Security/auth batch** — G16 TOTP (settings/security toggle, no
+1. **CI-speed follow-up slices** — remaining ADR-135 phases in order:
+   Docker manifest-first layering plus GitHub Actions build cache,
+   narrow-viewport elimination/viewport consolidation, then Playwright
+   desktop sharding with browser-smoke fan-out.
+2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
    backend; needs ADR), G17 session-concurrency + IP-binding controls,
    G27 auth hardening (allowed email domains, password policy,
    register work-email), G30 "keep me signed in" per-session TTL on
    login. Cohesive grouped spec; needs an ADR for 2FA.
-2. **G26** — `includeGone` opt-in on component detail. Small
+3. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
 Further deferred entries — kept here as the standing reference so
