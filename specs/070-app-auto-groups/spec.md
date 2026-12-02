@@ -2,7 +2,7 @@
 
 **Feature Branch**: `070-app-auto-groups`
 **Created**: 2026-11-10
-**Status**: Draft
+**Status**: Shipped
 **Input**: Source-scoped auto groups (spec 067 / ADR-129) bucket every exclusively-reported component into one flat per-engine group — a Docker catalog cannot express "the componode app" as a unit even though the engine already labels compose projects and swarm stacks. Design grilled and ratified across three rounds (10 decisions, all approved) recorded in `researches/docker-app-level-grouping-proposal.md`. This feature has two coupled halves: (1) promote `ComponentGroup` membership from single-valued to multi-valued, and (2) add app-level auto groups keyed on compose-project / swarm-stack labels, Docker as first adopter. Governing docs: ADR-129 (source groups — partially superseded on membership cardinality and the `importer_sources.componentGroupId` link), ADR-082 (ComponentGroup), ADR-121 (docker importer contract), ADR-113 (suppression interaction).
 
 ## Clarifications

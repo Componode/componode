@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-09
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Accessing /components, filters seem not working
 properly (gone instances to show all doesn't select). For all the lists on

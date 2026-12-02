@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-01
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Implement the trunk-based branching and release strategy ratified in ADR-134 after the grilling session: main as the only integration branch, immutable v* tags plus published artifacts as the production state, exceptional release/X.Y patch lines, approval-gated publishing, split least-privilege release credentials, updated docs/automation/settings, driven end-to-end with speckit-auto including verification."
 

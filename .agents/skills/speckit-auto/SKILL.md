@@ -1,6 +1,6 @@
 ---
 name: speckit-auto
-description: "Autonomous spec-kit pipeline: specify → clarify → plan → tasks → implement → converge/review loop → push PR. Use when the user wants a feature driven end-to-end from a description."
+description: "Autonomous spec-kit pipeline: specify → clarify → plan → tasks → implement → converge/review loop → push PR. Use by default when the user wants a feature or bugfix driven end-to-end from a description, including research-to-spec implementation after grilling and ADR ratification."
 allowed-tools:
   - read
   - write
@@ -11,17 +11,26 @@ allowed-tools:
   - run_subagent
 ---
 
-Drive the feature described in $ARGUMENTS end-to-end through the spec-kit
-pipeline. Report a one-line status after each stage. One feature per run.
+Drive the feature or bugfix described in $ARGUMENTS end-to-end through the
+spec-kit pipeline. Report a one-line status after each stage. One spec per
+run.
 
 ## Stage 1 — Specify
 
 Invoke /speckit-specify $ARGUMENTS.
 
-When it reports SPECIFY_FEATURE_DIRECTORY (specs/<NNN>-<short-name>), create
-and switch to branch `<NNN>-<short-name>` — no `.specify/extensions.yml`
-exists in this repo, so the before_specify hook that normally creates the
-branch never runs.
+When it reports SPECIFY_FEATURE_DIRECTORY, create and switch to the
+designated branch before implementation — no `.specify/extensions.yml` exists
+in this repo, so the before_specify hook that normally creates the branch
+never runs:
+
+- `specs/<NNN>-bugfix-<short-name>` → branch `bugfix/<NNN>-<short-name>`
+  (drop the literal `bugfix-` segment from the branch name; for example,
+  `specs/036-bugfix-ux-findings` → `bugfix/036-ux-findings`).
+- Any other `specs/<NNN>-<short-name>` → branch `<NNN>-<short-name>`.
+
+Create the new branch from `main`. If the bugfix belongs to an in-flight
+feature, stay on that feature branch instead of creating a bugfix branch.
 
 ## Stage 2 — Clarify (conditional human gate)
 
@@ -80,6 +89,8 @@ Verify AGENTS.md done-criteria first:
 
 - ADR amendments/back-pointers for any touched contract surface
   (ADR fidelity rule in AGENTS.md).
+- `specs/<NNN>-<short-name>/spec.md` — `Status` flipped `Draft` → `Shipped`
+  in the ship commit.
 - docs/roadmap.md — mark the feature shipped, revise the Next entry.
 - docs/openapi.yaml regenerated if endpoints changed (ADR-104).
 - docs/importers/<name>.md updated if an importer changed.

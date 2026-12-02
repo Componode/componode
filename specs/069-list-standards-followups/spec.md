@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-09
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: the full content of
 `researches/list-standards-followups.md` — follow-up findings from the

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User request — drive `Phase 3 (bom-importer-native)` end-to-end through the spec-kit pipeline. This is **Phase 3 of the SBOM / Bill of Materials programme** defined in `researches/sbom_research.md` (normative input; all decisions settled in the research grill, 2026-11-20). Phase 1 (spec 073) landed `bom_entries` and the BOM read/export APIs; Phase 1b (spec 074) shipped `/packages`; Phase 2 (spec 075) shipped catalog promotion, `LIBRARY` components, and human-decided dependency suggestions. Phase 3 lifts the v1 prohibition on importer-declared edges: an **opted-in** importer may yield `LIBRARY`-category `DiscoveredAsset` objects and `relationships[]` within the same run, and the system writes `component_depends_on_component` (and the sibling `SOURCES_FROM`/`EXPOSES` junctions) **without human review** — guarded by per-config opt-in, edge provenance, and edge suppression so the act stays reversible and explainable. Governing docs: `researches/sbom_research.md` § Phase 3 / UX-EDGE / Vocabulary (normative), ADR-057 + Constitution Principle V (the prohibition being lifted — ADR-133 amends), ADR-113 (suggestion pattern Phase 3 deliberately bypasses), ADR-119 (source-scoped reconciliation applied to edges), ADR-104 (openapi.yaml in the same change), ADR-094/095/097 (route contract), `docs/ux.md` §4–§7 (flag `bomImporterEdges`, gap G39).
 

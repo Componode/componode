@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-20
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User request — drive `Phase 1b: packages explorer` end-to-end through the spec-kit pipeline. This is **Phase 1b of the SBOM / Bill of Materials programme** defined in `researches/sbom_research.md` (normative input; all decisions settled in the research grill, 2026-11-20). Phase 1 (spec 073, merged PR #267) landed `bom_entries`, the BOM read/summary/export APIs, and the **Bill of materials** tab. Phase 1b answers the programme's highest-value question — *"which of our components contain package X?"* (the Log4Shell question) — with a read-only **`/packages` explorer**: a server-paginated list of every distinct package in the workspace (one row per version-free purl), an expandable per-package **consumers** list, and entry points in the sidebar, `Ctrl+K`, and the BOM row menu. It needs no new entities — it is a query surface over `bom_entries`. Governing docs: `researches/sbom_research.md` § UX-PKG / G37 / read contract (normative), ADR-130 (server-paginated lists), ADR-104 (openapi.yaml in the same change), ADR-094/097 (authenticated, side-effect-free GETs), `docs/ux.md` §4–§7 (routes, states, flag governance). Phase 2 (`bomCuration` — catalog promotion, dependency suggestions, Library components) and Phase 3 (`bomImporterEdges`) are **separate specs** and out of scope here.
 

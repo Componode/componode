@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Product-level package roll-up (Q7) — explicitly deferred to 'evaluate after Phase 2'; now answerable: aggregate `bom_entries` across a product's component edges into a per-product dependency view. Natural continuation of the SBOM programme."
 

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Remediate the GitHub code-scanning alerts that require application-code changes: nine CodeQL `js/polynomial-redos` findings on duplicated slug-generation regex chains (backend `utils/slug.ts`, `services/product-service.ts`, `services/org-service.ts`, `services/credential-service.ts`, and importers aws/azure/kubernetes/mcp-server — plus unflagged copies in importer-github, importer-alibaba-cloud, and the frontend), and the critical CodeQL `js/request-forgery` finding on the OIDC discovery fetch in `updateOidcConfig` (`packages/backend/src/services/settings-service.ts`)."
 
