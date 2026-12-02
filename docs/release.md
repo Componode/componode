@@ -80,6 +80,12 @@ Each release produces:
   changeset.
 - **Required checks are not green**: preparation fails before mutation.
 - **Non-version merge to `main`**: publication is an explicit no-op.
+- **Version PR merged before the tag exists**: the Docs workflow skips the
+  pre-release `main` deployment when the declared version is ahead of the
+  latest production tag. Otherwise the tag-triggered docs deployment would use
+  the same commit SHA as the earlier deployment, and GitHub Pages can keep
+  serving the stale first artifact. The approved tag deployment publishes both
+  production and development docs.
 - **Publication fails partway**: run **Release Publish** manually with the
   existing tag. The repair path is idempotent and verifies that the tag matches
   the expected commit/version.

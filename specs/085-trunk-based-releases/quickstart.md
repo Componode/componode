@@ -121,6 +121,7 @@ Expected settings:
 - active protected `v*` tag ruleset
 - legacy branch protection on `main` is removed in favor of rulesets
 - only `componode-release` bypasses tag rules
+- `github-pages` accepts deployments from branch `main` and tags matching `v*`
 
 ### 7. Retarget and merge the migration PR
 
