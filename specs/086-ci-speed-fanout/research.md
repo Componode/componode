@@ -170,16 +170,24 @@ slow and duplicates CI); actionlint as a new dependency or downloaded tool
   audit, lint, typecheck, `pnpm test`, build, generated-docs checks, and docs
   build serially.
 - `packages/backend/test/integration` contains 114 test files;
-  `packages/backend/test/unit` contains 27 test files.
-- `packages/backend/vitest.integration.config.ts` already scopes integration
-  tests to `test/integration/**/*.test.ts` and keeps file parallelism disabled
-  inside a lane because each file creates testcontainers Postgres resources.
-- `packages/backend/vitest.unit.config.ts` scopes unit tests to
-  `test/unit/**/*.test.ts`; other workspace packages expose `test:unit`.
+  `packages/backend/test/unit` contains 27 test files. Two fast OpenAPI
+  contract files live under `test/contract`, and one DB-backed opt-in
+  performance file lives under `test/perf`; the former monolithic default
+  backend Vitest config included all 144 files.
+- `packages/backend/vitest.integration.config.ts` remains scoped to
+  `test/integration/**/*.test.ts` and keeps file parallelism disabled inside a
+  lane because each integration file creates testcontainers Postgres resources.
+- `packages/backend/vitest.unit.config.ts` remains scoped to
+  `test/unit/**/*.test.ts`; other workspace packages expose `test:unit`. To
+  preserve the former monolithic backend coverage without changing those test
+  selection configs, CI runs the residual `test/contract` and `test/perf` files
+  once through the pre-existing default backend Vitest config.
 - Local `vitest list --filesOnly` verification for shards 1–6 of 6 produced
-  19 files per shard, 114 total files, 114 unique files, and exact agreement
-  with the integration inventory. This validates the built-in assignment
-  boundary without executing containers.
+  19 files per shard, 114 total integration files, 114 unique files, and exact
+  agreement with the integration inventory. The 27 unit files plus three
+  residual contract/performance files account for the remaining backend files,
+  so the validation lanes cover all 144 backend test files exactly once. This
+  validates the built-in assignment boundary without executing containers.
 - `pnpm --filter @componode/backend exec ...` executes in
   `packages/backend`, so CI can invoke Vitest directly against the backend
   integration config while passing the matrix-derived shard arguments.

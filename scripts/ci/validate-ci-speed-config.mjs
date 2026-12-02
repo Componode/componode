@@ -172,8 +172,13 @@ function validateWorkflow(workflow) {
 
   const unitJob = jobs["unit-tests"];
   if (unitJob) {
-    check(allRunText(unitJob).includes("pnpm test:unit"), "unit-tests runs the root pnpm test:unit workload");
-    check(!allRunText(unitJob).includes("vitest.integration.config.ts"), "unit-tests does not execute backend integration tests");
+    const runText = allRunText(unitJob);
+    check(runText.includes("pnpm test:unit"), "unit-tests runs the root pnpm test:unit workload");
+    check(
+      runText.includes("vitest run --config vitest.config.ts test/contract test/perf"),
+      "unit-tests runs backend contract and opt-in performance residual files",
+    );
+    check(!runText.includes("vitest.integration.config.ts"), "unit-tests does not execute backend integration tests");
   }
 
   const backend = jobs["backend-integration"];
@@ -272,8 +277,9 @@ function validateMatrixGenerator(expectedCount) {
   }
 }
 
-function collectIntegrationInventory() {
-  const base = path.join(root, "packages/backend/test/integration");
+function collectBackendTestInventory() {
+  const backendDir = path.join(root, "packages/backend");
+  const base = path.join(backendDir, "test");
   const files = [];
   function walk(directory) {
     for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -281,7 +287,7 @@ function collectIntegrationInventory() {
       if (entry.isDirectory()) {
         walk(absolute);
       } else if (entry.isFile() && entry.name.endsWith(".test.ts")) {
-        files.push(path.relative(path.join(root, "packages/backend"), absolute).split(path.sep).join("/"));
+        files.push(path.relative(backendDir, absolute).split(path.sep).join("/"));
       }
     }
   }
@@ -289,26 +295,53 @@ function collectIntegrationInventory() {
   return files.sort();
 }
 
+function listVitestFiles(backendDir, config, { shard, filters = [] } = {}) {
+  const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
+  const shardArgument = shard ? ` --shard=${shard}` : "";
+  const filterArgument = filters.length > 0 ? ` ${filters.join(" ")}` : "";
+  const output = execSync(
+    `${pnpm} exec vitest list --config ${config}${filterArgument}${shardArgument} --filesOnly`,
+    { cwd: backendDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  );
+  return output
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.endsWith(".test.ts"));
+}
+
 function validateShardCoverage(count) {
   if (count == null) return;
   const backendDir = path.join(root, "packages/backend");
-  const inventory = collectIntegrationInventory();
-  check(inventory.length > 0, "backend integration inventory is discoverable");
+  const backendInventory = collectBackendTestInventory();
+  check(backendInventory.length > 0, "backend test inventory is discoverable");
+
+  let integrationInventory = [];
+  let unitInventory = [];
+  let residualInventory = [];
+  let executionFailed = false;
+  try {
+    integrationInventory = listVitestFiles(backendDir, "vitest.integration.config.ts");
+  } catch (error) {
+    executionFailed = true;
+    fail(`vitest list succeeds for the unsharded backend integration config (${error.message})`);
+  }
+  try {
+    unitInventory = listVitestFiles(backendDir, "vitest.unit.config.ts");
+  } catch (error) {
+    executionFailed = true;
+    fail(`vitest list succeeds for the backend unit config (${error.message})`);
+  }
+  try {
+    residualInventory = listVitestFiles(backendDir, "vitest.config.ts", { filters: ["test/contract", "test/perf"] });
+  } catch (error) {
+    executionFailed = true;
+    fail(`vitest list succeeds for backend contract and opt-in performance files (${error.message})`);
+  }
 
   const assigned = [];
-  let executionFailed = false;
-  const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
   for (let index = 1; index <= count; index += 1) {
     try {
-      const output = execSync(
-        `${pnpm} exec vitest list --config vitest.integration.config.ts --shard=${index}/${count} --filesOnly`,
-        { cwd: backendDir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
-      );
-      const files = output
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter((line) => line.endsWith(".test.ts"));
-      assigned.push(...files);
+      assigned.push(...listVitestFiles(backendDir, "vitest.integration.config.ts", { shard: `${index}/${count}` }));
     } catch (error) {
       executionFailed = true;
       fail(`vitest list succeeds for backend integration shard ${index}/${count} (${error.message})`);
@@ -317,12 +350,23 @@ function validateShardCoverage(count) {
   if (executionFailed) return;
 
   const unique = new Set(assigned);
+  const integrationSet = new Set(integrationInventory);
   check(assigned.length === unique.size, "backend integration shards contain no duplicate test-file assignments");
-  const missing = inventory.filter((file) => !unique.has(file));
-  const extra = [...unique].filter((file) => !inventory.includes(file));
-  check(missing.length === 0, `backend integration shards cover every inventoried test file (${missing.length} missing)`);
-  check(extra.length === 0, `backend integration shards contain no files outside the inventory (${extra.length} extra)`);
-  check(unique.size === inventory.length, "backend integration shard union exactly matches the integration inventory");
+  const missing = integrationInventory.filter((file) => !unique.has(file));
+  const extra = [...unique].filter((file) => !integrationSet.has(file));
+  check(missing.length === 0, `backend integration shards cover every inventoried integration test file (${missing.length} missing)`);
+  check(extra.length === 0, `backend integration shards contain no files outside the integration inventory (${extra.length} extra)`);
+  check(unique.size === integrationSet.size, "backend integration shard union exactly matches the integration inventory");
+
+  const nonIntegrationInventory = [...unitInventory, ...residualInventory];
+  const overlap = nonIntegrationInventory.filter((file) => integrationSet.has(file));
+  check(overlap.length === 0, `backend non-integration and integration suites do not overlap (${overlap.length} overlapping)`);
+  const combined = new Set([...nonIntegrationInventory, ...integrationInventory]);
+  const uncovered = backendInventory.filter((file) => !combined.has(file));
+  const outsideInventory = [...combined].filter((file) => !backendInventory.includes(file));
+  check(uncovered.length === 0, `backend validation lanes cover every backend test file (${uncovered.length} missing: ${uncovered.slice(0, 5).join(", ")})`);
+  check(outsideInventory.length === 0, `backend validation lanes contain no files outside the backend test inventory (${outsideInventory.length} extra)`);
+  check(combined.size === backendInventory.length, "backend validation lanes exactly match the complete backend test inventory");
 }
 
 const yaml = loadYaml();

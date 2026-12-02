@@ -229,3 +229,7 @@ validator after each checkpoint.
 - No Playwright product-flow task is included because this feature changes no
   browser-visible product surface; the existing `e2e` workflow remains untouched
 - Commit after logical checkpoints per repository instructions
+
+## Phase 8: Convergence
+
+- [x] T029 Close the backend test-taxonomy coverage gap without changing existing test-selection config files: execute the residual OpenAPI contract and opt-in performance files once through the pre-existing default backend Vitest config, extend `scripts/ci/validate-ci-speed-config.mjs` to prove exact-once union coverage across the complete backend test-file inventory, and update validation evidence/docs accordingly per spec overview coverage semantics, FR-009, and SC-009 (missing)

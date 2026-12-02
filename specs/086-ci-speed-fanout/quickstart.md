@@ -68,13 +68,17 @@ for shard in 1 2 3 4 5 6; do
     --filesOnly | sort > "/tmp/componode-shard-$shard.txt"
 done
 cat /tmp/componode-shard-*.txt | sort -u | wc -l
-find test/integration -name '*.test.ts' | wc -l
+pnpm exec vitest list \
+  --config vitest.integration.config.ts \
+  --filesOnly | sort -u | wc -l
 ```
 
 Expected result: both counts are the current integration inventory count (114
-at planning time), and no file appears in more than one shard. This validates
-coverage partitioning only; it is not a substitute for the CI suite executing
-the tests.
+at implementation time), and no file appears in more than one shard. The
+validator also proves that the integration shards, workspace unit lane, and the
+backend contract/opt-in-performance residual command together cover the
+complete backend test inventory exactly once. This validates coverage
+partitioning only; it is not a substitute for the CI suite executing the tests.
 
 ## 4. Smoke-test timing JSON generation
 

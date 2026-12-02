@@ -23,7 +23,7 @@ Consumers: GitHub branch rulesets, release preparation, maintainers, agents.
 |--------|------|---------------------|
 | `ci-config` | Reads checked-in shard config and emits the dynamic matrix | yes |
 | `static-build-docs` | Audit, lint, typecheck, build, docs, CI topology validation | yes |
-| `unit-tests` | Workspace unit tests | yes |
+| `unit-tests` | Workspace unit tests plus non-integration residual backend contract/opt-in files | yes |
 | `backend-integration` | Backend integration matrix lanes | yes |
 | `check` | Fail-closed aggregate required gate | — |
 

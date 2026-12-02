@@ -63,8 +63,10 @@ One matrix lane of backend integration validation.
 - Initial `count` is `6`.
 - `index` is an integer in `1..count`.
 - All lanes use the same `count`.
-- `vitest list --filesOnly` output across all lanes partitions
-  `packages/backend/test/integration/**/*.test.ts` exactly once.
+- `vitest list --filesOnly` output across all lanes partitions the backend
+  integration Vitest inventory exactly once; together with the unit inventory
+  and the contract/opt-in-performance residual inventory, it covers every
+  `packages/backend/test/**/*.test.ts` file exactly once.
 - `fileParallelism` remains disabled inside each lane.
 
 ### Aggregate check gate

@@ -139,6 +139,9 @@ jobs:
       - name: Run unit tests
         run: pnpm test:unit
 
+      - name: Run backend contract and opt-in performance test files
+        run: pnpm --filter @componode/backend exec vitest run --config vitest.config.ts test/contract test/perf
+
       - name: Write CI timing artifact
         if: ${{ !cancelled() }}
         run: |
@@ -189,7 +192,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Build backend dependency graph
-        run: pnpm --filter "@componode/backend..." build
+        run: pnpm --filter "@componode/backend^..." build
 
       - name: Run backend integration shard
         run: pnpm --filter @componode/backend exec vitest run --config vitest.integration.config.ts --shard="${{ matrix.index }}/${{ matrix.count }}"
