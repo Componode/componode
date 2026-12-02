@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-24
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Assess the open Dependabot PRs, review if they are
 easy to merge and what needs to be tested after, and for the ones that will be

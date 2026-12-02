@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User request — "Kubernetes as the fourth declared-edge carrier (spec 079)." This is a follow-on to spec `078-docker-declared-edges` (third carrier), spec `077-sbom-declared-edges` (second carrier), and spec `076-bom-importer-native` (ADR-133 contract + first carrier `importer-github`). `importer-kubernetes` already walks the shared `fetchImageBom` path — `collectPodImageBoms` resolves each pod image's `ImageBomResult` and keeps only `.entries` — so since spec 078 populated `ImageBomResult.edges`, the parsed dependency graph is already in hand and discarded at exactly one place. Same incremental carrier shape as 077/078: `importDeclaredEdges` config switch (requires `includePodImageSbom` — the pod-image SBOM fetch is the only edge source), `declaredEdgesConfigKey` manifest entry, `relationships[]` emission via the shared core helpers (`buildLibraryAsset`, `indexBomEntries`, `dependsOnRels`), zero backend/frontend/core work — the field-presence gate already covers it. Emission: workload→package + package→package `DEPENDS_ON` edges onto LIBRARY assets, `IMPORTER` provenance, suppression/retirement inherited. Governing docs: ADR-133 (the contract being exercised — carrier note only), ADR-057 A1/A2 (field-presence completeness doctrine), ADR-131 (image-SBOM referrers semantics), ADR-119 (source-scoped retirement — inherited), ADR-120 (kubernetes source identity — `endpoint`/`sourceKey`), ADR-065 (importer↔core boundary), spec 076/077/078 `spec.md` (carrier precedents), `docs/ux.md` flag `bomImporterEdges` / gap G39 (already ON, generic gating).
 

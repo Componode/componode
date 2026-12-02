@@ -156,7 +156,7 @@ card with key fields; long names truncate; network tab shows no new call.
 - [X] T051 Regenerate `docs/api.md` via `docs:api`; run `docs:*:check` variants
 - [X] T052 Update `docs/ux.md` if ListToolbar/pagination conventions need documenting (ListToolbar docstring already promises URL sync — align text)
 - [X] T053 Update `docs/roadmap.md` — mark spec 068 progress/shipped per convention
-- [ ] T054 Flip spec `Status` Draft→Shipped only at merge time (ship commit)
+- [X] T054 Flip spec `Status` Draft→Shipped only at merge time (ship commit)
 - [X] T055 [P] Playwright coverage pass: pagination+sort+filter+URL-restore+hover on components/products + one admin list + suggestions/activity (per AGENTS.md — run `pnpm e2e` subset)
 - [X] T056 Run `pnpm lint && pnpm typecheck && pnpm test && pnpm build` across changed packages; `pnpm audit --prod --audit-level=high` clean
 - [X] T057 Self-review diff vs spec FR-001…FR-015 + contracts/list-contract.md — every FR traceable

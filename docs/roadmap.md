@@ -8,7 +8,7 @@ description: Shipped features and what is next.
 Development proceeds as sequential spec-kit features under `specs/`. This
 file tracks shipped and upcoming work — update it when a spec completes.
 
-## Shipped (features 001–079, bugfix 066)
+## Shipped
 
 - `001-foundation` — core contracts, 24-table schema, auth, RBAC,
   observability.
@@ -576,47 +576,8 @@ file tracks shipped and upcoming work — update it when a spec completes.
 
 ## Next — post-v1.1
 
-The Docker importer program's mapped waves (A–E) plus Hub execution
-(049) are complete and the URL Check monitoring program — monitoring
-(051), operational bounds (052), the Component-level summary (053),
-onboarding completion (054), the repeated-failure auto-disable
-policy (056), and importer-managed checks (058) — has shipped, as has the Product Map
-topology (059), the Component Relationships view (060), component
-dependencies in the Product topology (061), prototype UX parity (062),
-guided Docker importer onboarding (063), Docker importer enrichment
-(064), Docker infrastructure inventory (065), a component-group
-detail bugfix (066), source-scoped auto ComponentGroups (067),
-standardized list pages (068), list-standards follow-ups (069),
-app-level auto ComponentGroups with multi-group membership (070),
-human environment overrides on ComponentInstances (071), the GitHub
-importer branch/release/metadata inventory with bounded component-page
-details (072), BOM inventory with read APIs, exports, and per-component
-surfaces (073), the packages explorer where-used read (074), and Phase-2
-BOM catalog promotion — matching pass, Add-to-catalog/Link curation, the
-dependency suggestion segment, and library legibility (075), and Phase-3
-importer-native declared edges — opt-in `relationships[]`, IMPORTER
-provenance, suppression, and GitHub as first carrier (076), plus the
-SBOM-file (077), Docker (078), and Kubernetes (079) declared-edge
-carriers, and the product-level package roll-up — per-product
-aggregated package inventory with declared-signal attribution and
-coverage (080), and CodeQL remediations — shared `slugify`, OIDC issuer
-SSRF hardening (081), and supply-chain hardening — SHA-pinned actions,
-least-privilege workflow permissions, digest-pinned images, LICENSE +
-SECURITY.md (082), and the consolidated Dependabot batch — prod patches,
-the dev-dependencies group, the Vite 8 toolchain majors, lucide-react 1,
-and Node 26 container images on one lockfile (083).
-See
-`researches/` and the deferred queues below for the next initiative (for
-example importer-source migrations, UX gap follow-through, or a new
-importer wave).
-
-See `.specify/memory/constitution.md` § v1.1 Roadmap for the authoritative
-list — the Import Agents program (025–028), the UX baseline (029), and
-the gap specs `030`–`034` + `037` (G14, G1, G2, G7/G8/G9/G11, G12, G13)
-are shipped on `release/1.1.0`. The gap program's grouped backend specs
-closed with `039`/`040`, and the three feature-spec gaps shipped as the
-catalog-authoring spec (042) — what remains are the deferred entries (see
-`researches/ux-rewrite-gaps.md` spec-queue block):
+The shipped list above is the canonical inventory. The next initiative comes
+from `researches/` and the deferred queues below.
 
 Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
@@ -628,11 +589,6 @@ Next steps, in order (full gap entries in
    login. Cohesive grouped spec; needs an ADR for 2FA.
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
-3. **Importer-source program (ADR-119, spec 043)** — the ratified
-   staged program per
-   `researches/docker-importer-implementation-tracking.md`; next wave:
-   Docker Engine workload inventory, then Docker observations +
-   Source UI, then Swarm inventory.
 
 Further deferred entries — kept here as the standing reference so
 future planning/discussion can surface them directly:
@@ -642,14 +598,10 @@ future planning/discussion can surface them directly:
   (AppSettings lacks org-level config), G19 retention/export/destructive
   ops, G28 LOB owner field
 
-The importer-source program's full wave list: the generic
-ImporterSource core, staged migration of existing importers, Docker
-Engine workload inventory, Docker observations + Source UI, then Swarm
-inventory. Alongside:
+Other deferred platform work:
 
 - Runtime-loaded importer plugins
 - Invite-based registration
-- E2E tests
 - Per-environment blast-radius traversal
 - Kubernetes/Helm packaging
 - Remaining providers

@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-12
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User request — "When accessing the component page, I can see instances but can't edit which environment the instances are in. I would like to change the environment to any of the options available." Investigation confirmed this is an architecture limitation, not a missed UI option: `component_instances.environment` is required importer-reported data (`DiscoveredAssetInstance.environment`), there is no instance-update API at all (only the spec-054 zero-instance recovery POST), and import reconciliation unconditionally rewrites `environment` from the discovered asset on every run — so a naive edit would be silently reverted. Ratified approach (user decision): **override flag** — a human-set environment persists across import runs until explicitly reset, while the importer-reported value remains recorded as provenance. Governing docs: ADR-014/ADR-034 (ComponentInstance model + upsert key), ADR-054/ADR-094 (route conventions), spec 054 (manual instance recovery), spec 058 (managed-check ownership precedent for importer-vs-actor field ownership).
 

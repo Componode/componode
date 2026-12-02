@@ -69,19 +69,20 @@ Constraints and the relevant ADRs.
 ├── specs/{NNN-feature-name}/      # DYNAMIC — spec.md, plan.md, tasks.md, created per feature/bugfix
 ├── docs/                          # Source documentation (see Key References)
 ├── .specify/                      # spec-kit: memory/constitution.md, workflows/, powershell helpers
-├── .agents/skills/                # Canonical shared skills (pinned by skills-lock.json)
+├── .agents/skills/                # Canonical shared skills (repo-local + pinned external skills)
 ├── .devin/skills/                 # speckit-* only (spec-kit manifest-tracked)
 ├── .claude/skills/                # Claude Code skills (only place Claude reads them)
-├── skills-lock.json               # Lockfile for installed skills (source + hash)
+├── skills-lock.json               # Lockfile for externally installed skills (source + hash)
 ├── docs-site/                     # VitePress config and output
 └── scripts/                       # Deployment and validation scripts
 
 > Skills under `.agents/`, `.devin/`, and `.claude/` are **required project
 > tooling** — tracked in git, and agents working in this repo must use them
-> (e.g. `speckit-*` for feature work, `writing-for-agents` when editing
-> agent-facing docs). Devin discovers `.agents/skills/` natively, so the
-> shared set is NOT duplicated into `.devin/skills/`; Claude Code only reads
-> `.claude/skills/`, so its copies are kept there.
+> (e.g. `speckit-auto` as the default orchestrator for feature/bugfix spec
+> work, `writing-for-agents` when editing agent-facing docs). Devin discovers
+> `.agents/skills/` natively, so the shared set is NOT duplicated into
+> `.devin/skills/`; Claude Code only reads `.claude/skills/`, so its copies
+> are kept there.
 ```
 
 ---
@@ -316,28 +317,41 @@ Trunk-based development — full detail in `docs/branching-and-releasing.md`:
 
 ## Spec-Kit Workflow
 
-All feature work MUST follow the spec-kit workflow. The authoritative commands
-and sequences are `.specify/memory/constitution.md` § Spec-Driven Development
-Workflow and `.specify/workflows/workflow-registry.json`.
+All feature work MUST use the `speckit-auto` skill as the default entry
+point. One invocation drives the end-to-end pipeline: specify → clarify →
+plan → tasks → implement → converge/review loops → verification → PR. The
+individual `speckit-*` skills are stage-level controls for repair, resume,
+or a human-directed pause; do not chain them manually when `speckit-auto`
+can run the whole flow.
 
-Required sequence for a feature:
+The binding principles are `.specify/memory/constitution.md` § Spec-Driven
+Development Workflow. `.specify/workflows/workflow-registry.json` and
+`.specify/workflows/speckit/workflow.yml` are upstream metadata for the
+stage commands; they do not replace `speckit-auto` as the repository-default
+entry point.
 
-1. `speckit-specify` — produce `specs/{NNN-feature-name}/spec.md`.
-2. `speckit-plan` — produce `specs/{NNN-feature-name}/plan.md` (and optional
-   `data-model.md`, `research.md`, `contracts/`, `quickstart.md`).
-3. `speckit-tasks` — produce `specs/{NNN-feature-name}/tasks.md`.
-4. `speckit-implement` — execute `tasks.md` phase by phase.
-5. `speckit-analyze` / `speckit-converge` — before merge.
+Required flow for a feature:
+
+1. Invoke `speckit-auto` with the full feature description.
+2. Its specify stage produces `specs/{NNN-feature-name}/spec.md`; planning
+   produces `plan.md` (and optional `data-model.md`, `research.md`,
+   `contracts/`, `quickstart.md`); tasks produces `tasks.md`.
+3. Implement from `tasks.md` phase by phase. Never implement directly from
+   the prompt, a research document, or `.devin/plans`.
+4. Keep analyze/converge/code-review loops inside the pipeline before the
+   PR. Invoke an individual stage skill only to repair or resume a paused
+   pipeline.
 
 Branch naming is determined by `.specify/init-options.json`
-(`feature_numbering: sequential`). When a valid `speckit-specify` command is
-issued, the agent MUST work on the designated feature branch and never on
-`main` or an unrelated branch. PRs are opened against `main`.
+(`feature_numbering: sequential`). When the specify stage reports a feature
+directory, `speckit-auto` MUST switch to the designated feature branch before
+implementation and never continue on `main` or an unrelated branch. PRs are
+opened against `main`.
 
 `.specify/feature.json` is the machine-local pointer to the **current** feature
-directory — `speckit-specify` rewrites it, and `speckit-plan`/`tasks`/etc.
-resolve the feature from it. Keep it pointed at the in-flight spec (update it
-when switching features); it is ignored by git on purpose.
+directory — the specify stage rewrites it, and plan/tasks/implement resolve
+the feature from it. Keep it pointed at the in-flight spec (update it when
+switching features); it is ignored by git on purpose.
 
 **Roadmap sync**: when a spec completes (implementation + PR), update
 `docs/roadmap.md` — mark the feature `NNN-name` complete under **Shipped**
@@ -345,9 +359,8 @@ and revise the **Next** entry so the roadmap always reflects the current
 state.
 
 **Spec status convention**: `spec.md` carries a `Status` line with two
-values — `Draft` while the feature is in flight and `Shipped` once it has
-shipped. When a feature's PR merges, flip its spec's `Status` from `Draft`
-to `Shipped` in the ship commit. A shipped spec must never read `Draft`,
+values — `Draft` while the feature is in flight and `Shipped` in the final
+ship commit of the PR that ships it. A shipped spec must never read `Draft`,
 and `Shipped` is the only terminal value (earlier `Implemented`/`Complete`
 labels were normalized in spec 056).
 
@@ -386,23 +399,24 @@ Bugfixes are a lightweight variant of the feature spec workflow. They still live
 under `specs/` and still require a regression test, but the scope is the
 bug itself rather than new product functionality.
 
-Required sequence for a bugfix:
+Required flow for a bugfix:
 
-1. `speckit-specify` (or manual creation) — produce
-   `specs/{NNN}-bugfix-{short-name}/spec.md` with the problem, root cause,
-   impacted user scenarios, and acceptance criteria.
-2. `speckit-plan` — produce `specs/{NNN}-bugfix-{short-name}/plan.md` and any
-   required `tasks.md`.
-3. Regression test first — add a failing test that reproduces the bug.
-4. Implement the minimal fix.
-5. Update affected ADRs (Amendment section) or add a new ADR if the fix
+1. Invoke `speckit-auto` with the bug description. The generated spec
+   directory must be `specs/{NNN}-bugfix-{short-name}/`, and `spec.md` must
+   record the problem, root cause, impacted user scenarios, and acceptance
+   criteria.
+2. Regression test first — add a failing test that reproduces the bug.
+3. Implement the minimal fix.
+4. Update affected ADRs (Amendment section) or add a new ADR if the fix
    introduces/extends an architecture decision.
-6. `speckit-analyze` / `speckit-converge` — before merge.
+5. Keep analyze/converge/code-review loops inside the `speckit-auto`
+   pipeline before merge.
 
-Branch naming for bugfixes: `bugfix/{NNN}-{short-name}` (or the feature branch
-if the fix belongs to an in-flight feature). Never commit a bugfix directly to
-`main` without a spec, a regression test, and an updated ADR where
-the fix touches an architecture decision.
+Branch naming for bugfixes: `bugfix/{NNN}-{short-name}` — for example,
+`specs/036-bugfix-ux-findings/` uses branch `bugfix/036-ux-findings` — or the
+feature branch if the fix belongs to an in-flight feature. Never commit a
+bugfix directly to `main` without a spec, a regression test, and an updated
+ADR where the fix touches an architecture decision.
 
 ---
 
@@ -428,10 +442,11 @@ specification:
    `researches/architecture-decisions.md` index under the right section,
    and add `**Amended by ADR-XXX**:` back-pointers to every ADR the new
    one amends (see **ADR fidelity** above).
-3. Only then run the spec-kit flow (`speckit-specify` → `speckit-plan` →
-   `speckit-tasks` → `speckit-implement`). Implementation is driven from
-   `specs/{NNN-feature-name}/tasks.md`, never directly from the research
-   document.
+3. Only then invoke `speckit-auto` as the default implementation pipeline.
+   Its specify → clarify → plan → tasks → implement → converge/review stages
+   turn the ratified design into `specs/{NNN-feature-name}/` artifacts.
+   Implementation is driven from `tasks.md`, never directly from the
+   research document.
 
 ---
 

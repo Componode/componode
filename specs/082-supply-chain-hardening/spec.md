@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-23
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Remediate the OpenSSF Scorecard repository-level
 findings that require no application-code changes: pin every GitHub Actions

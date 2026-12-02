@@ -175,19 +175,24 @@ defers instrumentation to "after the feature works," violates this principle.
 ### Spec-Driven Development Workflow
 
 This project uses **spec-kit** for structured feature development (installed
-version is tracked in `.specify/integration.json`). The workflow is
-command-driven via spec-kit skills.
+version is tracked in `.specify/integration.json`). The default entry point
+for feature and bugfix implementation is the **`speckit-auto`** skill. It
+orchestrates the stage-level spec-kit skills as one pipeline:
 
-1. **`/speckit-constitution`** — Establish project principles (run once, first).
-2. **`/speckit-specify`** — Create a feature branch and write `spec.md`.
-3. **`/speckit-clarify`** (optional) — Resolve ambiguity via up to 5 questions.
-4. **`/speckit-plan`** — Produce `plan.md`, `research.md`, `data-model.md`,
+1. **`/speckit-specify`** — Create the spec directory and write `spec.md`.
+2. **`/speckit-clarify`** — Resolve ambiguity via targeted questions.
+3. **`/speckit-plan`** — Produce `plan.md`, `research.md`, `data-model.md`,
    `contracts/`, `quickstart.md`.
-5. **`/speckit-tasks`** — Generate `tasks.md` organized by user story.
-6. **`/speckit-implement`** — Execute tasks phase-by-phase.
-7. **`/speckit-checklist`** — Generate requirements-quality checklists.
-8. **`/speckit-analyze`** — Read-only cross-artifact consistency check.
-9. **`/speckit-converge`** — Assess codebase vs spec, append remaining work.
+4. **`/speckit-tasks`** — Generate `tasks.md` organized by user story.
+5. **`/speckit-implement`** — Execute tasks phase-by-phase.
+6. **`/speckit-checklist`** — Generate requirements-quality checklists when
+   needed.
+7. **`/speckit-analyze`** — Read-only cross-artifact consistency check.
+8. **`/speckit-converge`** — Assess codebase vs spec, append remaining work.
+
+`/speckit-constitution` established these principles once; it is not part of
+each feature run. Invoke an individual stage skill directly only to repair,
+resume, or inspect a paused pipeline — new work starts with `speckit-auto`.
 
 ### v1 Feature Breakdown
 
@@ -217,9 +222,9 @@ directory evolves:
    Componode."
 
 Post-v1 work — Kubernetes/Helm packaging, runtime-loaded importer plugins,
-E2E tests, range/OR filters, invite-based registration, per-env blast-radius
-traversal, and additional cloud providers — is tracked in `docs/roadmap.md`
-and summarized in the v1.1 Roadmap below.
+range/OR filters, invite-based registration, per-env blast-radius traversal,
+and additional cloud providers — is tracked in `docs/roadmap.md` and
+summarized in the v1.1 Roadmap below.
 
 Dependencies: 001 → 002 → 003 → 004 → 005 → 006 → 007.
 
@@ -246,6 +251,10 @@ development guidance and ADR history.
   updated to TypeScript 6; v1.1 roadmap entries already shipped (RFC 7807 in
   `008`, multi-value enum filters in `015`) removed or annotated. Living
   roadmap now maintained in `docs/roadmap.md`.
+- **v1.0.6** (2026-12-02): `speckit-auto` ratified as the default outer loop
+  for feature and bugfix implementation; stage-level spec-kit skills remain
+  repair/resume controls. E2E-test deferral and already-shipped provider
+  examples removed from the post-v1 summary because that work shipped.
 
 ### v1.1 Roadmap (deferred from v1, queued for the next cycle)
 
@@ -253,11 +262,10 @@ development guidance and ADR history.
   shipped in `015`; range/OR comparisons remain open.
 - Invite-based registration (ADR-075).
 - Runtime-loaded importer plugins (ADR-012).
-- E2E tests (ADR-029).
 - Per-env blast-radius traversal (ADR-015, Phase 4+).
 - Kubernetes/Helm packaging (ADR-028, community-contributed).
-- Remaining providers (GitLab, Bitbucket, Azure DevOps, Alibaba Cloud,
-  Cloudflare, OpenShift, Docker/Podman) — contributor-welcome issues.
+- Remaining providers (GitLab, Bitbucket, Azure DevOps, Cloudflare,
+  OpenShift, Podman) — contributor-welcome issues.
 - Importer-declared candidate product edges (v2: staged, human-confirmed).
 
-**Version**: 1.0.5 | **Ratified**: 2026-08-16 | **Last Amended**: 2026-10-18
+**Version**: 1.0.6 | **Ratified**: 2026-08-16 | **Last Amended**: 2026-12-02
