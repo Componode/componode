@@ -34,6 +34,9 @@ pnpm-debug.log*
 coverage/
 .nyc_output/
 
+# Local CI timing smoke output
+ci-timing/
+
 # Python (spec-kit)
 __pycache__/
 *.pyc
