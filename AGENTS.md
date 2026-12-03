@@ -223,6 +223,15 @@ constitution.
   missing from `deployment.md`, importer labels missing from
   `architecture.md`, or core error codes missing from `api.md`;
   `docs:sidebar:check` fails on pages missing from the site chrome.
+- **Documentation impact gate**: before final verification or a PR — and
+  again after updating the branch from `main` or resolving conflicts —
+  audit the final diff for every documentation surface covered in this
+  section. Apply each owning update or regeneration in the same change, then
+  run `pnpm --filter @componode/backend docs:oracle:check` plus the relevant
+  `docs:*:check` scripts; failures block the change. Treat roadmap conflicts
+  as additive: preserve every numbered `specs/NNN-*` entry unless that spec
+  was intentionally deleted, and place every numbered spec in the correct
+  lifecycle section.
 
 ### Dependency & supply chain
 
