@@ -13,6 +13,29 @@ import { captureNormalStackState, diffNormalStack } from './normal-stack.js';
 const debug = process.argv.includes('--debug');
 const pwArgs = process.argv.slice(2).filter((a) => a !== '--debug' && a !== '--');
 
+function verifyPrebuiltImages(composeEnv: NodeJS.ProcessEnv): void {
+  const images = compose(['config', '--images'], composeEnv)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('componode-pw/'));
+  if (images.length === 0) {
+    throw new Error('PW_PREBUILT_IMAGES=1 but compose config reported no componode-pw/ workload images');
+  }
+
+  const missing: string[] = [];
+  for (const image of images) {
+    try {
+      execFileSync('docker', ['image', 'inspect', image], { stdio: 'ignore' });
+    } catch {
+      missing.push(image);
+    }
+  }
+  if (missing.length > 0) {
+    throw new Error(`PW_PREBUILT_IMAGES=1 but required images are missing: ${missing.join(', ')}`);
+  }
+  console.log(`[e2e] using ${images.length} verified prebuilt workload images`);
+}
+
 async function main() {
   const env = loadWorkloadEnv();
   console.log(`[e2e] preflight ${COMPOSE_PROJECT} (debug=${debug})`);
@@ -35,8 +58,12 @@ async function main() {
   const normalBefore = captureNormalStackState();
   let stackUp = false;
   try {
-    console.log('[e2e] building images');
-    composeBuild(composeEnv);
+    if (process.env.PW_PREBUILT_IMAGES === '1') {
+      verifyPrebuiltImages(composeEnv);
+    } else {
+      console.log('[e2e] building images');
+      composeBuild(composeEnv);
+    }
     console.log('[e2e] starting base services');
     composeUp(composeEnv);
     stackUp = true;
