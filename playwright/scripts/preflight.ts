@@ -3,6 +3,7 @@ import { connect } from 'node:net';
 import { existsSync } from 'node:fs';
 import {
   COMPOSE_PROJECT,
+  isWorkloadComposeProject,
   NORMAL_COMPOSE_PROJECT,
   NORMAL_STACK_PORTS,
   PLAYWRIGHT_DIR,
@@ -18,11 +19,12 @@ export class PreflightError extends Error {
 }
 
 export function assertComposeProject(name: string): void {
-  if (name !== COMPOSE_PROJECT) {
+  if (!isWorkloadComposeProject(name)) {
     throw new PreflightError(
-      `Compose project must be exactly "${COMPOSE_PROJECT}" (got "${name}"). ` +
-        `The workload refuses to run under any other project name so it can never ` +
-        `touch the normal "${NORMAL_COMPOSE_PROJECT}" stack.`,
+      `Compose project must be "${COMPOSE_PROJECT}" or a safe lowercase lane project ` +
+        `prefixed with "${COMPOSE_PROJECT}-" (got "${name}"). The workload refuses ` +
+        `to run under any other project name so it can never touch the normal ` +
+        `"${NORMAL_COMPOSE_PROJECT}" stack.`,
     );
   }
 }
@@ -100,12 +102,12 @@ export async function assertPortsFree(ports: number[]): Promise<void> {
   }
 }
 
-export function assertNoLeftoverStack(): void {
+export function assertNoLeftoverStack(project = COMPOSE_PROJECT): void {
   let out = '';
   try {
     out = execFileSync(
       'docker',
-      ['ps', '-a', '--filter', `label=com.docker.compose.project=${COMPOSE_PROJECT}`, '-q'],
+      ['ps', '-a', '--filter', `label=com.docker.compose.project=${project}`, '-q'],
       { stdio: ['pipe', 'pipe', 'pipe'] },
     ).toString();
   } catch {
@@ -113,7 +115,7 @@ export function assertNoLeftoverStack(): void {
   }
   if (out.trim()) {
     throw new PreflightError(
-      `A previous "${COMPOSE_PROJECT}" stack still exists. ` +
+      `A previous "${project}" workload stack still exists. ` +
         `Run \`pnpm run e2e:down\` in playwright/ first — the workload refuses ` +
         `to silently reuse a debug stack's data.`,
     );
@@ -126,5 +128,5 @@ export async function runPreflight(env: WorkloadEnv, opts: { allowLeftover?: boo
   assertRepoLayout();
   assertDockerAvailable();
   await assertPortsFree([env.appHostPort, env.httpHostPort, env.httpsHostPort, env.pgHostPort]);
-  if (!opts.allowLeftover) assertNoLeftoverStack();
+  if (!opts.allowLeftover) assertNoLeftoverStack(env.composeProject);
 }

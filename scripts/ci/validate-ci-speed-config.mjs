@@ -218,6 +218,7 @@ function validateWorkflow(workflow) {
   validateTimingJob("unit-tests", jobs, "unit-tests");
   validateTimingJob("backend-integration", jobs, "backend-integration-shard-${{ matrix.index }}");
   validateTimingJob("check", jobs, "aggregate-check");
+  validateTimingJob("e2e", jobs, "aggregate-e2e");
 
   const workflowText = JSON.stringify(workflow);
   check(
@@ -226,10 +227,14 @@ function validateWorkflow(workflow) {
   );
 
   const e2e = jobs.e2e;
-  check(Boolean(e2e), "e2e job remains present");
+  check(Boolean(e2e), "aggregate e2e job remains present");
   if (e2e) {
-    check(!e2e.strategy?.matrix, "e2e topology has no matrix in this slice");
-    check(!allRunText(e2e).includes("--shard"), "e2e topology has no sharding in this slice");
+    check(String(e2e.if ?? "").includes("always()"), "aggregate e2e runs with if: always()");
+    for (const needed of ["ci-config", "e2e-desktop", "e2e-browser-smoke"]) {
+      check(asArray(e2e.needs).includes(needed), `aggregate e2e needs ${needed}`);
+    }
+    check(allRunText(e2e).includes("evaluate-check.mjs"), "aggregate e2e uses evaluate-check.mjs");
+    check(!allRunText(e2e).includes("pnpm e2e"), "aggregate e2e does not execute browser tests directly");
   }
 }
 

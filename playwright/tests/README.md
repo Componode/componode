@@ -1,7 +1,9 @@
 # Playwright Test Layout
 
 All user-testing specs live under this directory and run serially (one
-worker) against the isolated `componode-pw` Compose stack.
+worker) inside whichever guarded workload lane executes them: the default
+local `componode-pw` Compose stack or an isolated CI `componode-pw-*` lane
+stack.
 
 ## Directory conventions
 
@@ -33,6 +35,20 @@ lower boundary at 768px. The shell navigation drawer is a below-`md`
 behavior (ADR-108), so its targeted coverage activates the drawer below
 768px — currently 767px. Do not add a broad narrow viewport project for
 responsive coverage; add focused assertions beside the affected journey.
+
+## CI sharding and serial in-stack execution
+
+In CI, `chromium-desktop` is sharded by Playwright's built-in file/test
+assignment across the centralized desktop matrix. Each shard boots its own
+isolated Compose workload, but execution inside that workload remains serial
+(`workers: 1`, `fullyParallel: false`). Firefox and WebKit run only the
+existing `@smoke` selection in a separate smoke lane; do not add browser
+selection flags or extra grep filters to the lane definitions.
+
+Every spec file must therefore be self-contained against the fresh seeded
+workload state created by its own lane. Do not rely on execution order or on
+state created by another file. When adding cross-browser smoke coverage, tag
+that test deliberately with `@smoke`; tagging is the selection mechanism.
 
 ## Conventions
 

@@ -168,88 +168,96 @@ function validateWorkflow(yaml) {
     "static-build-docs runs validate-docker-cache-config.mjs",
   );
 
-  const e2e = jobs.e2e;
-  check(Boolean(e2e), "e2e job exists");
-  if (!e2e) return;
-  check(!e2e.strategy?.matrix, "e2e job does not introduce a matrix");
-  const steps = stepTexts(e2e);
-  const runText = allRunText(e2e);
-  check(!runText.includes("--shard"), "e2e job does not introduce Playwright sharding");
-  for (const forbidden of ["--changed", "--related", "--sinceLastRun"]) {
-    check(!runText.includes(forbidden), `e2e job does not use selective-test flag ${forbidden}`);
-  }
+  const lanes = [
+    { id: "e2e-desktop", prefix: "e2e-desktop-shard-${{ matrix.index }}" },
+    { id: "e2e-browser-smoke", prefix: "e2e-browser-smoke" },
+  ];
 
-  const setup = steps.find((step) => step.uses.startsWith("docker/setup-buildx-action@"));
-  check(Boolean(setup), "e2e uses docker/setup-buildx-action");
-  if (setup) {
-    check(setup.uses === SETUP_BUILDX_USES, "e2e uses SHA-pinned docker/setup-buildx-action v4.4.1");
-  }
+  for (const lane of lanes) {
+    const job = jobs[lane.id];
+    check(Boolean(job), `${lane.id} job exists`);
+    if (!job) continue;
+    const steps = stepTexts(job);
+    const runText = allRunText(job);
+    for (const forbidden of ["--changed", "--related", "--sinceLastRun"]) {
+      check(!runText.includes(forbidden), `${lane.id} does not use selective-test flag ${forbidden}`);
+    }
 
-  const bake = steps.find((step) => step.uses.startsWith("docker/bake-action@"));
-  check(Boolean(bake), "e2e uses docker/bake-action");
-  if (!bake) return;
-  check(bake.uses === BAKE_USES, "e2e uses SHA-pinned docker/bake-action v6.10.0");
-  check(String(bake.with?.workdir ?? "") === "playwright", "bake runs from playwright/ workdir");
-  check(String(bake.with?.source ?? "") === ".", "bake uses the checked-out local source context");
-  check(String(bake.with?.files ?? "") === "compose.test.yml", "bake reads compose.test.yml");
-  check(String(bake.with?.load ?? "") === "true", "bake loads images into the runner-local Docker store");
-  check(String(bake.with?.push ?? "false") !== "true", "bake does not push images");
+    const setup = steps.find((step) => step.uses.startsWith("docker/setup-buildx-action@"));
+    check(Boolean(setup), `${lane.id} uses docker/setup-buildx-action`);
+    if (setup) {
+      check(setup.uses === SETUP_BUILDX_USES, `${lane.id} uses SHA-pinned docker/setup-buildx-action v4.4.1`);
+    }
 
-  for (const envName of [
-    "PWP_POSTGRES_PASSWORD",
-    "PWP_COOKIE_SECRET",
-    "PWP_SECRETS_KEY",
-    "PWP_ADMIN_USERNAME",
-    "PWP_ADMIN_PASSWORD",
-    "PWP_URLCHECK_BASIC_USER",
-    "PWP_URLCHECK_BASIC_PASSWORD",
-    "PWP_URLCHECK_BEARER_TOKEN",
-    "PWP_URLCHECK_HEADER_VALUE",
-  ]) {
-    check(Boolean(bake.env?.[envName]), `bake supplies non-secret placeholder ${envName} for compose interpolation`);
-  }
+    const bake = steps.find((step) => step.uses.startsWith("docker/bake-action@"));
+    check(Boolean(bake), `${lane.id} uses docker/bake-action`);
+    if (!bake) continue;
+    check(bake.uses === BAKE_USES, `${lane.id} uses SHA-pinned docker/bake-action v6.10.0`);
+    check(String(bake.with?.workdir ?? "") === "playwright", `${lane.id} bake runs from playwright/ workdir`);
+    check(String(bake.with?.source ?? "") === ".", `${lane.id} bake uses the checked-out local source context`);
+    check(String(bake.with?.files ?? "") === "compose.test.yml", `${lane.id} bake reads compose.test.yml`);
+    check(String(bake.with?.load ?? "") === "true", `${lane.id} bake loads images into the runner-local Docker store`);
+    check(String(bake.with?.push ?? "false") !== "true", `${lane.id} bake does not push images`);
 
-  const setText = String(bake.with?.set ?? "");
-  for (const target of TARGETS) {
-    check(
-      setText.includes(`${target}.cache-from=type=gha,scope=componode-pw-${target}`),
-      `${target} imports image-specific type=gha cache scope`,
-    );
-    check(
-      setText.includes(`${target}.cache-to=type=gha,mode=max,scope=componode-pw-${target},ignore-error=true`),
-      `${target} exports image-specific type=gha cache scope with mode=max and non-blocking export errors`,
-    );
-  }
+    for (const envName of [
+      "PWP_POSTGRES_PASSWORD",
+      "PWP_COOKIE_SECRET",
+      "PWP_SECRETS_KEY",
+      "PWP_ADMIN_USERNAME",
+      "PWP_ADMIN_PASSWORD",
+      "PWP_URLCHECK_BASIC_USER",
+      "PWP_URLCHECK_BASIC_PASSWORD",
+      "PWP_URLCHECK_BEARER_TOKEN",
+      "PWP_URLCHECK_HEADER_VALUE",
+    ]) {
+      check(Boolean(bake.env?.[envName]), `${lane.id} bake supplies non-secret placeholder ${envName}`);
+    }
 
-  const e2eRun = steps.find((step) => step.name === "Run Playwright e2e suite");
-  check(Boolean(e2eRun), "Run Playwright e2e suite step exists");
-  if (e2eRun) {
-    check(String(e2eRun.env?.PW_PREBUILT_IMAGES ?? "") === "1", "e2e suite step sets PW_PREBUILT_IMAGES=1");
-    check(e2eRun.run.includes("pnpm e2e:debug"), "e2e suite command remains pnpm e2e:debug");
-  }
+    const setText = String(bake.with?.set ?? "");
+    for (const target of TARGETS) {
+      check(
+        setText.includes(`${target}.cache-from=type=gha,scope=componode-pw-${target}`),
+        `${lane.id} ${target} imports image-specific type=gha cache scope`,
+      );
+      check(
+        setText.includes(`${target}.cache-to=type=gha,mode=max,scope=componode-pw-${target},ignore-error=true`),
+        `${lane.id} ${target} exports image-specific type=gha cache scope with mode=max`,
+      );
+    }
 
-  const start = steps.find((step) => step.run.includes("CI_IMAGE_BUILD_STARTED_AT"));
-  check(Boolean(start), "e2e captures image-build start timestamps before bake");
-  if (start) {
-    check(start.run.includes("CI_IMAGE_BUILD_STARTED_EPOCH_MS"), "e2e image-build timing records ISO and epoch timestamps");
-  }
+    const e2eRun = steps.find((step) => step.name === "Run Playwright lane");
+    check(Boolean(e2eRun), `${lane.id} Run Playwright lane step exists`);
+    if (e2eRun) {
+      check(String(e2eRun.env?.PW_PREBUILT_IMAGES ?? "") === "1", `${lane.id} suite step sets PW_PREBUILT_IMAGES=1`);
+      check(e2eRun.run.includes("pnpm e2e:debug"), `${lane.id} suite command remains pnpm e2e:debug`);
+    }
 
-  const write = steps.find((step) => step.run.includes("write-ci-timing.mjs") && step.run.includes("e2e-image-build"));
-  check(Boolean(write), "e2e writes e2e-image-build timing JSON");
-  if (write) {
-    check(write.if.includes("!cancelled()"), "e2e image-build timing write runs after failure but not cancellation");
-    check(write.run.includes("ci-timing/e2e-image-build.json"), "e2e timing output path is ci-timing/e2e-image-build.json");
-    check(write.run.includes("${{ job.status }}"), "e2e timing write records job.status");
-  }
+    const start = steps.find((step) => step.run.includes("CI_IMAGE_BUILD_STARTED_AT"));
+    check(Boolean(start), `${lane.id} captures image-build start timestamps before bake`);
+    if (start) {
+      check(start.run.includes("CI_IMAGE_BUILD_STARTED_EPOCH_MS"), `${lane.id} image-build timing records ISO and epoch timestamps`);
+    }
 
-  const upload = steps.find((step) => step.uses.startsWith("actions/upload-artifact@"));
-  check(Boolean(upload), "e2e uploads image-build timing artifact");
-  if (upload) {
-    check(upload.uses === UPLOAD_USES, "e2e uses SHA-pinned actions/upload-artifact v7.0.2");
-    check(String(upload.with?.name ?? "") === "ci-timing-e2e-image-build", "e2e timing artifact name is ci-timing-e2e-image-build");
-    check(String(upload.with?.path ?? "") === "ci-timing/e2e-image-build.json", "e2e timing artifact path is correct");
-    check(upload.with?.["if-no-files-found"] === "error", "missing e2e timing artifact files fail the job");
-    check(upload.if.includes("!cancelled()"), "e2e timing upload runs after failure but not cancellation");
+    const imageLane = `${lane.prefix}-image-build`;
+    const write = steps.find((step) => step.run.includes("write-ci-timing.mjs") && step.run.includes(imageLane));
+    check(Boolean(write), `${lane.id} writes ${imageLane} timing JSON`);
+    if (write) {
+      check(write.if.includes("!cancelled()"), `${lane.id} image-build timing write runs after failure but not cancellation`);
+      check(write.run.includes(`ci-timing/${imageLane}.json`), `${lane.id} image-build timing output path is correct`);
+      check(write.run.includes("${{ job.status }}"), `${lane.id} image-build timing write records job.status`);
+    }
+
+    const upload = steps.find((step) => (
+      step.uses.startsWith("actions/upload-artifact@")
+      && String(step.with?.name ?? "") === `ci-timing-${imageLane}`
+    ));
+    check(Boolean(upload), `${lane.id} uploads image-build timing artifact`);
+    if (upload) {
+      check(upload.uses === UPLOAD_USES, `${lane.id} uses SHA-pinned actions/upload-artifact v7.0.2`);
+      check(String(upload.with?.path ?? "") === `ci-timing/${imageLane}.json`, `${lane.id} timing artifact path is correct`);
+      check(upload.with?.["if-no-files-found"] === "error", `missing ${lane.id} timing artifact files fail the job`);
+      check(upload.if.includes("!cancelled()"), `${lane.id} timing upload runs after failure but not cancellation`);
+    }
   }
 
   const workflowText = readText(".github/workflows/ci.yml");

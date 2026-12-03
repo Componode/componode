@@ -4,14 +4,58 @@ import {
   assertEnvSafe,
   PreflightError,
 } from '../../scripts/preflight.js';
-import { loadWorkloadEnv, COMPOSE_PROJECT } from '../../scripts/env.js';
+import { loadWorkloadEnv } from '../../scripts/env.js';
+
+const PW_ENV_KEYS = [
+  'PW_COMPOSE_PROJECT',
+  'PW_LANE_INDEX',
+  'PW_APP_PORT',
+  'PW_HTTP_PORT',
+  'PW_HTTPS_PORT',
+  'PW_PG_PORT',
+] as const;
+
+function withPwEnv<T>(values: Record<string, string | undefined>, fn: () => T): T {
+  const originals = new Map<string, string | undefined>();
+  for (const key of PW_ENV_KEYS) {
+    originals.set(key, process.env[key]);
+    delete process.env[key];
+  }
+  for (const [key, value] of Object.entries(values)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+  try {
+    return fn();
+  } finally {
+    for (const key of PW_ENV_KEYS) {
+      const original = originals.get(key);
+      if (original === undefined) delete process.env[key];
+      else process.env[key] = original;
+    }
+  }
+}
 
 test.describe('preflight fail-closed rules', () => {
-  test('rejects any Compose project name other than componode-pw', () => {
-    for (const bad of ['componode', 'default', 'pw', `${COMPOSE_PROJECT}-x`, '']) {
+  test('accepts only the base workload project or safe workload lane projects', () => {
+    for (const bad of [
+      'componode',
+      'default',
+      'pw',
+      'componode-pw_',
+      'componode-pw-',
+      'componode-pw--desktop',
+      'componode-pw-desktop-',
+      'componode-pw-Desktop',
+      'componode-pw-desktop$1',
+      'componode-pw/desktop',
+      '',
+    ]) {
       expect(() => assertComposeProject(bad)).toThrow(PreflightError);
     }
-    expect(() => assertComposeProject('componode-pw')).not.toThrow();
+    for (const good of ['componode-pw', 'componode-pw-desktop-1', 'componode-pw-smoke']) {
+      expect(() => assertComposeProject(good)).not.toThrow();
+    }
   });
 
   test('rejects host ports that collide with the normal stack', () => {
@@ -44,5 +88,26 @@ test.describe('preflight fail-closed rules', () => {
 
   test('accepts the default workload environment', () => {
     expect(() => assertEnvSafe(loadWorkloadEnv())).not.toThrow();
+  });
+
+  test('derives deterministic lane ports from PW_LANE_INDEX', () => {
+    withPwEnv({ PW_LANE_INDEX: '2' }, () => {
+      const env = loadWorkloadEnv('definitely-missing.env');
+      expect(env.laneIndex).toBe(2);
+      expect(env.appHostPort).toBe(3320);
+      expect(env.httpHostPort).toBe(8100);
+      expect(env.httpsHostPort).toBe(8463);
+      expect(env.pgHostPort).toBe(5564);
+      expect(() => assertEnvSafe(env)).not.toThrow();
+    });
+  });
+
+  test('explicit lane port overrides beat derived defaults', () => {
+    withPwEnv({ PW_LANE_INDEX: '2', PW_HTTP_PORT: '18181' }, () => {
+      const env = loadWorkloadEnv('definitely-missing.env');
+      expect(env.httpHostPort).toBe(18181);
+      expect(env.httpsHostPort).toBe(8463);
+      expect(() => assertEnvSafe(env)).not.toThrow();
+    });
   });
 });

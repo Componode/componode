@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       backend-integration-matrix: ${{ steps.matrix.outputs.backend-integration-matrix }}
+      playwright-desktop-matrix: ${{ steps.playwright-matrix.outputs.playwright-desktop-matrix }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,6 +33,12 @@ jobs:
         run: |
           matrix="$(node scripts/ci/backend-integration-matrix.mjs)"
           echo "backend-integration-matrix=${matrix}" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve Playwright desktop shard matrix
+        id: playwright-matrix
+        run: |
+          matrix="$(node scripts/ci/playwright-desktop-matrix.mjs)"
+          echo "playwright-desktop-matrix=${matrix}" >> "$GITHUB_OUTPUT"
 
   static-build-docs:
     runs-on: ubuntu-latest
@@ -66,6 +73,9 @@ jobs:
 
       - name: Validate Playwright viewport topology
         run: node scripts/ci/validate-playwright-viewport-config.mjs
+
+      - name: Validate Playwright shard topology
+        run: node scripts/ci/validate-playwright-shard-config.mjs
 
       - name: Audit production dependencies
         run: pnpm audit --prod --audit-level=high
@@ -281,10 +291,24 @@ jobs:
           fail-on-severity: high
           deny-licenses: GPL-2.0, GPL-3.0, AGPL-3.0
 
-  e2e:
+
+  e2e-desktop:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    needs: ci-config
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.ci-config.outputs.playwright-desktop-matrix) }}
+    env:
+      CI_TIMING_LANE: e2e-desktop-shard-${{ matrix.index }}
+      PW_COMPOSE_PROJECT: componode-pw-desktop-${{ matrix.index }}
+      PW_LANE_INDEX: "${{ matrix.index }}"
     steps:
+      - name: Start CI timing
+        run: |
+          echo "CI_TIMING_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" >> "$GITHUB_ENV"
+          echo "CI_TIMING_STARTED_EPOCH_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -352,28 +376,48 @@ jobs:
         run: |
           node scripts/ci/write-ci-timing.mjs \
             --job "${{ github.job }}" \
-            --lane "e2e-image-build" \
+            --lane "e2e-desktop-shard-${{ matrix.index }}-image-build" \
             --outcome "${{ job.status }}" \
             --started-at "${CI_IMAGE_BUILD_STARTED_AT}" \
             --started-at-ms "${CI_IMAGE_BUILD_STARTED_EPOCH_MS}" \
-            --output "ci-timing/e2e-image-build.json"
+            --output "ci-timing/e2e-desktop-shard-${{ matrix.index }}-image-build.json"
 
       - name: Upload image build timing artifact
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ci-timing-e2e-image-build
-          path: ci-timing/e2e-image-build.json
+          name: ci-timing-e2e-desktop-shard-${{ matrix.index }}-image-build
+          path: ci-timing/e2e-desktop-shard-${{ matrix.index }}-image-build.json
           if-no-files-found: error
           retention-days: 14
 
       # e2e:debug retains the stack on failure so the log-dump step below
       # can capture container output; the always() teardown cleans up.
-      - name: Run Playwright e2e suite
+      - name: Run Playwright lane
         working-directory: playwright
         env:
           PW_PREBUILT_IMAGES: "1"
-        run: pnpm e2e:debug
+        run: pnpm e2e:debug -- --project=chromium-desktop --shard="${{ matrix.index }}/${{ matrix.count }}"
+
+      - name: Write lane timing artifact
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/ci/write-ci-timing.mjs \
+            --job "${{ github.job }}" \
+            --lane "e2e-desktop-shard-${{ matrix.index }}" \
+            --outcome "${{ job.status }}" \
+            --started-at "${CI_TIMING_STARTED_AT}" \
+            --started-at-ms "${CI_TIMING_STARTED_EPOCH_MS}" \
+            --output "ci-timing/e2e-desktop-shard-${{ matrix.index }}.json"
+
+      - name: Upload lane timing artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-timing-e2e-desktop-shard-${{ matrix.index }}
+          path: ci-timing/e2e-desktop-shard-${{ matrix.index }}.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Dump workload container logs on failure
         if: failure()
@@ -381,10 +425,189 @@ jobs:
         run: |
           if [ -f .env-private/env ]; then
             set -a; . ./.env-private/env; set +a
-            docker compose -f compose.test.yml --project-name componode-pw logs --no-color --tail=100 2>&1 | tail -500 || true
+            docker compose -f compose.test.yml --project-name "$PW_COMPOSE_PROJECT" logs --no-color --tail=100 2>&1 | tail -500 || true
           fi
 
-      - name: Tear down e2e stack
+      - name: Tear down e2e lane stack
         if: always()
         working-directory: playwright
         run: pnpm e2e:down
+
+  e2e-browser-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI_TIMING_LANE: e2e-browser-smoke
+      PW_COMPOSE_PROJECT: componode-pw-smoke
+      PW_LANE_INDEX: "90"
+    steps:
+      - name: Start CI timing
+        run: |
+          echo "CI_TIMING_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" >> "$GITHUB_ENV"
+          echo "CI_TIMING_STARTED_EPOCH_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install Playwright workload dependencies
+        working-directory: playwright
+        run: pnpm install --frozen-lockfile
+
+      - name: Start image build timing
+        run: |
+          echo "CI_IMAGE_BUILD_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" >> "$GITHUB_ENV"
+          echo "CI_IMAGE_BUILD_STARTED_EPOCH_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build workload images with Buildx Bake
+        uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6.10.0
+        env:
+          PWP_POSTGRES_PASSWORD: bake-placeholder
+          PWP_COOKIE_SECRET: bake-placeholder
+          PWP_SECRETS_KEY: bake-placeholder
+          PWP_ADMIN_USERNAME: bake-placeholder
+          PWP_ADMIN_PASSWORD: bake-placeholder
+          PWP_URLCHECK_BASIC_USER: bake-placeholder
+          PWP_URLCHECK_BASIC_PASSWORD: bake-placeholder
+          PWP_URLCHECK_BEARER_TOKEN: bake-placeholder
+          PWP_URLCHECK_HEADER_VALUE: bake-placeholder
+        with:
+          workdir: playwright
+          source: .
+          files: compose.test.yml
+          load: true
+          set: |
+            app.cache-from=type=gha,scope=componode-pw-app
+            app.cache-to=type=gha,mode=max,scope=componode-pw-app,ignore-error=true
+            agent.cache-from=type=gha,scope=componode-pw-agent
+            agent.cache-to=type=gha,mode=max,scope=componode-pw-agent,ignore-error=true
+            mock-github.cache-from=type=gha,scope=componode-pw-mock-github
+            mock-github.cache-to=type=gha,mode=max,scope=componode-pw-mock-github,ignore-error=true
+            mock-alibaba.cache-from=type=gha,scope=componode-pw-mock-alibaba
+            mock-alibaba.cache-to=type=gha,mode=max,scope=componode-pw-mock-alibaba,ignore-error=true
+            mock-docker-engine.cache-from=type=gha,scope=componode-pw-mock-docker-engine
+            mock-docker-engine.cache-to=type=gha,mode=max,scope=componode-pw-mock-docker-engine,ignore-error=true
+            mock-kubernetes.cache-from=type=gha,scope=componode-pw-mock-kubernetes
+            mock-kubernetes.cache-to=type=gha,mode=max,scope=componode-pw-mock-kubernetes,ignore-error=true
+            mock-url-importers.cache-from=type=gha,scope=componode-pw-mock-url-importers
+            mock-url-importers.cache-to=type=gha,mode=max,scope=componode-pw-mock-url-importers,ignore-error=true
+            mock-url-check-target.cache-from=type=gha,scope=componode-pw-mock-url-check-target
+            mock-url-check-target.cache-to=type=gha,mode=max,scope=componode-pw-mock-url-check-target,ignore-error=true
+            mock-control.cache-from=type=gha,scope=componode-pw-mock-control
+            mock-control.cache-to=type=gha,mode=max,scope=componode-pw-mock-control,ignore-error=true
+            runner.cache-from=type=gha,scope=componode-pw-runner
+            runner.cache-to=type=gha,mode=max,scope=componode-pw-runner,ignore-error=true
+
+      - name: Write image build timing artifact
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/ci/write-ci-timing.mjs \
+            --job "${{ github.job }}" \
+            --lane "e2e-browser-smoke-image-build" \
+            --outcome "${{ job.status }}" \
+            --started-at "${CI_IMAGE_BUILD_STARTED_AT}" \
+            --started-at-ms "${CI_IMAGE_BUILD_STARTED_EPOCH_MS}" \
+            --output "ci-timing/e2e-browser-smoke-image-build.json"
+
+      - name: Upload image build timing artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-timing-e2e-browser-smoke-image-build
+          path: ci-timing/e2e-browser-smoke-image-build.json
+          if-no-files-found: error
+          retention-days: 14
+
+      # e2e:debug retains the stack on failure so the log-dump step below
+      # can capture container output; the always() teardown cleans up.
+      - name: Run Playwright lane
+        working-directory: playwright
+        env:
+          PW_PREBUILT_IMAGES: "1"
+        run: pnpm e2e:debug -- --project=firefox-smoke --project=webkit-smoke
+
+      - name: Write lane timing artifact
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/ci/write-ci-timing.mjs \
+            --job "${{ github.job }}" \
+            --lane "e2e-browser-smoke" \
+            --outcome "${{ job.status }}" \
+            --started-at "${CI_TIMING_STARTED_AT}" \
+            --started-at-ms "${CI_TIMING_STARTED_EPOCH_MS}" \
+            --output "ci-timing/e2e-browser-smoke.json"
+
+      - name: Upload lane timing artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-timing-e2e-browser-smoke
+          path: ci-timing/e2e-browser-smoke.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Dump workload container logs on failure
+        if: failure()
+        working-directory: playwright
+        run: |
+          if [ -f .env-private/env ]; then
+            set -a; . ./.env-private/env; set +a
+            docker compose -f compose.test.yml --project-name "$PW_COMPOSE_PROJECT" logs --no-color --tail=100 2>&1 | tail -500 || true
+          fi
+
+      - name: Tear down e2e lane stack
+        if: always()
+        working-directory: playwright
+        run: pnpm e2e:down
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [ci-config, e2e-desktop, e2e-browser-smoke]
+    if: always()
+    env:
+      CI_TIMING_LANE: aggregate-e2e
+    steps:
+      - name: Start CI timing
+        run: |
+          echo "CI_TIMING_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ)" >> "$GITHUB_ENV"
+          echo "CI_TIMING_STARTED_EPOCH_MS=$(date +%s%3N)" >> "$GITHUB_ENV"
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Evaluate e2e fan-out results
+        run: |
+          node scripts/ci/evaluate-check.mjs \
+            --requirement ci-config="${{ needs.ci-config.result }}" \
+            --requirement e2e-desktop="${{ needs.e2e-desktop.result }}" \
+            --requirement e2e-browser-smoke="${{ needs.e2e-browser-smoke.result }}"
+
+      - name: Write CI timing artifact
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/ci/write-ci-timing.mjs \
+            --job "${{ github.job }}" \
+            --lane "${{ env.CI_TIMING_LANE }}" \
+            --outcome "${{ job.status }}" \
+            --started-at "${CI_TIMING_STARTED_AT}" \
+            --started-at-ms "${CI_TIMING_STARTED_EPOCH_MS}" \
+            --output "ci-timing/${{ env.CI_TIMING_LANE }}.json"
+
+      - name: Upload CI timing artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-timing-${{ env.CI_TIMING_LANE }}
+          path: ci-timing/${{ env.CI_TIMING_LANE }}.json
+          if-no-files-found: error
+          retention-days: 14

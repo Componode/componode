@@ -10,9 +10,17 @@ export const COMPOSE_PROJECT = 'componode-pw';
 export const NORMAL_COMPOSE_PROJECT = 'componode';
 export const PRIVATE_DIR = resolve(PLAYWRIGHT_DIR, '.env-private');
 export const AUTH_DIR = resolve(PLAYWRIGHT_DIR, '.auth');
+export const LANE_PORT_STRIDE = 10;
+
+const WORKLOAD_PROJECT_RE = /^componode-pw(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?$/;
+
+export function isWorkloadComposeProject(project: string): boolean {
+  return project.length <= 63 && WORKLOAD_PROJECT_RE.test(project);
+}
 
 export interface WorkloadEnv {
   composeProject: string;
+  laneIndex: number;
   appHostPort: number;
   httpHostPort: number;
   httpsHostPort: number;
@@ -41,18 +49,30 @@ function intFrom(name: string, raw: string | undefined, fallback: number): numbe
   return n;
 }
 
+function laneIndexFrom(raw: string | undefined): number {
+  if (raw === undefined || raw === '') return 0;
+  const n = Number.parseInt(raw, 10);
+  if (!Number.isInteger(n) || n < 0 || n > 999 || String(n) !== raw) {
+    throw new Error(`Invalid lane index for PW_LANE_INDEX: ${raw}`);
+  }
+  return n;
+}
+
 /** Ports used by the normal Componode stack — the test workload must not use them. */
 export const NORMAL_STACK_PORTS = new Set([3000, 5432, 80, 443]);
 
 export function loadWorkloadEnv(envFile = resolve(PLAYWRIGHT_DIR, '.env.test')): WorkloadEnv {
   const file = readEnvFile(envFile);
   const merged = { ...file, ...process.env };
-  const appHostPort = intFrom('PW_APP_PORT', merged.PW_APP_PORT, DEFAULTS.appHostPort);
-  const httpHostPort = intFrom('PW_HTTP_PORT', merged.PW_HTTP_PORT, DEFAULTS.httpHostPort);
-  const httpsHostPort = intFrom('PW_HTTPS_PORT', merged.PW_HTTPS_PORT, DEFAULTS.httpsHostPort);
-  const pgHostPort = intFrom('PW_PG_PORT', merged.PW_PG_PORT, DEFAULTS.pgHostPort);
+  const laneIndex = laneIndexFrom(merged.PW_LANE_INDEX);
+  const laneOffset = laneIndex * LANE_PORT_STRIDE;
+  const appHostPort = intFrom('PW_APP_PORT', merged.PW_APP_PORT, DEFAULTS.appHostPort + laneOffset);
+  const httpHostPort = intFrom('PW_HTTP_PORT', merged.PW_HTTP_PORT, DEFAULTS.httpHostPort + laneOffset);
+  const httpsHostPort = intFrom('PW_HTTPS_PORT', merged.PW_HTTPS_PORT, DEFAULTS.httpsHostPort + laneOffset);
+  const pgHostPort = intFrom('PW_PG_PORT', merged.PW_PG_PORT, DEFAULTS.pgHostPort + laneOffset);
   return {
     composeProject: merged.PW_COMPOSE_PROJECT ?? COMPOSE_PROJECT,
+    laneIndex,
     appHostPort,
     httpHostPort,
     httpsHostPort,

@@ -2,12 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  loadWorkloadEnv, loadPrivateEnv, PRIVATE_DIR, PLAYWRIGHT_DIR, COMPOSE_PROJECT,
+  loadWorkloadEnv, loadPrivateEnv, PRIVATE_DIR, PLAYWRIGHT_DIR,
 } from './env.js';
 import { runPreflight } from './preflight.js';
 import { generatePrivateMaterial, privateMaterialExists } from './private-material.js';
 import { writeDexConfig } from './dex-config.js';
-import { composeBuild, composeUp, composeDown, compose } from './compose.js';
+import { composeBuild, composeUp, composeDown, compose, composeArgs } from './compose.js';
 import { captureNormalStackState, diffNormalStack } from './normal-stack.js';
 
 const debug = process.argv.includes('--debug');
@@ -38,7 +38,7 @@ function verifyPrebuiltImages(composeEnv: NodeJS.ProcessEnv): void {
 
 async function main() {
   const env = loadWorkloadEnv();
-  console.log(`[e2e] preflight ${COMPOSE_PROJECT} (debug=${debug})`);
+  console.log(`[e2e] preflight guarded workload lane (debug=${debug})`);
   await runPreflight(env, { allowLeftover: false });
 
   mkdirSync(PRIVATE_DIR, { recursive: true });
@@ -53,6 +53,7 @@ async function main() {
     PW_HTTP_PORT: String(env.httpHostPort),
     PW_HTTPS_PORT: String(env.httpsHostPort),
     PW_PG_PORT: String(env.pgHostPort),
+    PW_COMPOSE_PROJECT: env.composeProject,
   };
 
   const normalBefore = captureNormalStackState();
@@ -71,29 +72,23 @@ async function main() {
 
     // Seed runs inside the workload network — app/postgres are not published.
     const runnerRun = (script: string) =>
-      execFileSync('docker', [
-        'compose', '-f', `${PLAYWRIGHT_DIR}/compose.test.yml`,
-        '--project-name', COMPOSE_PROJECT, '--project-directory', PLAYWRIGHT_DIR,
+      execFileSync('docker', composeArgs([
         'run', '--rm', 'runner', 'pnpm', 'exec', 'tsx', `scripts/${script}`,
-      ], { env: composeEnv, stdio: 'inherit' });
+      ], env.composeProject), { env: composeEnv, stdio: 'inherit' });
     runnerRun('reset-db.ts');
     // Reset empties persons — restart re-runs the bootstrap admin creation.
     compose(['restart', 'app'], composeEnv);
     runnerRun('seed.ts');
     console.log('[e2e] starting Import Agent');
     compose(['up', '-d', '--scale', 'agent=1'], composeEnv);
-    execFileSync('docker', [
-      'compose', '-f', `${PLAYWRIGHT_DIR}/compose.test.yml`,
-      '--project-name', COMPOSE_PROJECT, '--project-directory', PLAYWRIGHT_DIR,
+    execFileSync('docker', composeArgs([
       'run', '--rm', 'runner', 'pnpm', 'exec', 'tsx', 'scripts/enroll-agent.ts',
-    ], { env: composeEnv, stdio: 'inherit' });
+    ], env.composeProject), { env: composeEnv, stdio: 'inherit' });
 
     console.log('[e2e] running suite');
-    execFileSync('docker', [
-      'compose', '-f', `${PLAYWRIGHT_DIR}/compose.test.yml`,
-      '--project-name', COMPOSE_PROJECT, '--project-directory', PLAYWRIGHT_DIR,
+    execFileSync('docker', composeArgs([
       'run', '--rm', 'runner', 'pnpm', 'exec', 'playwright', 'test', ...pwArgs,
-    ], { env: composeEnv, stdio: 'inherit' });
+    ], env.composeProject), { env: composeEnv, stdio: 'inherit' });
     console.log('[e2e] suite finished');
   } finally {
     if (stackUp && !debug) {

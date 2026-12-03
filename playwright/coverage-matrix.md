@@ -25,6 +25,26 @@ This is the living index for journey and fixture coverage. Task completion statu
 Route source of truth: `docs/ux.md`, `packages/frontend/src/ux/app/routes.tsx`, `docs/openapi.yaml`, and route permission definitions. Update this matrix when those sources gain a user-facing area.
 
 
+## Browser lane governance
+
+The full browser suite remains the coverage invariant. CI may parallelize
+only by lane and shard, never by dropping coverage:
+
+- `chromium-desktop` is divided across the centralized CI shard matrix using
+  Playwright built-in sharding. The union of shard inventories must equal the
+  unsharded desktop inventory with no duplicate rows.
+- Firefox and WebKit remain limited to the deliberate `@smoke` project
+  selection and execute together in a separate smoke lane.
+- Each browser lane uses its own Compose workload stack; tests inside one
+  stack remain serial.
+- Responsive obligations stay in explicit viewport-resizing desktop tests as
+  described below; sharding does not change those obligations.
+
+When adding a browser journey, place it in exactly one self-contained spec
+file and update this matrix. Do not design tests around a particular shard
+assignment because Playwright owns assignment and the centralized shard count
+may be retuned.
+
 ## Responsive and viewport coverage
 
 Browser coverage is consolidated into one Chromium project,
