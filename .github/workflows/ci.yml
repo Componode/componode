@@ -319,6 +319,7 @@ jobs:
           PWP_URLCHECK_HEADER_VALUE: bake-placeholder
         with:
           workdir: playwright
+          source: .
           files: compose.test.yml
           load: true
           set: |

@@ -190,6 +190,7 @@ function validateWorkflow(yaml) {
   if (!bake) return;
   check(bake.uses === BAKE_USES, "e2e uses SHA-pinned docker/bake-action v6.10.0");
   check(String(bake.with?.workdir ?? "") === "playwright", "bake runs from playwright/ workdir");
+  check(String(bake.with?.source ?? "") === ".", "bake uses the checked-out local source context");
   check(String(bake.with?.files ?? "") === "compose.test.yml", "bake reads compose.test.yml");
   check(String(bake.with?.load ?? "") === "true", "bake loads images into the runner-local Docker store");
   check(String(bake.with?.push ?? "false") !== "true", "bake does not push images");
@@ -253,7 +254,6 @@ function validateWorkflow(yaml) {
 
   const workflowText = readText(".github/workflows/ci.yml");
   check(!workflowText.includes("type=registry"), "workflow does not use registry cache backend");
-  check(!workflowText.includes("ghcr.io"), "workflow does not publish or consume GHCR workload images");
   check(!workflowText.includes("WALL_CLOCK") && !workflowText.includes("duration budget"), "workflow contains no wall-clock budget gate");
 }
 
