@@ -64,6 +64,9 @@ jobs:
       - name: Validate Docker cache topology
         run: node scripts/ci/validate-docker-cache-config.mjs
 
+      - name: Validate Playwright viewport topology
+        run: node scripts/ci/validate-playwright-viewport-config.mjs
+
       - name: Audit production dependencies
         run: pnpm audit --prod --audit-level=high
 

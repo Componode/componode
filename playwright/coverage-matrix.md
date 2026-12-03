@@ -24,6 +24,23 @@ This is the living index for journey and fixture coverage. Task completion statu
 
 Route source of truth: `docs/ux.md`, `packages/frontend/src/ux/app/routes.tsx`, `docs/openapi.yaml`, and route permission definitions. Update this matrix when those sources gain a user-facing area.
 
+
+## Responsive and viewport coverage
+
+Browser coverage is consolidated into one Chromium project,
+`chromium-desktop`, plus the `@smoke` Firefox and WebKit projects. A broad
+narrow-viewport Chromium project is intentionally absent.
+
+| Surface | Required coverage |
+| --- | --- |
+| Application shell | Below-`md` navigation drawer activation, primary navigation use, drawer dismissal/non-blocking behavior, and no horizontal overflow; the current activation width is 767px because `md` starts at 768px (ADR-108/ADR-135 Amendment 1) |
+| Product map | Horizontal-overflow assertions at the desktop viewport and after explicit resize to 768px in `chromium-desktop` |
+| Component relationships | Horizontal-overflow assertion after explicit resize to 768px in `chromium-desktop` |
+
+Future responsive behavior must use focused, explicit viewport-resizing
+tests in `chromium-desktop`; do not recreate a project that duplicates the
+ordinary journey suite at a narrow width.
+
 ## Role and URL Check assertions
 
 | Operation | Viewer | Editor | Admin |

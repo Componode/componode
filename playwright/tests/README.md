@@ -19,6 +19,21 @@ worker) against the isolated `componode-pw` Compose stack.
 | `smoke/` | Cross-browser smoke journeys tagged `@smoke` for Firefox and WebKit projects. |
 | `fixtures/` | Shared Playwright fixtures (role-scoped auth, seed helpers). |
 
+
+## Browser projects and responsive coverage
+
+The workload has one Chromium project, `chromium-desktop` (1280×800), plus
+`firefox-smoke` and `webkit-smoke`. There is intentionally no broad
+`chromium-narrow` project: ordinary browser journeys must not be duplicated
+across desktop-width projects.
+
+Deliberate narrow-boundary behavior belongs in `chromium-desktop` tests that
+resize the page explicitly. Horizontal-overflow coverage uses the supported
+lower boundary at 768px. The shell navigation drawer is a below-`md`
+behavior (ADR-108), so its targeted coverage activates the drawer below
+768px — currently 767px. Do not add a broad narrow viewport project for
+responsive coverage; add focused assertions beside the affected journey.
+
 ## Conventions
 
 - One spec file per journey area; name files `<area>.spec.ts`.

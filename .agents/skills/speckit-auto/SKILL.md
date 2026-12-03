@@ -94,6 +94,8 @@ Verify AGENTS.md done-criteria first:
 - docs/roadmap.md — mark the feature shipped, revise the Next entry.
 - docs/openapi.yaml regenerated if endpoints changed (ADR-104).
 - docs/importers/<name>.md updated if an importer changed.
+- Documentation impact gate (AGENTS.md § Documentation) passes against the
+  final diff after the latest branch update or conflict resolution.
 
 Then run intelligent verification that detects changed packages:
 
@@ -105,7 +107,7 @@ if [ -z "$CHANGED_PACKAGES" ]; then
   # No package source changes (docs, ADRs, configs, specs) — minimal verification
   # Docs/ADRs are committed to drive further work; don't block with full suite
   echo "No package source changes detected (docs/ADRs/configs only) — running root build only"
-  pnpm build
+  pnpm build || exit 1
 else
   # Run verification only for changed packages
   echo "Changed packages detected: $CHANGED_PACKAGES"
@@ -114,8 +116,16 @@ else
     (cd "packages/$pkg" && pnpm lint && pnpm typecheck && pnpm test && pnpm build) || exit 1
   done
   # Also run root-level build to ensure workspace integrity
-  pnpm build
+  pnpm build || exit 1
 fi
+
+# Documentation consistency checks are cheap compared with CI feedback; run
+# all of them even when no package source changed.
+pnpm --filter @componode/backend docs:api:check || exit 1
+pnpm --filter @componode/backend docs:importers:check || exit 1
+pnpm --filter @componode/backend docs:schema:check || exit 1
+pnpm --filter @componode/backend docs:sidebar:check || exit 1
+pnpm --filter @componode/backend docs:oracle:check || exit 1
 ```
 
 Commit (write the message to a temp file, `git commit -F <file>` —

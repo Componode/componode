@@ -586,6 +586,13 @@ file tracks shipped and upcoming work — update it when a spec completes.
   verified runner-local images without a duplicate Compose build, and
   report-only `e2e-image-build` timing evidence lands in summaries and JSON
   artifacts while the full unsharded `e2e` gate remains unchanged.
+- `088-narrow-viewport-consolidation` — third ADR-135 CI-speed slice: the
+  broad `chromium-narrow` Playwright project is removed, ordinary browser
+  journeys execute once in `chromium-desktop`, deliberate responsive coverage
+  uses explicit viewport resizing (768px overflow and sub-`md` navigation
+  drawer coverage), narrow-project fixture workarounds are consolidated, and
+  the stable unsharded `e2e` gate plus Firefox/WebKit smoke coverage remain
+  unchanged.
 
 ## Next — post-v1.1
 
@@ -596,8 +603,7 @@ Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
 1. **CI-speed follow-up slices** — remaining ADR-135 phases in order:
-   narrow-viewport elimination/viewport consolidation, then Playwright
-   desktop sharding with browser-smoke fan-out.
+   Playwright desktop sharding with browser-smoke fan-out.
 2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
    backend; needs ADR), G17 session-concurrency + IP-binding controls,
    G27 auth hardening (allowed email domains, password policy,
