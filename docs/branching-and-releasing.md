@@ -52,7 +52,15 @@ validation, workspace unit tests, and backend integration shards; shard-specific
 job names are not branch-protection contracts and must not replace the aggregate
 `check` context. The backend shard count is centralized in
 `.github/ci/backend-integration-shards.json` so tuning remains a reviewed
-repository change. The separate `e2e` gate is unchanged.
+repository change. The separate `e2e` gate remains one required, unsharded
+suite execution. Internally it now builds the locally defined workload images
+with Docker Buildx Bake before startup. Each image imports and exports a
+distinct GitHub Actions Docker-layer cache scope, and the Playwright
+orchestrator consumes those runner-local images only after verifying every
+expected tag exists. Cache export problems are non-blocking optimization
+failures; a cold cache must still produce the same complete test execution.
+The image-build phase also emits a report-only `e2e-image-build` timing summary
+and JSON artifact.
 
 CI timing summaries and JSON artifacts are measurement evidence only; they never
 fail a pull request because a wall-clock budget was exceeded. Superseded
