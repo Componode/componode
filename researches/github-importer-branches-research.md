@@ -1,6 +1,8 @@
 # GitHub Importer — Branch Coverage & Inventory Research
 
-**Status:** Unnumbered research and planning input. This is not a feature spec, an ADR, or executable implementation tasks. Feature numbering is intentionally undecided.
+> **Implementation status (2026-12-03):** Implemented in spec `072-github-branch-inventory`: full branch inventory, release/tag inventory, repository facts, fork provenance, language breakdown, environment-protection observations, capability markers, and bounded GitHub detail rendering shipped while preserving spec-011 environment-instance selection semantics. The verified symptom, present-tense code walkthrough, and option analysis below are pre-implementation evidence rather than a description of the current importer.
+
+**Status:** Historical research and planning input. Implemented as spec `072-github-branch-inventory`; this is not an executable task source.
 
 **Trigger:** Operator report — the GitHub importer "is not bringing or presenting all the branches" from repositories. Verified against `Componode/componode` (7 branches) and `Componode/v0-componode-dpam` (5 branches): both catalog components show **zero** branch instances.
 

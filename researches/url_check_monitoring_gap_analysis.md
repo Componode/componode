@@ -1,5 +1,7 @@
 # URL Check Monitoring Gap Analysis
 
+> **Implementation status (2026-12-03):** All gaps identified here have been closed: G1 shipped as spec `052-url-check-probe-bounds`, G2 as `053-component-check-summary`, G3 as `054-url-check-onboarding`, and the repeated-failure/status-hygiene follow-up as `056-url-check-failure-policy`. The gap descriptions below are retained as the historical review record.
+
 > **Purpose**: Compare the URL importer/multi-endpoint research with the
 > feature-051 specification and the implementation on `main`, then identify
 > remaining work that could become one or more phased specifications.
@@ -8,8 +10,8 @@
 > `a0fb22cad3457132a36790f050482f040345ad8d`. The reviewed local copies of the
 > research, spec, and implementation paths match that revision.
 >
-> **Status**: Informative gap analysis, not an implementation contract. The
-> candidate scopes below need the normal spec-kit workflow before implementation.
+> **Status**: Historical gap analysis. The candidate scopes below were implemented
+> through specs `052`-`054` and `056`; this file is not an implementation contract.
 
 ---
 
@@ -213,42 +215,31 @@ These items should not be mistaken for omitted implementation:
   ([ADR-123](./adrs/ADR-123-http-url-check-monitoring.md),
   [Web URL monitoring note](../docs/importers/web-url.md#L52-L57),
   [API URL monitoring note](../docs/importers/api-url.md#L119-L126))
-- **Repeated failures**: the earlier research follow-up asked for a repeated
-  probe error policy. The shipped behavior continues the configured schedule
-  and records each attempt; no retry/backoff policy is stated as a product
-  contract. Before adding retries, clarify whether fixed-cadence retries are
-  the intended v1 behavior. Alerting remains out of scope.
-  ([research follow-up](./url_importer_multi_endpoint_research.md#L336-L365),
-  [scheduler](../packages/backend/src/services/url-check-scheduler.ts#L153-L163),
-  [spec assumptions](../specs/051-url-check-monitoring/spec.md#L204-L210))
-- **Completion metadata**: the task checklist is checked through T058 and
-  ADR-124 describes the designed and implemented surfaces, but
-  `spec.md` still says `Status: Draft`. Reconcile that status during the
-  feature's final convergence; it is an artifact-hygiene issue, not a runtime
-  capability gap.
-  ([spec status](../specs/051-url-check-monitoring/spec.md#L1-L9),
-  [tasks](../specs/051-url-check-monitoring/tasks.md),
+- **Repeated failures**: spec `056-url-check-failure-policy` resolved this
+  follow-up. Checks still have no in-slot retry/backoff or notifications, but
+  they auto-disable after a configurable consecutive non-success threshold
+  (global default plus per-check override; zero means never auto-disable).
+  Alerting remains out of scope.
+  ([spec 056](../specs/056-url-check-failure-policy/spec.md),
+  [URL Check guide](../docs/url-checks.md))
+- **Completion metadata**: spec `056-url-check-failure-policy` also normalized
+  shipped spec statuses, including feature 051, to the canonical `Shipped`
+  terminal value. This artifact-hygiene issue is closed.
+  ([spec 051 status](../specs/051-url-check-monitoring/spec.md#L1-L9),
+  [spec 056](../specs/056-url-check-failure-policy/spec.md),
   [ADR-124](./adrs/ADR-124-url-check-execution-surfaces.md#context))
 
-## Suggested phasing
+## Implemented phasing record
 
-1. **Operational bounds (G1)** — close the Agent-vantage admission-control
-   and cancellation contract first; amend ADR-124 if any closed surface
-   changes.
-2. **Component overview (G2)** — agree a compact metric summary and provide
-   it without per-row request fan-out.
-3. **Onboarding completion (G3)** — align the atomic create flow with the
-   regular editor, settle the existing zero-instance path, and document the
-   role boundary for credentials and Agent selection.
-4. **Decision-only follow-up** — explicitly state repeated-failure behavior
-   and reconcile feature-051 status. Only create a separate feature spec if
-   the decision adds runtime behavior.
+1. **Operational bounds (G1)** — shipped as `052-url-check-probe-bounds`.
+2. **Component overview (G2)** — shipped as `053-component-check-summary`.
+3. **Onboarding completion (G3)** — shipped as `054-url-check-onboarding`.
+4. **Repeated-failure/status follow-up** — shipped as
+   `056-url-check-failure-policy`.
 
-Do not assign feature numbers in this gap analysis. If the user elects to
-turn any candidate into a specification, follow the Research → Specification
-workflow in [AGENTS.md](../AGENTS.md#research-workflow): resolve open decisions
-first, ratify any new architectural contract surfaces, then generate the
-authoritative `spec.md`, `plan.md`, and `tasks.md` under `specs/`.
+No candidate in this gap analysis remains open. The generated specs, plans,
+tasks, ADRs, and documentation are authoritative; do not re-run the phasing
+above as new work.
 
 ## Sources
 

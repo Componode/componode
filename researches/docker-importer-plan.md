@@ -1,6 +1,8 @@
 # Docker Importer Planning Notes
 
-**Status:** Unnumbered planning material. No feature number, spec-kit spec, ADR, or executable tasks have been assigned. The research source is [docker-importer-research.md](./docker-importer-research.md); scenarios are in [docker-importer-scenarios.md](./docker-importer-scenarios.md); candidate future spec waves are in [docker-importer-spec-waves.md](./docker-importer-spec-waves.md).
+> **Implementation status (2026-12-03):** The Docker importer program described here has been implemented: Waves A-E shipped as specs `044` through `048`, Hub execution shipped as spec `049`, guided onboarding as `063`, enrichment as `064`, infrastructure inventory as `065`, and app-level auto-grouping as `070`. Feature-numbering uncertainty in the historical text below is therefore obsolete.
+
+**Status:** Historical planning material. The numbered implementation program has shipped as specs `044`-`049`, `063`-`065`, and `070`. The research source is [docker-importer-research.md](./docker-importer-research.md); scenarios are in [docker-importer-scenarios.md](./docker-importer-scenarios.md); the completed wave breakdown is in [docker-importer-spec-waves.md](./docker-importer-spec-waves.md).
 
 ## Purpose
 
@@ -137,4 +139,4 @@ Swarm Task objects do not include container health-check status. This release us
 - Amend ADR-065 for the Docker importer package in the hub/Agent lockstep set.
 - Define source-key providers for each existing importer and document the staged migration/backfill limitations before calling the source model universal.
 
-Feature numbering remains undecided. These are research/planning notes, not numbered spec-kit artifacts or executable tasks.
+These are research/planning notes, not executable tasks; implementation authority remains the shipped specs and ADRs.

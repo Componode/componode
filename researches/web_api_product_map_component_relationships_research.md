@@ -1,5 +1,7 @@
 # Web/API Importers, Product Map, and Component Relationship Views
 
+> **Implementation status (2026-12-03):** All three handoff features are implemented: Web/API importer collections and managed checks shipped as spec `058`, Product Map topology as `059`, and Component Relationships as `060`; specs `061`-`062` subsequently refined topology lanes and prototype parity.
+
 > **Purpose**: Validate the two supplied journey specifications against
 > Componode's current implementation and ratified architecture, then assess
 > whether the Product Map's visual pattern is suitable for Component
@@ -42,8 +44,8 @@
 **Handoff**: The decisions are split into three separate feature
 specifications—Web/API importer journey, Product Map topology, and Component
 Relationships—because they have distinct data contracts, ADR impacts, and
-independently testable acceptance criteria. No application implementation is
-included.
+independently testable acceptance criteria. Those specifications have since shipped
+as specs `058`-`060`; no application implementation is included in this research document itself.
 
 ## Review basis and authority
 
@@ -602,24 +604,21 @@ amendments to earlier ADRs.
 - Relationship authoring and importer-declared Component edges remain out
   of scope.
 
-## Specification handoff
+## Implementation record
 
-The approved handoff consists of three independent spec-kit feature folders:
+The approved handoff shipped as three independent spec-kit features:
 
 1. `058-web-api-importer-journey` — importer collection model, managed
    URL Check synchronization, migration, and status propagation.
-2. `059-product-map-topology` — complete product relations, Dependencies-tab
-   placement, related Product read fields, and accessible one-hop topology.
+2. `059-product-map-topology` — complete product relations, topology,
+   related Product read fields, and accessible one-hop inspection.
 3. `060-component-relationships` — typed read contract, read-only
    Relationships tab, Product/group paths, nested instances, and empty states
-   for currently unwritten Component-to-Component relations.
+   for then-unwritten Component-to-Component relations.
 
-Each feature receives `spec.md`, `plan.md`, relevant `research.md`,
-`data-model.md`, `contracts/`, `quickstart.md`, and `tasks.md`. Tasks must
-include test-first coverage, OpenAPI synchronization for changed contracts,
-generated-doc regeneration, importer guide updates, and the UX-gap/flag
-governance required for missing backend surfaces.
-
-The planning branch is `058-web-api-importer-journey`, based on upstream
-`9fcbed9`. No application implementation or application tests are included in
-this handoff.
+Specs `061-topology-component-deps` and `062-prototype-ux-parity` subsequently
+refined the Product Map: direct Component dependency targets became topology
+nodes, and the dedicated Map tab was restored through ADR-127 Amendment 3.
+Where the original handoff text above conflicts with those later refinements,
+the shipped specs and ADRs are authoritative. No part of this handoff should
+be re-run as new work.

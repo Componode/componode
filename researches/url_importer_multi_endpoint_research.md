@@ -1,5 +1,7 @@
 # URL Importer and Multi-Endpoint Monitoring Research
 
+> **Implementation status (2026-12-03):** The monitoring direction is implemented: core URL Checks shipped in spec `051`, operational probe bounds in `052`, component summaries in `053`, onboarding recovery in `054`, repeated-failure auto-disable in `056`, and importer-managed collection checks in `058`. Alerting and multi-location aggregation remain out of scope.
+
 > **Purpose**: Assess how an administrator should configure multiple URLs for
 > one logical Component, and whether the existing URL importers can support
 > meaningful per-URL availability and HTTP performance metrics.
@@ -17,8 +19,8 @@
 > **Relationship to existing work**: This report is informative, not
 > authoritative. The architectural decisions live in
 > [ADR-123](./adrs/ADR-123-http-url-check-monitoring.md) and its amendments;
-> a future feature spec must follow them and ratify any additional closed
-> contract surface before implementation.
+> the feature program has now shipped through specs `051`-`056` and `058`;
+> additional changes still require the normal ADR/spec workflow.
 
 ---
 
@@ -339,7 +341,7 @@ The product-level choices are ratified in
 [ADR-123](./adrs/ADR-123-http-url-check-monitoring.md), with amendments to
 [ADR-014](./adrs/ADR-014-environment-separate-componentinstance-entity.md),
 [ADR-077](./adrs/ADR-077-v1-entity-schema.md), and
-[ADR-107](./adrs/ADR-107-credential-store.md). The next spec should resolve
+[ADR-107](./adrs/ADR-107-credential-store.md). The feature program resolved the
 implementation details that were not part of the shared direction:
 
 1. Define request timeout, cancellation, concurrency/rate limits, and the
@@ -363,23 +365,20 @@ implementation details that were not part of the shared direction:
    Register any missing UX/backend capability and its fallback in the UX-gap
    registry with the matching flag, as required by project rules.
 
-This remains research only; it does not start the spec-kit workflow or alter
-ADR-106, ImporterSource identity, code, or schema.
+This remains research only; it is now a historical input rather than a handoff
+for new implementation work.
 
-## Handoff to the next session
+## Implementation record
 
-1. Read `AGENTS.md`, `CONTEXT.md`, this report, ADR-123, and its amendments
-   before specifying the feature.
-2. Start with `speckit-specify` and create the feature under
-   `specs/{NNN-url-check-monitoring}/`. Do not implement directly from this
-   report or the ADRs.
-3. Carry the engineering questions in §6 into `plan.md` and `tasks.md`, then
-   implement phase-by-phase from `tasks.md`. Include failing tests first,
-   migrations, API/OpenAPI synchronization, security tests, frontend behavior,
-   and user-facing documentation.
-4. Run `speckit-analyze` / `speckit-converge` before merge. Keep ADR-106's URL
-   restrictions unchanged; any proposal to change them requires a separate
-   security decision and ADR process.
+The monitoring feature program ran through the normal spec-kit workflow:
+core URL Checks shipped in `051-url-check-monitoring`, probe bounds in
+`052-url-check-probe-bounds`, component summaries in
+`053-component-check-summary`, onboarding recovery in
+`054-url-check-onboarding`, repeated-failure policy in
+`056-url-check-failure-policy`, and importer-managed collection checks in
+`058-web-api-importer-journey`. The generated specs, plans, tasks, ADRs, and
+OpenAPI/docs surfaces are authoritative; do not implement directly from this
+report.
 
 ## Sources
 

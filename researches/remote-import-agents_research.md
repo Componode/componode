@@ -1,5 +1,7 @@
 # Remote Import Agents Research
 
+> **Implementation status (2026-12-03):** The Remote Import Agents program is implemented: foundation shipped in spec `025`, agent-managed credentials in `026`, remote execution in `027`, and operations observability in `028`. Later specs enriched dashboard/agent metadata, but the architecture program described here is complete.
+
 > **Purpose**: Define an architecture for running Componode importers in a
 > separate, remotely deployed container — the **Import Agent** — for
 > environments where the Componode hub cannot reach the external source but a

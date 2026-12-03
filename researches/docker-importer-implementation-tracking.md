@@ -5,7 +5,7 @@ strategy across spec-kit sessions; it is not a spec, plan, or executable
 `tasks.md`. Implementation authority always comes from the generated
 `specs/{NNN-feature-name}/` artifacts, never from this file.
 
-**Program status:** complete through Phase 6 / spec `049-docker-hub-execution`.
+**Program status:** core program complete through Phase 6 / spec `049-docker-hub-execution`; follow-up onboarding/enrichment/infrastructure/app-grouping work also shipped as specs `063`, `064`, `065`, and `070`.
 
 **Design inputs (approved):**
 
@@ -295,24 +295,17 @@ Useful existing suites include `packages/backend/test/integration/docker-import.
 
 ---
 
-## Numbering and housekeeping
+## Numbering and housekeeping record
 
-- Spec numbers are sequential (`.specify/init-options.json`); the highest
-  current feature spec is `048-docker-swarm-inventory`, so `049` is the
-  candidate next number — but confirm the next free number from `specs/`,
-  `.specify/init-options.json`, and `.specify/feature.json` when starting.
-- **Never reuse `038`.** `038-ux-11-conformance` owns that number; the
-  empty `specs/038-docker-importer/` directory is left intentionally
-  and may be removed separately.
-- `.specify/feature.json` currently points at
-  `specs/048-docker-swarm-inventory`; it is machine-local and ignored.
-  `speckit-specify` repoints it per feature — keep it on the in-flight spec.
-- On each spec's completion, update `docs/roadmap.md` (**Shipped** +
-  revised **Next**) per AGENTS.md roadmap sync.
-- Each wave follows `docs/importer-development.md` requirements:
-  core-only importer deps, manifest/config schema, `testSecrets`,
-  AbortSignal, `validateDiscoveredAsset` tests, backend integration
-  tests, OpenAPI sync for any route/contract change.
+- The original ADR ratification phase shipped as `043-importer-source-adrs`;
+  Waves A-E and Hub execution shipped as specs `044`-`049`. Follow-up Docker
+  onboarding, enrichment, infrastructure inventory, and app-level grouping
+  shipped as `063`, `064`, `065`, and `070`.
+- `038-ux-11-conformance` owns spec number 038; the Docker waves did not
+  reuse it.
+- The generated specs and `docs/roadmap.md` are the current implementation
+  record. This file is retained as a completed program handoff, not as a
+  source of new executable tasks.
 
 > **Wave A follow-up (from spec-044 review)**: ~~FR-006's per-source
 > `details` columns exist but are written `null`; `asset.details` still

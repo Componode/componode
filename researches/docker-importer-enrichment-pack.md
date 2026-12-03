@@ -1,11 +1,10 @@
 # Docker Importer — Enrichment Pack (specs 064 + 065)
 
-**Status:** Grilled and ratified (design decisions settled in agent session).
-Specced — `specs/064-docker-importer-enrichment/` exists and implements
-this pack's Wave F scope; `specs/065-*` (infra inventory) remains
-unspecced. Feature numbering is sequential
-(`.specify/init-options.json`), so these take 064 and 065 after
-`063-docker-importer-onboarding`.
+> **Implementation status (2026-12-03):** Both halves of this pack are implemented: spec `064-docker-importer-enrichment` shipped Wave F and spec `065-docker-infra-inventory` shipped Wave G, including ADR-121 Amendments 3 and 4. Sequencing statements below are retained as the design record.
+
+**Status:** Implemented — spec `064-docker-importer-enrichment` shipped
+this pack's Wave F scope and spec `065-docker-infra-inventory` shipped Wave G.
+The design decisions below remain the ratification record.
 
 **Origin:** Follow-up to the question "what Docker API data would be
 valuable?" — answered by inventorying Engine API surfaces against the
@@ -203,10 +202,11 @@ refCount. Allowlisted fields only.
 | Network IPAM / Options / endpoint addresses | Address-plan + driver-option detail (see 065 allowlist rationale). |
 | Volume Mountpoint / Options | Host paths and credential-adjacent driver opts. |
 
-## Process notes for the implementing session
+## Process notes from the completed implementation
 
-- Run `speckit-specify` → `plan` → `tasks` → `implement` per spec;
-  update `.specify/feature.json` as features switch.
+These notes governed the completed spec runs and are retained as process evidence; do not re-run them as new work.
+
+- Each half ran `speckit-specify` → `plan` → `tasks` → `implement` as its own spec.
 - Each spec amends ADR-121 when implemented (Amendment 3 for 064,
   Amendment 4 for 065) — matching the Amendment 1/2 precedent.
 - Importer tests MUST exercise `validateDiscoveredAsset`

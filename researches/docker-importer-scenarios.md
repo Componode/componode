@@ -1,6 +1,8 @@
 # Docker Importer - Planning Scenarios
 
-**Status:** Unnumbered research input only; not a feature spec. See [research](./docker-importer-research.md), [planning notes](./docker-importer-plan.md), and [candidate spec waves](./docker-importer-spec-waves.md). Feature numbering remains undecided.
+> **Implementation status (2026-12-03):** The implementation waves these scenarios informed have shipped: source lifecycle/core specs `044`-`045`, Docker inventory/observations/Swarm specs `046`-`048`, Hub execution `049`, onboarding `063`, enrichment `064`, infrastructure inventory `065`, and app-level grouping `070`.
+
+**Status:** Historical research input only; not a feature spec. The waves informed by these scenarios have shipped through specs `044`-`049`, `063`-`065`, and `070`.
 
 ## Scenarios to validate in the later implementation waves
 

@@ -1,6 +1,8 @@
 # Docker Importer Research
 
-**Status:** Unnumbered research and planning input. This is not a feature spec, an ADR, or executable implementation tasks. Feature numbering is intentionally undecided.
+> **Implementation status (2026-12-03):** The Docker importer program informed by this research is implemented: generic ImporterSource core in spec `044`, existing-importer source migration in `045`, Docker workload inventory in `046`, source-health observations in `047`, Swarm inventory in `048`, Hub execution in `049`, guided onboarding in `063`, enrichment in `064`, infrastructure inventory in `065`, and app-level grouping in `070`. Statements below about implementation gates, scaffolds, or future waves are pre-implementation research evidence, not current gaps.
+
+**Status:** Historical research and planning input. It is not a feature spec, an ADR, or executable implementation tasks; implementation authority is the shipped specs and ADRs.
 
 ## Purpose and fit
 
@@ -155,7 +157,9 @@ Use the existing importer contract: pull-only `AsyncGenerator<DiscoveredAsset>`,
 
 The UI reuses the schema-driven importer form, generic credential handling, run detail, and a generic Importer Sources view/detail (source state, attached config, last complete run, reattach, explicit retire). No Docker-specific config widgets or real-time detail panel. Component edit offers normalized `compose:<project-slug>` and `service:<service-slug>` tag suggestions; users explicitly click to add and save them. Suggestions must satisfy the existing tag grammar/32-character limit; omit overlong or invalid suggestions rather than truncating, while retaining full labels in Source metadata. The `details` API-to-view mapper must expose the stable Compose keys to that editor; no new backend endpoint is required.
 
-## Implementation research gates
+## Implementation research gates (completed)
+
+These gates were inputs to the implementation waves; the shipped specs above contain the authoritative resolutions.
 
 - Pin the `dockerode`/`docker-modem` release and verify error handling, AbortSignal/cancellation support, Windows named-pipe support, SSH host-verifier behavior, and Context resolver behavior against that exact version.
 - Define the versioned `docker-targets.json` schema, Source/target records and state transitions, source membership tables, and config deletion/run-history FK behavior in ADR-backed design artifacts.
