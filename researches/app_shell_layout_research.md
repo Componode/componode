@@ -1,5 +1,7 @@
 # App Shell Layout Research — SaaS Reference Model for Componode
 
+> **Implementation status (2026-12-03):** The ratified shell program shipped: the bugfix half landed as spec `014-bugfix-app-shell` and the visual/mobile/filter/chart half as `015-ui-refresh`. Later UX rewrite and parity specs (`029`, `038`, `062`) superseded parts of the detailed presentation, so the audit below is a historical design record rather than a description of the current UI.
+
 > **Purpose**: Identify the modern SaaS layout structure Componode's app shell
 > should be modeled after, reverse-engineer its CSS structural practices, and
 > audit the current implementation (`specs/004-ux-shell`) against that model —
@@ -67,7 +69,7 @@
 
 | # | Decision | Outcome |
 |---|---|---|
-| D1 | Packaging | Bugfix spec `NNN-bugfix-chrome-scroll` (R1 scroll-pin + R4 row-collision/auto-collapse) + feature spec `NNN+1-ui-refresh` (R2 drawer + R6–R10) — numbers assigned at spec creation per D10 |
+| D1 | Packaging | Shipped as `014-bugfix-app-shell` (R1 scroll-pin + R4 row-collision/auto-collapse) + `015-ui-refresh` (R2 drawer + R6–R10) |
 | D2 | Brand palette | Deep emerald `hsl(163 94% 24%)` + white text; dark `hsl(158 64% 52%)` + dark text |
 | D3 | Brand/status separation | Hue gap (163° vs 142°) + treatment rule: brand only on solid fills/links/rings; status only on tinted pills + dots |
 | D4 | Mobile drawer | Ships in the refresh spec as graceful degradation; ux.md §9 amendment or ADR-108 records the exception |
@@ -76,7 +78,7 @@
 | D7 | Micro-layer | `--radius: 0.625rem`; system font stack (Inter deferred); icon wells adopted |
 | D8 | Pill semantics | Taxonomy pills decorative in tables; facet pills removable; no pill-as-link |
 | D9 | Mobile-drawer ratification | ADR-108 ("nav drawer permitted below 768px; no other mobile design") + `ux.md` §9 amendment citing it |
-| D10 | Spec mechanics | Wait for `013-credential-store` to merge; then `speckit-specify` for `NNN-bugfix-chrome-scroll` (R1+R4) first, then `NNN+1-ui-refresh` (R2+R6–R10) — each on its own branch |
+| D10 | Spec mechanics | Completed: `014-bugfix-app-shell` shipped first, followed by `015-ui-refresh`, each on its own branch |
 | D11 | Residual styling defaults | Active nav keeps neutral `bg-accent`; primary hover = `hsl(163 94% 20%)`; `Ctrl+B` sidebar shortcut; facet pills inside the filter button; `StatusBadge` dot+label everywhere statuses render; drawer = off-canvas Sheet `<md` sharing `SECTIONS`, hamburger in top bar `<md` only; spec inventories every enum-filter surface for the three-tier drop-list rule |
 
 ---

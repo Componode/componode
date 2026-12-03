@@ -1,6 +1,8 @@
 # Follow-up findings — spec 068 review & e2e debt
 
-> **Purpose**: input document for composing a new spec (candidate `specs/069-…`).
+> **Implementation status (2026-12-03):** Implemented in spec `069-list-standards-followups`: the stale Playwright journey expectations were corrected for the shipped Map/relationships UI, and the list-standards cleanup decisions landed. The findings below remain the root-cause and review record.
+
+> **Purpose**: input document that became spec `069-list-standards-followups`.
 > Captures (A) the reproducible Playwright failures observed during the spec-068
 > full-workload run, with root causes, and (B) the Standards-axis judgement
 > calls from the spec-068 code review, each with resolution options that need a
@@ -227,15 +229,10 @@ confirm acceptable, or align suggestions to `?tab=` + internal state.
 
 ---
 
-## Suggested spec shape
+## Implementation record
 
-Two candidate workstreams — could be one spec ("test debt + UX cleanup") or
-two:
-
-1. **`specs/NNN-e2e-spec-debt`** (bugfix-flavored): update
-   `product-map.spec.ts` and `component-relationships.spec.ts` to the current
-   UI (Map tab, hidden empty lanes), re-run affected specs green. Small,
-   mechanical, unblocks a clean full-suite signal.
-2. **`specs/NNN-list-standards-cleanup`** (tech-debt): B.2 + B.4 + B.6 + B.7
-   (cheap unifications), then B.3 + B.1 + B.5 as the heavier decisions.
-   B.8 is a clarification-only item.
+The combined option shipped as spec `069-list-standards-followups`: the stale
+`product-map` and `component-relationships` Playwright expectations were
+updated to the current UI, and all B.1-B.8 list-standards decisions were
+resolved in the same feature. The originally considered two-workstream split
+was therefore never used.

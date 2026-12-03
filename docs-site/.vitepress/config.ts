@@ -1,5 +1,6 @@
 import { defineConfig, type HeadConfig } from "vitepress";
 import { withMermaid } from "vitepress-plugin-mermaid";
+import { formatDocsBuildIdentity } from "./docs-build";
 
 // Dual-track publishing: production docs build with the default base; the
 // development track (built from the main branch) sets DOCS_BASE and
@@ -7,6 +8,11 @@ import { withMermaid } from "vitepress-plugin-mermaid";
 // banner. See docs/branching-and-releasing.md.
 const docsBase = process.env.DOCS_BASE || "/componode/";
 const isDev = process.env.DOCS_DEV === "1";
+const docsBuildIdentity = formatDocsBuildIdentity({
+  track: process.env.VITE_DOCS_TRACK,
+  version: process.env.VITE_DOCS_VERSION,
+  source: process.env.VITE_DOCS_SOURCE,
+});
 
 const devBannerHead: HeadConfig[] = isDev
   ? [
@@ -117,7 +123,7 @@ export default withMermaid(
     ],
     footer: {
       message:
-        "Released under the Apache 2.0 License. A personal learning project in AI-assisted development — not a production-grade solution.",
+        `${docsBuildIdentity} — Released under the Apache 2.0 License. A personal learning project in AI-assisted development — not a production-grade solution.`,
       copyright: "Copyright © present Componode contributors",
     },
   },

@@ -1,6 +1,8 @@
 # Docker Importer - Candidate Spec Waves
 
-**Status:** Unnumbered planning only. These are dependency-ordered topics for future spec-kit work, not executable tasks. Feature numbering remains undecided.
+> **Implementation status (2026-12-03):** Wave implementation is complete: Waves A-E shipped as specs `044`-`048`, Hub execution shipped as `049`, Wave F as `064-docker-importer-enrichment`, Wave G as `065-docker-infra-inventory`, and app-level grouping as `070-app-auto-groups`. The wave descriptions below remain the design record; statements about undecided numbering or awaiting specs are historical.
+
+**Status:** Historical planning record. These dependency-ordered waves have shipped as specs `044`-`049`, `064`-`065`, and `070`; they are not executable tasks.
 
 ## Wave A - Generic ImporterSource and reconciliation core
 
@@ -60,7 +62,7 @@ Migrate existing in-tree importers in explicit, documented waves; do not silentl
 ## Wave F - Docker observation enrichment and engine/image metadata
 
 Design ratified in `researches/docker-importer-enrichment-pack.md` (grilled
-2026-12; awaiting spec-kit artifacts as spec 064). No new endpoints, config
+2026-12; implemented as spec 064). No new endpoints, config
 keys, or contract changes — bounded `rawConfig`/`details` additions inside
 the ADR-121 allowlist philosophy.
 
@@ -84,7 +86,7 @@ the ADR-121 allowlist philosophy.
 ## Wave G - Docker infrastructure inventory
 
 Design ratified in `researches/docker-importer-enrichment-pack.md`
-(awaiting spec-kit artifacts as spec 065). Continues after Wave F.
+(implemented as spec 065). Continues after Wave F.
 
 - `GET /networks` → `NETWORK` components and `GET /volumes` → `STORAGE`
   components, both `instances: []`, always emitted (cheap list calls, low
@@ -104,4 +106,4 @@ Design ratified in `researches/docker-importer-enrichment-pack.md`
 
 Every implementation wave follows `docs/importer-development.md`: core-only importer dependency, manifest/config schema, mode-aware credential validation, `testSecrets`, AbortSignal, `validateDiscoveredAsset` tests, backend integration tests, and a user guide at `docs/importers/docker.md`. Any API/manifest/source-ownership contract change requires ADR updates and OpenAPI synchronization where applicable.
 
-The source-lifecycle migration is staged and must be documented per importer. The source-aware core contract is the intended standard; existing importers remain on legacy reconciliation only until their named migration wave is complete. Feature numbering and executable tasks remain undecided.
+The staged source-lifecycle migration was documented per importer and completed in spec `045-importer-source-migration`; the source-aware core contract is now the implemented standard. Implementation authority remains the shipped specs and their generated artifacts.

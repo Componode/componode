@@ -2,6 +2,15 @@
 
 Nov 5, 2026 · @Estevan
 
+## Implementation status (2026-12-03)
+
+This is a point-in-time opportunity brief, not a live tracker. P0-1 and P0-2
+are resolved by spec `082-supply-chain-hardening` (`LICENSE` and `SECURITY.md`
+now exist). The release model changed substantially through specs
+`084`-`085` and tagged releases now exist, but every other opportunity must
+still be re-verified against current `main` before planning; do not treat the
+baseline or effort lines below as current implementation status.
+
 ## How to use this brief
 
 Devin should validate each opportunity against the code, research the unknowns, and return an implementation plan. Do not start building until the owner approves that plan.
@@ -97,16 +106,16 @@ Three links cross phases: P0-8 shapes P1-2, P0-11 is required for P3-3, and P2-1
 
 These items remove legal, security and adoption blockers at very low cost. Most should need only a small bugfix spec, but Devin should confirm that against the constitution.
 
-### P0-1: Add `LICENSE`
+### P0-1: Add `LICENSE` — RESOLVED by spec 082
 
-- **Evidence:** `README.md` links to `LICENSE`, and `package.json` declares `Apache-2.0`, but `git ls-files` finds no such file.
+- **Evidence at review time:** `README.md` linked to `LICENSE`, and `package.json` declared `Apache-2.0`, but `git ls-files` found no such file. Spec 082 added the Apache-2.0 `LICENSE`.
 - **Proposal:** Add the unmodified Apache 2.0 text at the repository root. Add `NOTICE` only if needed.
 - **Research:** Check whether bundled dependencies need attribution in release artifacts.
 - **Done when:** GitHub detects Apache 2.0, and the README badge link resolves.
 
-### P0-2: Add `SECURITY.md`
+### P0-2: Add `SECURITY.md` — RESOLVED by spec 082
 
-- **Evidence:** `docs/security.md` exists, but no root policy tells reporters how to disclose privately.
+- **Evidence at review time:** `docs/security.md` existed, but no root policy told reporters how to disclose privately. Spec 082 added the root `SECURITY.md`.
 - **Proposal:** Document supported versions, private reporting, expected response and the "not production-grade" status. Prefer GitHub private vulnerability reporting.
 - **Done when:** The repository's Security tab shows the policy, and private reporting is enabled.
 

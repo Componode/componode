@@ -1,5 +1,7 @@
 # SBOM / Bill of Materials — Architecture Research
 
+> **Implementation status (2026-12-03):** The BOM program described here is implemented through spec `080-product-package-rollup`: Phase 1 inventory shipped in `073`, where-used explorer in `074`, catalog curation in `075`, importer-native declared edges in `076`, SBOM/Docker/Kubernetes adopters in `077`-`079`, and product roll-up in `080`. Vulnerability/risk advisories remain intentionally deferred (G40).
+
 **Purpose:** Define the architecture and data model for introducing
 Software Bill of Materials (SBOM) / Bill of Materials (BoM) support into
 Componode DPAM. Every component (repository, container, server, API) is
@@ -15,7 +17,7 @@ This document is informative — where findings conflict with a ratified ADR the
 conflict is flagged explicitly, not silently overridden. Claims are grounded in
 the actual codebase state at the time of writing (2026-11-20).
 
-**Status:** Research complete — ready for `speckit-specify` (Phase 1 first).
+**Status:** Research complete and implemented through the BOM program (specs `073`-`080`, with vulnerability advisories still deferred).
 Revised 2026-11-20 with the accepted UX review: the **UX Requirements** section
 is normative input to every spec, and four contract changes it requires are
 applied in place below and marked *(UX amendment)*: a paginated BOM read,
@@ -1598,17 +1600,13 @@ Complements the per-phase checks in the Verification section below.
 
 ---
 
-## Next Steps
+## Implementation record
 
-Run the spec-kit workflow starting with Phase 1:
-
-1. `speckit-specify` → `specs/NNN-bom-inventory/spec.md`  
-   Draft ADR-057 Amendment 1 and new ADR-131 in the same spec run. Carry the
-   `UX-BOM`, `UX-FRESH`, `UX-EXP` and `UX-IMP` requirements in as functional
-   requirements (MUST items are acceptance criteria), carry in the
-   [Resolved UX Questions](#resolved-ux-questions-grill-2026-11-20)
-   resolutions, and schedule `UX-PKG` as the Phase 1b follow-up spec.
-2. `speckit-plan` → `plan.md` and `data-model.md`
-3. `speckit-tasks` → `tasks.md` broken into the Phase 1 touchpoints above
-4. Phase 2 (`NNN-bom-catalog-promotion`) and Phase 3 (`NNN-bom-importer-native`)
-   are separate specs, run after the previous phase ships.
+The spec-kit workflow has run. Phase 1 shipped as `073-bom-inventory`,
+Phase 1b as `074-packages-explorer`, Phase 2 as `075-bom-catalog-promotion`,
+and Phase 3 as `076-bom-importer-native`. Importer adoption followed in
+`077-sbom-declared-edges`, `078-docker-declared-edges`, and
+`079-kubernetes-declared-edges`; product-level roll-up shipped as
+`080-product-package-rollup`. The generated specs, plans, tasks, and ADRs are
+the implementation authority; this section is retained only to prevent the
+completed program from being re-run as new work.

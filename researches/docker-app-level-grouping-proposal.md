@@ -1,10 +1,12 @@
 # Spec Proposal — Docker App-Level Auto-Grouping
 
+> **Implementation status (2026-12-03):** Implemented in spec `070-app-auto-groups`: multi-group membership, generic app-level grouping capability, Docker Compose-project and Swarm-stack groups, provenance, lifecycle guards, and opt-out behavior shipped as proposed here.
+
 > **Status:** Grilled — all design decisions resolved (2026-11-10).
 > **Date:** 2026-11-10
 > **Builds on:** ADR-129 / spec 067 (source-scoped auto ComponentGroups),
 > ADR-121 (docker importer contract), ADR-113 (staged edge suggestions).
-> **Next step:** `speckit-specify` → plan → tasks → implement.
+> **Implementation:** shipped as spec `070-app-auto-groups`.
 
 ## 1. Context
 

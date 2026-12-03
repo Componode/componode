@@ -145,6 +145,24 @@ GitHub Pages publishes two tracks in one site artifact:
 | `/componode/` | Production documentation | Latest stable `v*` tag |
 | `/componode/dev/` | Development documentation | `main` |
 
+Each generated track carries build identity in the documentation footer. The
+production track identifies the released application and immutable source tag
+as `Production documentation • Componode vX.Y.Z • source vX.Y.Z`; the workflow
+fails before deployment if the tag checkout's `package.json` version does not
+match the resolved release tag. The development track identifies the declared
+version plus exact trunk provenance as
+`Development documentation • declared app vX.Y.Z • source main@<sha12>`, where
+the revision is read from the `main` documentation checkout rather than the
+workflow event SHA. Contributor builds without publishing metadata are labeled
+`Local documentation build` so they cannot be mistaken for either public track.
+
+Release tags created before footer-identity support cannot contain the native
+rendering code. For those legacy tags only, the docs workflow applies a narrow
+idempotent patch to the disposable production checkout before building it: the
+Markdown content and release-era documentation configuration remain from the
+tag, while the footer rendering needed to expose the already validated release
+version/source identity is added consistently to the generated static site.
+
 ## Owner cutover and operations
 
 `scripts/trunk-branch-settings.sh` is the idempotent owner-run settings script.

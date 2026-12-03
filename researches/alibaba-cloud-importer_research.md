@@ -1,5 +1,7 @@
 # Alibaba Cloud Importer Research
 
+> **Implementation status (2026-12-03):** Implemented in spec `024-alibaba-cloud-importer`; SDK client construction and endpoint pinning defects were subsequently fixed in spec `057-bugfix-alibaba-sdk-clients`. This document remains the architectural/API research record.
+
 > **Purpose**: Determine how a Componode importer can discover resources from
 > an Alibaba Cloud account — which APIs are viable as a discovery backbone,
 > which Node.js SDKs support them, how authentication works, and how the

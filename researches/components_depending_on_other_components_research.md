@@ -1,5 +1,7 @@
 # Components Depending on Other Components Research
 
+> **Implementation status (2026-12-03):** Partially implemented. The generic Component Relationships read surface shipped in spec `060`, and the underlying importer-declared typed-edge mechanism shipped in specs `076`-`079`. The broader support-topology architecture proposed here — provider-reported placement/attachment topology, progressive product support paths, migration semantics, and dedicated Product UX — remains unimplemented and still requires the ADR/spec workflow described below.
+
 **Purpose:** Assess how Componode can automatically capture and present
 infrastructure support relationships between Components, so product owners can
 declare the workload they know about without manually wiring every underlying

@@ -1,5 +1,7 @@
 # Digital Product Concepts Review — Practical DPAM Assessment
 
+> **Implementation status (2026-12-03):** The phased improvement plan in this document has been implemented: the program shipped as specs `019-group-deps-health`, `020-platform-product-workflow`, `021-catalog-bootstrap`, `022-edge-suggestions`, and `023-coverage-and-hygiene`. Later specs expanded adjacent wiring ergonomics, but the original Phase 0-3 program is complete. The rest of this document is retained as the historical assessment and decision record.
+
 > **Purpose**: Evaluate whether Componode's digital-product concepts (the
 > Composable Product Model and its supporting entities) are suitable for the
 > tool's stated purpose — practical Digital Product Asset Management — and
@@ -37,13 +39,12 @@
    (LOB = business owner, Team/Person = technical owner), criticality,
    lifecycle + sunset date, links, tags (`dpam_landscape_research.md` §7).
 
-3. **The hassle is in the authoring path, not the model.** The meaning
-   layer starts empty, must be wired one edge at a time, and the flagship
-   mechanism that makes wiring cheap — ADR-017's detect→promote→rewrite
-   Platform Product workflow — is **ratified but not implemented**. ADR-110
-   (group dependency edges) and ADR-112 (product health rollup) are also
-   ratified-not-built. The gap list below is therefore mostly "finish what
-   was already decided" plus cold-start ergonomics.
+3. **At review time, the hassle was in the authoring path, not the model.**
+   The meaning layer started empty and had to be wired one edge at a time;
+   ADR-017's Platform Product workflow, ADR-110 group dependency edges, and
+   ADR-112 product health rollups were ratified but not yet built. Those
+   gaps drove the improvement program below and have now shipped in specs
+   `019`-`023`; the detailed gap analysis is retained as historical evidence.
 
 4. **The improvement plan is phased**: Phase 0 finishes ratified work;
    Phase 1 attacks the cold-start problem (bootstrap import + read-only
@@ -63,17 +64,17 @@
 | `COMPOSES` (product→product DAG, write-time cycle check) | ADR-049/050 | Implemented (`product-edge-service.ts`) |
 | `CONSUMES_FROM` (target must be `PLATFORM`) | ADR-018 | Implemented |
 | `DEPENDS_ON` (product→component, logical env-agnostic) | ADR-015 | Implemented |
-| `DEPENDS_ON` → `ComponentGroup` target | ADR-110 | **Ratified, not implemented** (no `product_depends_on_component_group` in `src/`) |
+| `DEPENDS_ON` → `ComponentGroup` target | ADR-110 | Implemented (spec `019-group-deps-health`) |
 | `Component` + `category`/`provider`/`resourceType` taxonomy | ADR-013; constitution III | Implemented |
 | `ComponentInstance` (env + operational status) | ADR-014/034; constitution IV | Implemented |
 | `ComponentGroup` (human-declared equivalence) | ADR-082 | Implemented |
 | Ownership: `LineOfBusiness` / `Team` / `Person` | ADR-020 | Implemented (both FKs nullable) |
 | Practical metadata: links, tags, criticality, `sunsetAt` | ADR-111 | Implemented (spec `017-product-metadata`) |
-| Product health rollup (derived, read-only) | ADR-112 | **Ratified, not implemented** |
-| Platform Product workflow: detect → promote → rewrite edges | ADR-017 | **Ratified, not implemented** (no candidate/promote endpoint in `routes/` or `openapi.yaml`) |
-| Hierarchy authoring: manual | ADR-019; constitution V | Implemented (and is the current bottleneck) |
-| Importer-declared *candidate* edges (staged, human-confirmed) | constitution V; `DiscoveredAsset.relationships` reserved | Designed for v2, unscheduled |
-| Product-graph canvas | `docs/ux.md` §11 | Deferred UI work |
+| Product health rollup (derived, read-only) | ADR-112 | Implemented (spec `019-group-deps-health`) |
+| Platform Product workflow: detect → promote → rewrite edges | ADR-017 | Implemented (spec `020-platform-product-workflow`) |
+| Hierarchy authoring: human-curated with bootstrap/suggestion assistance | ADR-019; constitution V; ADR-113/114 | Implemented; manual one-edge wiring is no longer the only path |
+| Importer-declared *candidate* edges (staged, human-confirmed) | constitution V; ADR-113/ADR-133 | Server-generated suggestions implemented in spec `022`; importer-native declared edges implemented in spec `076` |
+| Product-graph canvas | ADR-118; `docs/ux.md` §9 | Read-only Product Map implemented (specs `038`/`059`/`062`); interactive graph authoring remains deferred |
 
 ## 2. Fit-for-purpose assessment
 
@@ -123,9 +124,9 @@
   and complementary — operational truth beats self-reported maturity.
   Scorecards remain a non-goal (§5).
 
-## 3. Where the hassle actually is
+## 3. Where the hassle was before the improvement program
 
-Ordered by impact on a new adopter:
+This section is preserved as the pre-implementation analysis that motivated specs `019`-`023`; it does not describe the current product state. Ordered by impact on a new adopter at review time:
 
 - **H1 — Cold start.** The meaning layer starts at zero. Manual-only
   authoring (ADR-019) means every product is created, typed, owned, and
@@ -171,9 +172,9 @@ Ordered by impact on a new adopter:
   `CONSUMES_FROM` in-degree, so this may need only surfacing, not a
   field); optional **cost** (in every APM minimum list, lowest priority).
 
-## 4. Improvement plan (phased)
+## 4. Historical improvement plan (phased)
 
-Phases are ordered by value-per-effort for a fresh adopter; each item is
+Phases 0-3 have been executed through specs `019`-`023`; Phase 4 remains optional and trigger-based. Phases were ordered by value-per-effort for a fresh adopter; each item is
 small enough to be one spec-kit feature or bugfix.
 
 ### Phase 0 — Finish what is ratified (no new decisions needed)

@@ -1,5 +1,7 @@
 # CI Speed Engineering Research
 
+> **Implementation status (2026-12-03):** The ADR-135 implementation sequence is complete: `086-ci-speed-fanout` shipped check fan-out/backend sharding/timing/cancellation, `087-docker-build-cache` shipped manifest-first layering and Buildx GitHub Actions cache, `088-narrow-viewport-consolidation` shipped intentional responsive coverage, and `089-playwright-shard-fanout` shipped desktop sharding plus browser-smoke fan-out. Remaining work is measurement/tuning and explicitly deferred redesigns, not another ratified phase-1 slice.
+
 > **Purpose**: Quantify and design the optimization of the CI feedback loop —
 > the `check` and `e2e` gates on develop PRs currently cost ~25–30 minutes
 > wall clock each, which the team correctly identifies as a development-
@@ -316,8 +318,9 @@ addition to roughly one minute of boot/seed/enrollment fixed cost.
 - No umbrella or `develop` integration branch is used. ADR/spec and
   implementation work follows the repository standard: small feature branches
   with PRs directly to `main` under ADR-134.
-- ADR drafting is authorized as the next step, but implementation through
-  `speckit-auto` waits until the ADR is reviewed.
+- ADR-135 was ratified and the four-feature implementation sequence shipped
+  through specs `086`-`089`; remaining work is measurement/tuning or a newly
+  ratified follow-up, not this handoff.
 
 ---
 

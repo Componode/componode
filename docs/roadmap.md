@@ -601,6 +601,15 @@ file tracks shipped and upcoming work — update it when a spec completes.
   preserves complete desktop coverage exactly once, fail-closed aggregation
   prevents missing lanes from false-greening the gate, and lane/aggregate
   timing evidence remains report-only.
+- `090-bugfix-docs-version-footer` — documentation build identity in the
+  GitHub Pages footer: production documentation displays the released
+  application version and immutable tag, development documentation displays
+  the declared version plus exact `main@<sha12>` provenance, and local builds
+  are explicitly labeled. The dual-track workflow validates tag/version and
+  revision metadata fail-closed, generated landing and nested-page output is
+  checked before publication, and ADR-134 Amendment 1 records the narrow
+  hydration-safe compatibility patch for legacy production tags that predate
+  the footer implementation.
 
 ## Next — post-v1.1
 

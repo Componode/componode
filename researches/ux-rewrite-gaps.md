@@ -3,37 +3,40 @@
 > **Purpose**: control file for the backend/API gaps discovered while porting
 > the v0 UX prototype (spec `029-ux-rewrite`). The new UX renders fallback
 > states behind flags in `packages/frontend/src/ux/lib/flags.ts`; each entry
-> below is the seed for a future spec. Gaps are never implemented inside the
-> UX feature itself — they become their own `specs/` entries for the
-> v1.1.0 line or later.
+> below was the seed for a future spec. Gaps are never implemented inside the
+> UX feature itself — they become their own `specs/` entries or remain
+> explicitly deferred.
 >
 > **Convention**: numbered entries mirror `specs/029-ux-rewrite/data-model.md`
 > § Gap registry. When a gap is resolved by a shipped spec, mark it
 > **Resolved by spec NNN** rather than deleting it.
 
-## Spec queue (v1.1.x program)
+> **Implementation status (2026-12-03):** The v1.1.x gap program and its later
+> UX/backend follow-ups are implemented through spec `080`. Deferred entries
+> that remain unimplemented are G15-G19, G26-G28, G30, and G40. The detailed
+> entries below are the authoritative per-gap record.
 
-Open gaps resolve as their own specs on `release/1.1.0`, in this order —
-numbers are sequential at creation and may shift:
+## Spec queue (v1.1.x program) — completed
 
-1. `030` — self-service profile (G14)
-2. `031` — importer run aggregates (G1)
-3. `032` — admin session visibility (G2)
+The original queue shipped on `main` as:
+
+1. `030` — self-service profile (G14) — RESOLVED
+2. `031` — importer run aggregates (G1) — RESOLVED
+3. `032` — admin session visibility (G2) — RESOLVED
 4. `033` — detail reads + feed names (G7, G8, G9, G11) — RESOLVED
-5. `034` — team↔LOB association (G12)
-6. `037` — schema-driven importer forms (G13) — RESOLVED by spec 037 —
-   `035`/`036` were taken by `035-bugfix-user-form-validation` and
-   `036-bugfix-ux-findings`
-7. ~~`0NN` — list enrichment (G21, G22)~~ — SHIPPED as spec `039`
-8. ~~`0NN` — dashboard intelligence (G23, G24, G25)~~ — SHIPPED as spec `040`
+5. `034` — team↔LOB association (G12) — RESOLVED
+6. `037` — schema-driven importer forms (G13) — RESOLVED; `035`/`036` were
+   taken by `035-bugfix-user-form-validation` and `036-bugfix-ux-findings`
+7. `039` — list enrichment (G21, G22) — RESOLVED
+8. `040` — dashboard intelligence (G23, G24, G25) — RESOLVED
+9. `041` — display preferences (G20) — RESOLVED
+10. `042` — catalog authoring (G29, G31, G32) — RESOLVED
 
-Deferred past this program — re-triaged after it closes: G15 (merged
-with the email-delivery half of G4), G16, G17, G18, G19, G26, G27, G28,
-G30. Each keeps its detailed entry below (UX surface, missing backend
-capability, flag, reason) — treat those entries as the standing answer
-for any future question about the corresponding surface, and re-triage
-them into specs when scheduled. G29/G31/G32 shipped as spec
-`042-catalog-authoring`.
+Later UX/backend gaps also shipped: G33-G35 as specs `058`-`060`, G36-G39 as
+specs `073`-`076`, and G41 as spec `080`. Deferred entries that remain
+unimplemented are G15 (merged with the email-delivery half of G4), G16, G17,
+G18, G19, G26, G27, G28, G30, and G40. Treat the detailed entries below as
+the standing answer for any future question about those surfaces.
 
 ## G1 — Per-day importer run aggregates — RESOLVED by spec 031
 
