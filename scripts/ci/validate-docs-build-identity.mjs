@@ -104,8 +104,25 @@ function validateInputs(args) {
   };
 }
 
+function stripTags(markup) {
+  let text = "";
+  let insideTag = false;
+  for (const character of markup) {
+    if (character === "<") {
+      insideTag = true;
+      continue;
+    }
+    if (insideTag) {
+      if (character === ">") insideTag = false;
+      continue;
+    }
+    text += character;
+  }
+  return text;
+}
+
 function textContent(markup) {
-  return decodeHtml(markup.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+  return decodeHtml(stripTags(markup)).replace(/\s+/g, " ").trim();
 }
 
 function footerMessageContains(html, expected) {
