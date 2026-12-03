@@ -52,17 +52,23 @@ validation, workspace unit tests, and backend integration shards; shard-specific
 job names are not branch-protection contracts and must not replace the aggregate
 `check` context. The backend shard count is centralized in
 `.github/ci/backend-integration-shards.json` so tuning remains a reviewed
-repository change. The separate `e2e` gate remains one required, unsharded
-suite execution. Internally it builds the locally defined workload images with
-Docker Buildx Bake before startup. Each image imports and exports a distinct
-GitHub Actions Docker-layer cache scope, and the Playwright orchestrator
-consumes those runner-local images only after verifying every expected tag
-exists. Cache export problems are non-blocking optimization failures; a cold
-cache must still produce the same complete test execution. The image-build
-phase also emits a report-only `e2e-image-build` timing summary and JSON
-artifact. Browser projects are `chromium-desktop` plus the `@smoke` Firefox
-and WebKit projects, with responsive coverage in explicit viewport-resizing
-desktop tests rather than a broad narrow project.
+repository change. The separate `e2e` gate remains one stable required aggregate context. Internally
+it fans out into centralized `chromium-desktop` shards and a separate
+Firefox/WebKit `@smoke` lane; shard- and lane-specific job names are not
+branch-protection contracts and must not replace aggregate `e2e`. The desktop
+shard count is centralized in `.github/ci/playwright-desktop-shards.json`.
+Every browser lane boots its own isolated Compose workload, builds the locally
+defined workload images with Docker Buildx Bake, and consumes those
+runner-local images only after verifying every expected tag exists. Each image
+imports and exports a distinct GitHub Actions Docker-layer cache scope. Cache
+export problems are non-blocking optimization failures; a cold cache must still
+produce the same complete test execution. Lane image-build, total-lane, and
+aggregate timing evidence is report-only and never a wall-clock correctness
+gate. Aggregate `e2e` runs after all required lanes and fails closed if any
+required lane fails, is cancelled, or is unexpectedly skipped. Browser projects
+remain `chromium-desktop` plus the `@smoke` Firefox and WebKit projects, with
+responsive coverage in explicit viewport-resizing desktop tests rather than a
+broad narrow project.
 
 CI timing summaries and JSON artifacts are measurement evidence only; they never
 fail a pull request because a wall-clock budget was exceeded. Superseded
