@@ -109,11 +109,16 @@ test.describe('product map topology (spec 059)', () => {
     await page.goto(`/products/${fx.hubSlug}?tab=map`);
     await expect(page.getByText('Product topology')).toBeVisible({ timeout: 15_000 });
 
-    // No horizontal overflow at the current viewport (1280 desktop + 768 narrow projects).
-    const overflow = await page.evaluate(
+    // No horizontal overflow at the desktop viewport or after explicitly
+    // resizing to the intentional narrow boundary in chromium-desktop.
+    const measureOverflow = async () => page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
-    expect(overflow).toBeLessThanOrEqual(0);
+    expect(await measureOverflow()).toBeLessThanOrEqual(0);
+
+    await page.setViewportSize({ width: 768, height: 900 });
+    await expect(page.getByText('Product topology')).toBeVisible({ timeout: 15_000 });
+    expect(await measureOverflow()).toBeLessThanOrEqual(0);
 
     // Read-only: no pan/zoom/drag controls and no authoring inputs inside the topology card.
     const topology = page.locator('section', { has: page.getByText('Product topology') }).first();

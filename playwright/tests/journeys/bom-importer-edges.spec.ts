@@ -44,8 +44,9 @@ async function findComponent(api: ApiCall, fragment: string, slug: string) {
  * `importDeclaredEdges`); the mock serves an SPDX dependency graph for
  * svc-alpha so the completed run materializes svc-alpha → pw-edge-lib,
  * svc-alpha → pw-edge-lib2, and pw-edge-lib → pw-edge-dep IMPORTER edges
- * plus importer-native LIBRARY components. Suppressions are durable, so
- * each Playwright project hides its own pair (desktop → lib, narrow → lib2).
+ * plus importer-native LIBRARY components. pw-edge-lib2 remains imported graph
+ * breadth while the single Chromium project uses pw-edge-lib for durable
+ * suppression coverage.
  */
 test.describe('bom importer edges', () => {
   test.beforeAll(async ({ request }) => {
@@ -84,8 +85,8 @@ test.describe('bom importer edges', () => {
     await expect(page.getByText(/added to the catalog without review/)).toBeVisible();
   });
 
-  test('viewer sees Added-by-importer markers, provenance badge, and Source/run links', async ({ page }, testInfo) => {
-    const slug = testInfo.project.name === 'chromium-narrow' ? LIB2_SLUG : LIB_SLUG;
+  test('viewer sees Added-by-importer markers, provenance badge, and Source/run links', async ({ page }) => {
+    const slug = LIB_SLUG;
     await loginPage(page, 'VIEWER');
     await page.goto(`/components/${slug}?tab=relationships`);
 
@@ -101,8 +102,8 @@ test.describe('bom importer edges', () => {
     await expect(page.getByTestId('hide-edge')).not.toBeVisible();
   });
 
-  test('flag-off hides every provenance surface', async ({ page }, testInfo) => {
-    const slug = testInfo.project.name === 'chromium-narrow' ? LIB2_SLUG : LIB_SLUG;
+  test('flag-off hides every provenance surface', async ({ page }) => {
+    const slug = LIB_SLUG;
     await page.goto('/');
     await page.evaluate(() => {
       window.localStorage.setItem('componode.flag.bomImporterEdges', 'false');
@@ -117,10 +118,10 @@ test.describe('bom importer edges', () => {
     await expect(page.getByTestId('hide-edge')).not.toBeVisible();
   });
 
-  test('editor hides an importer edge and it is not recreated by the next run', async ({ page, request }, testInfo) => {
-    // One durable suppression per project: desktop hides svc-alpha→pw-edge-lib,
-    // narrow hides svc-alpha→pw-edge-lib2 — the pairs never collide.
-    const slug = testInfo.project.name === 'chromium-narrow' ? LIB2_SLUG : LIB_SLUG;
+  test('editor hides an importer edge and it is not recreated by the next run', async ({ page, request }) => {
+    // The single Chromium project durably suppresses svc-alpha→pw-edge-lib;
+    // svc-alpha→pw-edge-lib2 remains as imported graph breadth.
+    const slug = LIB_SLUG;
     const api = await apiLogin(request, BASE, 'EDITOR');
     await loginPage(page, 'EDITOR');
     await page.goto(`/components/${slug}?tab=relationships`);

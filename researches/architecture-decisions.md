@@ -104,7 +104,7 @@
 | [ADR-030](./adrs/ADR-030-documentation-readme-docs-folder-markdown-only.md)    | Documentation: README + docs/ folder, Markdown only                                                                                            |
 | [ADR-031](./adrs/ADR-031-ci-cd-github-actions-changesets.md)                   | CI/CD: GitHub Actions + changesets; amended by ADR-134 — changesets feed approval-gated tag/GHCR/GitHub Release publication, not npm publication                            |
 | [ADR-134](./adrs/ADR-134-trunk-based-branching-and-tag-releases.md)             | Trunk-based branching and tag releases: `main` trunk, immutable `v*` artifacts, exceptional `release/X.Y` patch lines, production-environment approval, split release GitHub Apps (amends ADR-031; supersedes spec-084 branching model) |
-| [ADR-135](./adrs/ADR-135-ci-speed-topology-and-test-parallelization.md)         | CI speed topology and test parallelization: stable aggregate `check`/`e2e` gates, backend integration sharding, shard-per-stack Playwright parallelism, intentional viewport coverage, separated cache systems, report-only latency budgets |
+| [ADR-135](./adrs/ADR-135-ci-speed-topology-and-test-parallelization.md)         | CI speed topology and test parallelization: stable aggregate `check`/`e2e` gates, backend integration sharding, shard-per-stack Playwright parallelism, intentional viewport coverage (Amendment 1 clarifies sub-`md` drawer test width), separated cache systems, report-only latency budgets |
 | [ADR-032](./adrs/ADR-032-observability-full.md)                                | Observability: full (Pino + Prometheus + OpenTelemetry)                                                                                        |
 
 ### Session 2 — Architecture (Q1–Q51)

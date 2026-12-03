@@ -52,7 +52,10 @@ validation, workspace unit tests, and backend integration shards; shard-specific
 job names are not branch-protection contracts and must not replace the aggregate
 `check` context. The backend shard count is centralized in
 `.github/ci/backend-integration-shards.json` so tuning remains a reviewed
-repository change. The separate `e2e` gate is unchanged.
+repository change. The separate `e2e` gate is unchanged: it runs one
+unsharded Compose workload whose browser projects are `chromium-desktop` plus
+the `@smoke` Firefox and WebKit projects. Responsive coverage lives in
+explicit viewport-resizing desktop tests rather than a broad narrow project.
 
 CI timing summaries and JSON artifacts are measurement evidence only; they never
 fail a pull request because a wall-clock budget was exceeded. Superseded

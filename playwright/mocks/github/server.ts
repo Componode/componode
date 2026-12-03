@@ -280,7 +280,8 @@ const server = startDataServer({
     // importer. One nested component so tree view has a child row.
     // Spec 077 — bom-refs on every component + a dependencies[] graph so an
     // opted-in run materializes declared edges: root → express, root →
-    // lodash + jest (disposable hideable pairs), express → accepts. The
+    // lodash (the durable suppression target) + jest (imported graph
+    // breadth), express → accepts. The
     // -edges path serves the same document under a distinct URL so spec
     // 077's config gets its own ImporterSource (source-scoped membership
     // reconciliation keeps the two configs' runs isolated); the -v2 variant
@@ -338,15 +339,15 @@ const server = startDataServer({
     // key declares root → debug and debug → ms; later fetches drop the
     // debug → ms declaration, so the next completed run on the same
     // config must retire exactly that edge while root → debug survives.
-    // Each Playwright project passes its own seq so the two runs get
-    // independent v1→v2 sequences (and distinct Source identities).
+    // The spec passes a retry-scoped seq so a retried attempt gets an
+    // independent v1→v2 sequence (and a distinct Source identity).
     if (path === '/sbom/cyclonedx-edges-retire.json') {
       const seq = (url.searchParams.get('seq') ?? 'default').replace(/[^a-z0-9-]/g, '');
       const seen = edgesRetireFetches.get(seq) ?? 0;
       edgesRetireFetches.set(seq, seen + 1);
-      // seq-suffixed purls keep every declared pair project-unique — edge
-      // rows are pair-global, so unprefixed packages would couple the two
-      // projects' source-scoped retirement.
+      // seq-suffixed purls keep every declared pair attempt-unique — edge
+      // rows are pair-global, so unprefixed packages would couple a retried
+      // attempt's source-scoped retirement with the first attempt.
       const dbg = `debug-${seq}`;
       const ms = `ms-${seq}`;
       return json(res, 200, {
@@ -454,8 +455,8 @@ const server = startDataServer({
             ],
             relationships: [
               { spdxElementId: 'SPDXRef-repo', relatedSpdxElement: 'SPDXRef-lib', relationshipType: 'DEPENDS_ON' },
-              // A second repo→library edge gives each Playwright project its
-              // own hideable pair — suppressions are durable across projects.
+              // A second repo→library edge preserves imported graph breadth
+              // while the first pair exercises durable suppression.
               { spdxElementId: 'SPDXRef-repo', relatedSpdxElement: 'SPDXRef-lib2', relationshipType: 'DEPENDS_ON' },
               { spdxElementId: 'SPDXRef-lib', relatedSpdxElement: 'SPDXRef-dep', relationshipType: 'DEPENDS_ON' },
             ],

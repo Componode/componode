@@ -14,10 +14,8 @@ const WORKLOAD = 'apps/v1:Deployment:prod';
 const EXPRESS_SLUG = 'pkg-npm-express';
 const ACCEPTS_SLUG = 'pkg-npm-accepts';
 const PW_LIB_SLUG = 'pkg-npm-pw-lib';
-const HIDE_SLUG = (project: string) =>
-  project === 'chromium-narrow' ? 'pkg-npm-pw-hide-narrow' : 'pkg-npm-pw-hide-desktop';
-const HIDE_NAME = (project: string) =>
-  project === 'chromium-narrow' ? 'pw-hide-narrow' : 'pw-hide-desktop';
+const HIDE_SLUG = 'pkg-npm-pw-hide-target';
+const HIDE_NAME = 'pw-hide-target';
 
 async function scenario(target: string, name: string) {
   await fetch(`${CTL}/scenario/${target}`, { method: 'POST', body: JSON.stringify({ name }) });
@@ -61,14 +59,14 @@ async function findComponent(api: ApiCall, fragment: string, slug: string) {
 test.describe('kubernetes declared edges', () => {
   let edgesConfigId = '';
 
-  test.beforeAll(async ({ request }, testInfo) => {
+  test.beforeAll(async ({ request }) => {
     // Importer-config writes are ADMIN-only.
     const api = await apiLogin(request, BASE, 'ADMIN');
 
     const list = await api('GET', '/api/v1/importer-configs');
     const configs = list.body.data ?? list.body.configs ?? list.body.items ?? [];
     let configId: string | undefined = configs.find(
-      (c: any) => c.label === `${CONFIG_LABEL}-${testInfo.project.name}`,
+      (c: any) => c.label === CONFIG_LABEL,
     )?.id;
     const wantedScope = {
       endpoint: ENDPOINT,
@@ -88,7 +86,7 @@ test.describe('kubernetes declared edges', () => {
     } else {
       const created = await api('POST', '/api/v1/importer-configs', {
         importerName: 'kubernetes',
-        label: `${CONFIG_LABEL}-${testInfo.project.name}`,
+        label: CONFIG_LABEL,
         scope: wantedScope,
         enabled: true,
       });
@@ -122,13 +120,13 @@ test.describe('kubernetes declared edges', () => {
     await scenario('mock-docker-engine', 'baseline');
   });
 
-  test('opt-in switch renders the review-bypass copy and persists through the form', async ({ page, request }, testInfo) => {
+  test('opt-in switch renders the review-bypass copy and persists through the form', async ({ page, request }) => {
     // The refine rejects importDeclaredEdges without includePodImageSbom
     // at the API boundary before the browser assertions.
     const api = await apiLogin(request, BASE, 'ADMIN');
     const rejected = await api('POST', '/api/v1/importer-configs', {
       importerName: 'kubernetes',
-      label: `pw-k8s-edges-invalid-${testInfo.project.name}`,
+      label: 'pw-k8s-edges-invalid',
       scope: {
         endpoint: ENDPOINT,
         namespace: 'prod',
@@ -152,7 +150,7 @@ test.describe('kubernetes declared edges', () => {
     await expect(page.getByText('Import declared edges')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/added to the catalog without review/)).toBeVisible();
 
-    const label = `pw-k8s-edges-ui-${testInfo.project.name}`;
+    const label = 'pw-k8s-edges-ui';
     await page.locator('#i-label').fill(label);
     await page.locator('#i-scope-includePodImageSbom').click();
     await page.locator('#i-scope-importDeclaredEdges').click();
@@ -216,11 +214,11 @@ test.describe('kubernetes declared edges', () => {
     ).not.toBeVisible({ timeout: 30_000 });
   });
 
-  test('editor hides an importer edge and it is not recreated by the next run', async ({ page, request }, testInfo) => {
+  test('editor hides an importer edge and it is not recreated by the next run', async ({ page, request }) => {
     // Two full re-runs inside the test — double the default timeout.
     test.setTimeout(180_000);
-    const slug = HIDE_SLUG(testInfo.project.name);
-    const name = HIDE_NAME(testInfo.project.name);
+    const slug = HIDE_SLUG;
+    const name = HIDE_NAME;
     const api = await apiLogin(request, BASE, 'EDITOR');
     await loginPage(page, 'EDITOR');
     await page.goto(`/components/${slug}?tab=relationships`);

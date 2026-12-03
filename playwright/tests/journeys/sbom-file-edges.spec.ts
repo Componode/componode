@@ -12,7 +12,6 @@ const SBOM_EDGES_RETIRE_URL = 'https://mock-github:9443/sbom/cyclonedx-edges-ret
 const EXPRESS_SLUG = 'pkg-npm-express';
 const ACCEPTS_SLUG = 'pkg-npm-accepts';
 const LODASH_SLUG = 'pkg-npm-lodash';
-const JEST_SLUG = 'pkg-npm-jest';
 const GOLANG_SLUG = 'pkg-golang-golang-org-x-sys';
 
 interface SeedResult {
@@ -54,18 +53,17 @@ async function findComponent(api: ApiCall, fragment: string, slug: string) {
  * into libraryCounts). The spec's own config opts in (`importDeclaredEdges`)
  * against a dedicated mock URL; the CycloneDX dependencies[] graph
  * materializes PW Edge Target → express/lodash/jest and express → accepts
- * IMPORTER edges plus importer-native LIBRARY components. Suppressions are
- * durable, so each project hides its own pair (desktop → lodash,
- * narrow → jest).
+ * IMPORTER edges plus importer-native LIBRARY components. jest remains
+ * imported graph breadth while the single Chromium project uses lodash for
+ * durable suppression coverage.
  */
 test.describe('sbom-file declared edges', () => {
   let edgesConfigId = '';
 
-  test.beforeAll(async ({ request }, testInfo) => {
+  test.beforeAll(async ({ request }) => {
     // Importer config writes are ADMIN-only; edge hiding stays EDITOR.
     const api = await apiLogin(request, BASE, 'ADMIN');
-    // Both Playwright projects run this hook — reuse the spec's config if a
-    // sibling project already created it.
+    // Reuse the spec's config if this hook runs again in the same workload.
     const list = await api('GET', '/api/v1/importer-configs');
     const configs = list.body.data ?? list.body.configs ?? list.body.items ?? [];
     // URL-only match — the label prefix would also adopt this spec's
@@ -76,7 +74,7 @@ test.describe('sbom-file declared edges', () => {
     if (!configId) {
       const created = await api('POST', '/api/v1/importer-configs', {
         importerName: 'sbom-file',
-        label: `pw-sbom-edges-${testInfo.project.name}`,
+        label: 'pw-sbom-edges',
         scope: {
           sbomUrl: SBOM_EDGES_URL,
           componentSlug: seed().edgeSlug,
@@ -122,7 +120,7 @@ test.describe('sbom-file declared edges', () => {
         componentId: golang.id,
         linkConsumers: true,
       });
-      // 409 = the sibling project's hook already wrote the same edge.
+      // 409 = a prior hook invocation already wrote the same edge.
       if (link.status === 200 || link.status === 409) break;
       if (Date.now() > linkDeadline) {
         throw new Error(`packages/link failed ${link.status}`);
@@ -131,7 +129,7 @@ test.describe('sbom-file declared edges', () => {
     }
   });
 
-  test('opt-in switch renders the review-bypass copy and persists through the form', async ({ page, request }, testInfo) => {
+  test('opt-in switch renders the review-bypass copy and persists through the form', async ({ page, request }) => {
     await loginPage(page, 'ADMIN');
     await page.goto('/importers/new');
     await page.locator('#i-provider').click();
@@ -142,7 +140,7 @@ test.describe('sbom-file declared edges', () => {
     // US1/AC1 — turning the switch on in the form must persist to scope.
     // The URL is never fetched (the config is never triggered); a
     // throwaway config keeps the spec's shared config untouched.
-    const label = `pw-sbom-edges-ui-${testInfo.project.name}`;
+    const label = 'pw-sbom-edges-ui';
     await page.locator('#i-label').fill(label);
     await page.locator('#i-scope-sbomUrl').fill('https://mock-github:9443/sbom/unused-ui.json');
     await page.locator('#i-scope-componentSlug').fill(seed().edgeSlug);
@@ -199,9 +197,9 @@ test.describe('sbom-file declared edges', () => {
     await loginPage(page, 'VIEWER');
 
     // Subject edges on the target's page: the declared library deps roll up
-    // into the bounded summary (spec 075 — never listed as rows here). The
-    // exact count is cross-project racy (each project suppresses one pair),
-    // so assert the collapsed summary renders at all.
+    // into the bounded summary (spec 075 — never listed as rows here).
+    // Assert that the collapsed summary renders without depending on an
+    // exact count shared across unrelated importer scenarios.
     await page.goto(`/components/${seed().edgeSlug}?tab=relationships`);
     await expect(page.getByTestId('libraries-summary-dependsOn')).toContainText(
       /librar(y|ies)/,
@@ -220,7 +218,7 @@ test.describe('sbom-file declared edges', () => {
     );
   });
 
-  test('a curated edge on a declared pair is never relabelled by the importer', async ({ page, request }, testInfo) => {
+  test('a curated edge on a declared pair is never relabelled by the importer', async ({ page, request }) => {
     // beforeAll wrote target → golang.org/x/sys as CURATED. A second config
     // at the v2 document declares the same pair (repointing this config
     // would rebind its Source and break provenance links on the original
@@ -232,11 +230,9 @@ test.describe('sbom-file declared edges', () => {
 
     const created = await api('POST', '/api/v1/importer-configs', {
       importerName: 'sbom-file',
-      label: `pw-sbom-edges-v2-${testInfo.project.name}`,
+      label: 'pw-sbom-edges-v2',
       scope: {
-        // Per-project query → distinct Source identities (the mock keys
-        // on path only, so the query is inert for serving).
-        sbomUrl: `${SBOM_EDGES_V2_URL}?p=${testInfo.project.name}`,
+        sbomUrl: SBOM_EDGES_V2_URL,
         componentSlug: seed().edgeSlug,
         importDeclaredEdges: true,
       },
@@ -266,12 +262,11 @@ test.describe('sbom-file declared edges', () => {
     // the mock serves v1 (root → debug, debug → ms) on this seq's first
     // fetch and v2 (root → debug only) afterwards, so run 2 must retire
     // exactly debug → ms while every other edge survives untouched. The
-    // seq-suffixed package names keep every pair unique to this project,
-    // and retry-scoped seqs give each attempt a fresh v1→v2 sequence.
+    // retry-scoped seq gives each attempt a fresh v1→v2 sequence.
     // (US2/AC5 degraded-yield preservation is proven at the pass level in
     // backend's import-run-edges integration suite.)
     const api = await apiLogin(request, BASE, 'ADMIN');
-    const seq = `${testInfo.project.name}-r${testInfo.retry}`;
+    const seq = `desktop-r${testInfo.retry}`;
     const debugSlug = `pkg-npm-debug-${seq}`;
     const msSlug = `pkg-npm-ms-${seq}`;
     const created = await api('POST', '/api/v1/importer-configs', {
@@ -300,7 +295,7 @@ test.describe('sbom-file declared edges', () => {
     while (Date.now() < deadline) {
       ms =
         ms ??
-        (await findComponent(api, `ms-${testInfo.project.name}`, msSlug));
+        (await findComponent(api, `ms-${seq}`, msSlug));
       if (ms) {
         const rel = await api('GET', `/api/v1/components/${ms.id}/relationships`);
         libCount = libCounts(rel.body) ?? 0;
@@ -355,12 +350,12 @@ test.describe('sbom-file declared edges', () => {
     await expect(page.getByTestId('hide-edge')).not.toBeVisible();
   });
 
-  test('editor hides an importer edge and it is not recreated by the next run', async ({ page, request }, testInfo) => {
+  test('editor hides an importer edge and it is not recreated by the next run', async ({ page, request }) => {
     // Two full re-runs inside the test — double the default timeout.
     test.setTimeout(180_000);
-    // One durable suppression per project: desktop hides target→lodash,
-    // narrow hides target→jest — the pairs never collide.
-    const slug = testInfo.project.name === 'chromium-narrow' ? JEST_SLUG : LODASH_SLUG;
+    // The single Chromium project durably suppresses target→lodash;
+    // target→jest remains as imported graph breadth.
+    const slug = LODASH_SLUG;
     const api = await apiLogin(request, BASE, 'EDITOR');
     await loginPage(page, 'EDITOR');
     await page.goto(`/components/${slug}?tab=relationships`);

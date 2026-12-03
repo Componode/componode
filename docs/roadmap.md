@@ -579,6 +579,13 @@ file tracks shipped and upcoming work — update it when a spec completes.
   from unit tests, CI timing lands in job summaries and machine-readable
   artifacts, and only superseded pull-request runs cancel — never push
   evidence on `main`/`release/**`.
+- `088-narrow-viewport-consolidation` — third ADR-135 CI-speed slice: the
+  broad `chromium-narrow` Playwright project is removed, ordinary browser
+  journeys execute once in `chromium-desktop`, deliberate responsive coverage
+  uses explicit viewport resizing (768px overflow and sub-`md` navigation
+  drawer coverage), narrow-project fixture workarounds are consolidated, and
+  the stable unsharded `e2e` gate plus Firefox/WebKit smoke coverage remain
+  unchanged.
 
 ## Next — post-v1.1
 
@@ -589,9 +596,8 @@ Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
 1. **CI-speed follow-up slices** — remaining ADR-135 phases in order:
-   Docker manifest-first layering plus GitHub Actions build cache,
-   narrow-viewport elimination/viewport consolidation, then Playwright
-   desktop sharding with browser-smoke fan-out.
+   Docker manifest-first layering plus GitHub Actions build cache, then
+   Playwright desktop sharding with browser-smoke fan-out.
 2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
    backend; needs ADR), G17 session-concurrency + IP-binding controls,
    G27 auth hardening (allowed email domains, password policy,

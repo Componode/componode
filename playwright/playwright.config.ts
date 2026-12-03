@@ -34,11 +34,6 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
     },
     {
-      name: 'chromium-narrow',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 768, height: 800 } },
-      testIgnore: /api|infra\/(preflight|reporting|coverage-governance)/,
-    },
-    {
       name: 'firefox-smoke',
       use: {
         ...devices['Desktop Firefox'],

@@ -157,3 +157,20 @@ objective without confusing runner noise with product correctness.
   requires a human merge click as an anti-automation control.
 - **Hard wall-clock budget failures**: rejected because hosted-runner
   variance would make the PR gate flaky without improving correctness.
+
+## Amendment 1 — Sub-`md` navigation-drawer viewport precision (2026-12-03)
+
+**Context**: Decision 5 describes deliberate “768px coverage” moving into
+`chromium-desktop`. ADR-108 defines the navigation drawer as the below-`md`
+exception, and the implemented shell activates that drawer only when the
+viewport is below 768 CSS pixels. A literal 768px viewport therefore remains
+at the desktop/sidebar boundary and cannot exercise the drawer.
+
+**Refinement**: “768px coverage” is narrow-boundary shorthand, not a
+requirement that every responsive assertion run at exactly 768 CSS pixels.
+Horizontal-overflow assertions exercise 768px explicitly inside
+`chromium-desktop`. The targeted shell/navigation-drawer test exercises the
+largest practical below-`md` viewport — currently 767px — because that is the
+width at which ADR-108's drawer contract actually activates. This precision
+does not expand mobile/tablet scope beyond the navigation drawer and does not
+reintroduce a broad narrow-viewport project.

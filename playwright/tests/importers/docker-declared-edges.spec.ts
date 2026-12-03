@@ -13,10 +13,8 @@ const WORKLOAD = 'pw-web';
 const EXPRESS_SLUG = 'pkg-npm-express';
 const ACCEPTS_SLUG = 'pkg-npm-accepts';
 const PW_LIB_SLUG = 'pkg-npm-pw-lib';
-const HIDE_SLUG = (project: string) =>
-  project === 'chromium-narrow' ? 'pkg-npm-pw-hide-narrow' : 'pkg-npm-pw-hide-desktop';
-const HIDE_NAME = (project: string) =>
-  project === 'chromium-narrow' ? 'pw-hide-narrow' : 'pw-hide-desktop';
+const HIDE_SLUG = 'pkg-npm-pw-hide-target';
+const HIDE_NAME = 'pw-hide-target';
 
 async function scenario(name: string) {
   await fetch(`${CTL}/scenario/mock-docker-engine`, { method: 'POST', body: JSON.stringify({ name }) });
@@ -68,7 +66,7 @@ async function dockerCredentialId(api: ApiCall): Promise<string> {
 test.describe('docker declared edges', () => {
   let edgesConfigId = '';
 
-  test.beforeAll(async ({ request }, testInfo) => {
+  test.beforeAll(async ({ request }) => {
     // Importer config + docker-target writes are ADMIN-only.
     const api = await apiLogin(request, BASE, 'ADMIN');
     const credId = await dockerCredentialId(api);
@@ -91,7 +89,7 @@ test.describe('docker declared edges', () => {
     const list = await api('GET', '/api/v1/importer-configs');
     const configs = list.body.data ?? list.body.configs ?? list.body.items ?? [];
     let configId: string | undefined = configs.find(
-      (c: any) => c.label === `${CONFIG_LABEL}-${testInfo.project.name}`,
+      (c: any) => c.label === CONFIG_LABEL,
     )?.id;
     const wantedScope = {
       targetId: TARGET_ID,
@@ -110,7 +108,7 @@ test.describe('docker declared edges', () => {
     } else {
       const created = await api('POST', '/api/v1/importer-configs', {
         importerName: 'docker',
-        label: `${CONFIG_LABEL}-${testInfo.project.name}`,
+        label: CONFIG_LABEL,
         scope: wantedScope,
         credentialIds: [credId],
         enabled: true,
@@ -140,13 +138,13 @@ test.describe('docker declared edges', () => {
     await scenario('baseline');
   });
 
-  test('opt-in switch renders the review-bypass copy and persists through the form', async ({ page, request }, testInfo) => {
+  test('opt-in switch renders the review-bypass copy and persists through the form', async ({ page, request }) => {
     // The refine rejects importDeclaredEdges without includeSbom at the
     // API boundary before the browser assertions.
     const api = await apiLogin(request, BASE, 'ADMIN');
     const rejected = await api('POST', '/api/v1/importer-configs', {
       importerName: 'docker',
-      label: `pw-docker-edges-invalid-${testInfo.project.name}`,
+      label: 'pw-docker-edges-invalid',
       scope: { targetId: TARGET_ID, includeSbom: false, importDeclaredEdges: true },
       enabled: false,
     });
@@ -164,7 +162,7 @@ test.describe('docker declared edges', () => {
     await expect(page.getByText('Import declared edges')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/added to the catalog without review/)).toBeVisible();
 
-    const label = `pw-docker-edges-ui-${testInfo.project.name}`;
+    const label = 'pw-docker-edges-ui';
     await page.locator('#i-label').fill(label);
     await page.locator('#i-scope-includeSbom').click();
     await page.locator('#i-scope-importDeclaredEdges').click();
@@ -237,15 +235,15 @@ test.describe('docker declared edges', () => {
     ).toBeVisible({ timeout: 30_000 });
   });
 
-  test('editor hides an importer edge and it is not recreated by the next run', async ({ page, request }, testInfo) => {
+  test('editor hides an importer edge and it is not recreated by the next run', async ({ page, request }) => {
     // Two full re-runs inside the test — double the default timeout.
     test.setTimeout(180_000);
-    // One durable suppression per project: desktop hides pw-web →
-    // pw-hide-desktop, narrow hides pw-web → pw-hide-narrow. The
+    // The single Chromium project durably suppresses pw-web →
+    // pw-hide-target. The
     // `^pw-web ` anchor excludes the docker-image carrier's row for the
     // same pair (image names start with the registry host).
-    const slug = HIDE_SLUG(testInfo.project.name);
-    const name = HIDE_NAME(testInfo.project.name);
+    const slug = HIDE_SLUG;
+    const name = HIDE_NAME;
     const api = await apiLogin(request, BASE, 'EDITOR');
     await loginPage(page, 'EDITOR');
     await page.goto(`/components/${slug}?tab=relationships`);
@@ -341,7 +339,7 @@ test.describe('docker declared edges', () => {
     ).toBeVisible();
   });
 
-  test('turning the opt-in off leaves existing importer edges untouched (AS6)', async ({ page, request }, testInfo) => {
+  test('turning the opt-in off leaves existing importer edges untouched (AS6)', async ({ page, request }) => {
     // A non-declaring run must not retire: with importDeclaredEdges off
     // no asset carries `relationships`, so the edge pass never runs and
     // every previously imported edge persists (field-presence gate).

@@ -155,7 +155,8 @@ test.describe('component relationships tab (spec 060)', () => {
     await page.goto(`/components/relempty-${run}?tab=relationships`);
     await expect(page.getByText(/no relationships/i)).toBeVisible({ timeout: 15_000 });
 
-    // 768px viewport (SC-004): no horizontal overflow.
+    // Intentional narrow-boundary coverage in chromium-desktop: explicitly
+    // resize to 768px and assert no horizontal overflow.
     await page.setViewportSize({ width: 768, height: 900 });
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

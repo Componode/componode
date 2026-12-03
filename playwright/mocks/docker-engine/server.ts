@@ -268,7 +268,8 @@ const SBOM_MANIFEST_DIGEST = `sha256:${'b'.repeat(64)}`;
 const SBOM_BLOB_DIGEST = `sha256:${'c'.repeat(64)}`;
 const SBOM_IMAGE_REF = `mock-docker-engine:${REGISTRY_PORT}/${REGISTRY_REPO}@${SBOM_DIGEST}`;
 
-// subject root → pw-app, express, pw-hide-desktop, pw-hide-narrow;
+// subject root → pw-app, express, pw-hide-target (durable suppression
+// target), pw-hide-spare (imported graph breadth);
 // express → accepts (library→library); pw-lib → root (package→subject,
 // resolves to docker-image:{digest} on the image carrier).
 const SBOM_CDX_DOC = {
@@ -280,7 +281,7 @@ const SBOM_CDX_DOC = {
   },
   components: [
     ['pw-app', '1.0.0'], ['express', '4.21.0'], ['accepts', '1.3.8'],
-    ['pw-hide-desktop', '1.0.0'], ['pw-hide-narrow', '1.0.0'], ['pw-lib', '2.0.0'],
+    ['pw-hide-target', '1.0.0'], ['pw-hide-spare', '1.0.0'], ['pw-lib', '2.0.0'],
   ].map(([name, version]) => ({
     type: 'library',
     'bom-ref': `pkg:npm/${name}@${version}`,
@@ -293,7 +294,7 @@ const SBOM_CDX_DOC = {
       ref: 'root',
       dependsOn: [
         'pkg:npm/pw-app@1.0.0', 'pkg:npm/express@4.21.0',
-        'pkg:npm/pw-hide-desktop@1.0.0', 'pkg:npm/pw-hide-narrow@1.0.0',
+        'pkg:npm/pw-hide-target@1.0.0', 'pkg:npm/pw-hide-spare@1.0.0',
       ],
     },
     { ref: 'pkg:npm/express@4.21.0', dependsOn: ['pkg:npm/accepts@1.3.8'] },
