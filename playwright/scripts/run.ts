@@ -38,7 +38,7 @@ function verifyPrebuiltImages(composeEnv: NodeJS.ProcessEnv): void {
 
 async function main() {
   const env = loadWorkloadEnv();
-  console.log(`[e2e] preflight ${env.composeProject} lane=${env.laneIndex} (debug=${debug})`);
+  console.log(`[e2e] preflight guarded workload lane (debug=${debug})`);
   await runPreflight(env, { allowLeftover: false });
 
   mkdirSync(PRIVATE_DIR, { recursive: true });
