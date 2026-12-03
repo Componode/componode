@@ -41,6 +41,7 @@ services:
       retries: 12
 
   app:
+    image: componode-pw/app:local
     build:
       context: ..
       dockerfile: Dockerfile
@@ -115,6 +116,7 @@ services:
       retries: 12
 
   mock-github:
+    image: componode-pw/mock-github:local
     build:
       context: .
       dockerfile: Dockerfile.mocks
@@ -137,6 +139,7 @@ services:
       retries: 12
 
   mock-alibaba:
+    image: componode-pw/mock-alibaba:local
     build:
       context: .
       dockerfile: Dockerfile.mocks
@@ -167,6 +170,7 @@ services:
       retries: 12
 
   mock-docker-engine:
+    image: componode-pw/mock-docker-engine:local
     build:
       context: .
       dockerfile: Dockerfile.mocks
@@ -190,6 +194,7 @@ services:
       retries: 12
 
   mock-kubernetes:
+    image: componode-pw/mock-kubernetes:local
     build:
       context: .
       dockerfile: Dockerfile.mocks
@@ -208,6 +213,7 @@ services:
       retries: 12
 
   mock-url-importers:
+    image: componode-pw/mock-url-importers:local
     build:
       context: .
       dockerfile: Dockerfile.mocks
@@ -229,6 +235,7 @@ services:
       retries: 12
 
   mock-url-check-target:
+    image: componode-pw/mock-url-check-target:local
     build:
       context: .
       dockerfile: Dockerfile.mocks
@@ -254,6 +261,7 @@ services:
       retries: 12
 
   mock-control:
+    image: componode-pw/mock-control:local
     build:
       context: .
       dockerfile: Dockerfile.mocks
@@ -284,6 +292,7 @@ services:
       retries: 12
 
   agent:
+    image: componode-pw/agent:local
     build:
       context: ..
       dockerfile: Dockerfile.agent
@@ -307,6 +316,7 @@ services:
       replicas: 0
 
   runner:
+    image: componode-pw/runner:local
     build:
       context: .
       dockerfile: Dockerfile.runner

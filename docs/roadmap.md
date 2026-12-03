@@ -579,6 +579,13 @@ file tracks shipped and upcoming work — update it when a spec completes.
   from unit tests, CI timing lands in job summaries and machine-readable
   artifacts, and only superseded pull-request runs cancel — never push
   evidence on `main`/`release/**`.
+- `087-docker-build-cache` — second ADR-135 CI-speed slice: root and agent
+  Dockerfiles install dependencies manifest-first before copying source, the
+  hosted e2e job builds all ten workload images through Buildx Bake with
+  image-specific GitHub Actions layer-cache scopes, the orchestrator consumes
+  verified runner-local images without a duplicate Compose build, and
+  report-only `e2e-image-build` timing evidence lands in summaries and JSON
+  artifacts while the full unsharded `e2e` gate remains unchanged.
 
 ## Next — post-v1.1
 
@@ -589,7 +596,6 @@ Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
 1. **CI-speed follow-up slices** — remaining ADR-135 phases in order:
-   Docker manifest-first layering plus GitHub Actions build cache,
    narrow-viewport elimination/viewport consolidation, then Playwright
    desktop sharding with browser-smoke fan-out.
 2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
