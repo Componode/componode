@@ -63,6 +63,36 @@ jobs:
           ref: main
           path: dev-src
 
+      - name: Resolve documentation build identity
+        id: docidentity
+        env:
+          PROD_REF: ${{ steps.prodref.outputs.ref }}
+        run: |
+          set -euo pipefail
+          PROD_VERSION=$(node -p "require('./prod-src/package.json').version")
+          DEV_VERSION=$(node -p "require('./dev-src/package.json').version")
+          if ! [[ "$PROD_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Production package version '$PROD_VERSION' is not strict X.Y.Z."
+            exit 1
+          fi
+          if ! [[ "$DEV_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Development package version '$DEV_VERSION' is not strict X.Y.Z."
+            exit 1
+          fi
+          if [ "v${PROD_VERSION}" != "$PROD_REF" ]; then
+            echo "::error::Production docs mismatch: package version ${PROD_VERSION} requires tag v${PROD_VERSION}, resolved ${PROD_REF}."
+            exit 1
+          fi
+          DEV_SHA=$(git -C dev-src rev-parse HEAD)
+          if ! [[ "$DEV_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Development docs revision is not a full lowercase SHA: $DEV_SHA"
+            exit 1
+          fi
+          echo "prod_version=${PROD_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "prod_source=${PROD_REF}" >> "$GITHUB_OUTPUT"
+          echo "dev_version=${DEV_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "dev_source=main@${DEV_SHA:0:12}" >> "$GITHUB_OUTPUT"
+
       # actions/deploy-pages always uses GITHUB_SHA as pages_build_version.
       # If the version-PR merge first deploys docs from the previous tag, the
       # later same-SHA release-tag deployment can be deduplicated and Pages
@@ -103,12 +133,19 @@ jobs:
         with:
           node-version-file: prod-src/.nvmrc
 
+      - name: Patch legacy production docs build identity
+        run: node dev-src/scripts/ci/patch-legacy-docs-build-identity.mjs --source-root prod-src --canonical-root dev-src
+
       - name: Install dependencies (production)
         working-directory: prod-src
         run: pnpm install --frozen-lockfile
 
       - name: Build production docs
         working-directory: prod-src
+        env:
+          VITE_DOCS_TRACK: production
+          VITE_DOCS_VERSION: ${{ steps.docidentity.outputs.prod_version }}
+          VITE_DOCS_SOURCE: ${{ steps.docidentity.outputs.prod_source }}
         run: pnpm docs:build
 
       - name: Install dependencies (development)
@@ -120,7 +157,16 @@ jobs:
         env:
           DOCS_BASE: /componode/dev/
           DOCS_DEV: "1"
+          VITE_DOCS_TRACK: development
+          VITE_DOCS_VERSION: ${{ steps.docidentity.outputs.dev_version }}
+          VITE_DOCS_SOURCE: ${{ steps.docidentity.outputs.dev_source }}
         run: pnpm docs:build
+
+      - name: Validate production docs build identity
+        run: node dev-src/scripts/ci/validate-docs-build-identity.mjs --dist prod-src/docs-site/.vitepress/dist --track production --version "${{ steps.docidentity.outputs.prod_version }}" --source "${{ steps.docidentity.outputs.prod_source }}"
+
+      - name: Validate development docs build identity
+        run: node dev-src/scripts/ci/validate-docs-build-identity.mjs --dist dev-src/docs-site/.vitepress/dist --track development --version "${{ steps.docidentity.outputs.dev_version }}" --source "${{ steps.docidentity.outputs.dev_source }}"
 
       - name: Compose combined artifact
         run: |

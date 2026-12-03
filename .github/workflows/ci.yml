@@ -107,6 +107,9 @@ jobs:
       - name: Build docs site
         run: pnpm docs:build
 
+      - name: Validate local docs build identity
+        run: node scripts/ci/validate-docs-build-identity.mjs --dist docs-site/.vitepress/dist --track local
+
       - name: Write CI timing artifact
         if: ${{ !cancelled() }}
         run: |

@@ -82,6 +82,23 @@ back-merge machinery.
     new flow, `develop` is deleted rather than kept as an archive ref. Its
     history remains reachable through `main`.
 
+## Amendment 1 — Legacy production docs footer compatibility patch (spec 090)
+
+Documentation tracks still follow the artifact model: the production build
+input remains the latest stable `v*` tag checkout, no mutable trunk
+documentation content or navigation may be overlaid, and development
+documentation comes from `main`. As a narrow transition exception for release
+tags that predate footer-identity rendering,
+the documentation workflow may apply a deterministic, idempotent compatibility
+patch to the disposable production checkout before building it. The patch is
+limited to footer build-identity rendering, uses fail-closed validated public
+version/source metadata, never modifies the release tag or backports general
+application/docs changes, and must become a no-op once the production tag
+natively contains the implementation. This exception exists so currently
+published production documentation can truthfully identify the immutable
+release it documents; it does not weaken the prohibition on treating mutable
+trunk content as the production documentation source.
+
 **Consequences**: `main` becomes the place where integration risk is visible,
 while production exposure waits for explicit owner approval. The release path
 shrinks from five workflows plus a guard job to two release-path workflows

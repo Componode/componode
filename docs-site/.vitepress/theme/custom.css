@@ -150,3 +150,12 @@
 .vp-doc .custom-block {
   border-radius: var(--vp-border-radius);
 }
+
+.docs-build-identity {
+  margin: 0 0 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--vp-c-divider);
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  line-height: 1.5;
+}
