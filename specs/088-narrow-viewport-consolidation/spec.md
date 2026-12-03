@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Implement CI-speed slice 3 ratified in ADR-135: eliminate the separate chromium-narrow Playwright project/job and consolidate responsive end-to-end coverage into intentional chromium-desktop tests. Deliberate narrow-boundary coverage consists of the existing horizontal-overflow assertions at 768px plus one targeted shell/navigation-drawer test at the below-md activation width defined by ADR-108 (currently 767px), all explicitly resized inside chromium-desktop. Remove incidental duplicated narrow-project execution and simplify project-specific collision workarounds without weakening importer, journey, accessibility, security, API, data, or smoke coverage. Preserve the stable e2e gate and full validation semantics; keep Firefox/WebKit smoke coverage unchanged; defer Playwright desktop sharding, smoke fan-out, shard-per-stack topology, retries/flakiness-policy changes, and hard wall-clock correctness gates. The implementation PR targets main directly and remains small/reversible."
 

@@ -117,7 +117,7 @@
 - [X] T027 Run the complete workload with `cd playwright && pnpm e2e` (use `pnpm e2e:debug` only for diagnosis and `pnpm e2e:down` for cleanup) and confirm the consolidated suite passes without narrow duplication
 - [X] T028 Run repository verification appropriate to changed files, at minimum `pnpm build`; if `packages/**` changes unexpectedly, run owning package lint/typecheck/test/build or revert the unintended package change
 - [X] T029 Update `docs/roadmap.md` to mark `088-narrow-viewport-consolidation` shipped while preserving any still-unshipped CI-speed slices (including Docker build cache if it has not merged to `main`) and naming Playwright desktop sharding/smoke fan-out as the next CI-speed slice
-- [ ] T030 Flip `specs/088-narrow-viewport-consolidation/spec.md` status from `Draft` to `Shipped` only in the final ship commit after all validation and review loops pass
+- [X] T030 Flip `specs/088-narrow-viewport-consolidation/spec.md` status from `Draft` to `Shipped` only in the final ship commit after all validation and review loops pass
 
 ---
 
