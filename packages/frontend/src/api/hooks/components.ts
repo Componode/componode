@@ -12,6 +12,7 @@ import type {
   ComponentListResponse,
   ComponentDependent,
   ComponentRelationshipsResponse,
+  ObservedTopologyReadResult,
   PlatformCandidate,
   PromoteToPlatformInput,
   PromoteToPlatformResult,
@@ -143,6 +144,43 @@ export function useComponentRelationships(
         `/components/${id}/relationships${includeGone ? "?includeGone=true" : ""}`,
       ),
     enabled: id !== null,
+  });
+}
+
+/** Spec 093 / ADR-136: bounded factual observed-topology read. */
+export function useObservedTopology(
+  id: string | null,
+  options: {
+    direction?: "forward" | "reverse";
+    includeGone?: boolean;
+    page?: number;
+    pageSize?: number;
+  } = {},
+) {
+  const direction = options.direction ?? "forward";
+  const includeGone = options.includeGone ?? false;
+  const page = options.page ?? 1;
+  const pageSize = options.pageSize ?? 25;
+  return useQuery({
+    queryKey: ["observed-topology", id, direction, includeGone, page, pageSize],
+    queryFn: () =>
+      api<ObservedTopologyReadResult>(
+        `/components/${id}/observed-topology${buildApiQueryString({
+          direction,
+          ...(includeGone ? { includeGone: true } : {}),
+          page,
+          pageSize,
+        })}`,
+      ),
+    enabled: id !== null,
+    // Preserve rows across page-size/page continuation, but never across a
+    // direction/visibility semantic change where stale rows would lie.
+    placeholderData: (prev, prevQuery) =>
+      prevQuery?.queryKey[1] === id &&
+      prevQuery.queryKey[2] === direction &&
+      prevQuery.queryKey[3] === includeGone
+        ? prev
+        : undefined,
   });
 }
 

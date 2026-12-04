@@ -115,14 +115,20 @@ states, not errors — the view never infers relations.
 
 ![The component Relationships tab: product dependents and instances around one component](./assets/component-relationships.png)
 
-**Observed topology API** — the catalog can now store provider-reported
-instance topology facts (`RUNS_ON`, `ATTACHED_TO`, `MOUNTS`) separately
-from curated relationships. This is initially an API/importer capability:
-no production importer emits the field yet and the Component UI does not
-render it. Authenticated consumers can read bounded forward or reverse
-claims at `/api/v1/components/{id}/observed-topology`; visibility follows
-whether the reporting Source's current config enabled
-`importObservedTopology`.
+**Observed topology** — the component detail's **Topology** tab is a
+read-only, one-hop view of provider-reported instance facts (`RUNS_ON`,
+`ATTACHED_TO`, `MOUNTS`) stored separately from curated relationships.
+**Instance topology** shows what this component's own instances run on,
+attach to, or mount; **Observed workloads** reverses the question for an
+infrastructure component and lists the workload instances observed
+targeting it, with a link back to each owning component. Rows preserve the
+instance, factual relation wording, exact mount destination, freshness,
+and expandable per-Source/import-run provenance; exact corroboration stays
+grouped as one logical fact. Hidden evidence is disclosed only as a count,
+empty reads say no visible topology was reported rather than claiming the
+external reality, and `GONE` instances stay excluded until **Include gone**
+is selected. These observations are evidence, not causal dependencies,
+impact analysis, Product composition, or Product health.
 
 **Component Groups** (`/component-groups`) — human-declared equivalences:
 "these three imported things are the same logical component," plus

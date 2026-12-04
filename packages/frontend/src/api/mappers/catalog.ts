@@ -7,6 +7,8 @@ import type {
   ComponentInstance as ApiInstance,
   ComponentRelationshipsResponse,
   DigitalProduct,
+  ObservedTopologyComponentRef,
+  ObservedTopologyReadResult,
   ProductDetail,
   ProductRef,
   RelatedComponentRef,
@@ -17,6 +19,8 @@ import type {
   ComponentGroupView,
   ComponentInstance,
   ComponentRelationshipsView,
+  ObservedTopologyComponentNode,
+  ObservedTopologyView,
   Product,
   ProductComponentRow,
   ProductTopology,
@@ -234,6 +238,67 @@ export function mapComponentRelationships(
     // Spec 075 / UX-LIB-05 — bounded library counts, separate from lanes.
     libraryCounts: rel.libraryCounts ?? { dependsOn: 0, dependedOnBy: 0 },
     unavailableKinds: res.unavailableKinds ?? [],
+  };
+}
+
+function mapObservedComponent(ref: ObservedTopologyComponentRef): ObservedTopologyComponentNode {
+  return {
+    id: ref.id,
+    name: ref.name,
+    slug: ref.slug,
+    category: ref.category,
+    provider: narrow<Provider>(ref.provider, PROVIDERS, "OTHER"),
+    resourceType: ref.resourceType,
+    lifecycle: narrow<Lifecycle>(ref.lifecycle, LIFECYCLES, "ACTIVE"),
+  };
+}
+
+/** Spec 093 / ADR-136: factual observed-topology read → row-oriented view.
+ *  This is the sole conversion seam; exact corroboration remains grouped and
+ *  provenance is preserved verbatim while freshness is only a display aid. */
+export function mapObservedTopology(res: ObservedTopologyReadResult): ObservedTopologyView {
+  return {
+    component: mapObservedComponent(res.component),
+    direction: res.direction,
+    rows: res.data.map((claim) => {
+      const latestObservedAt = claim.provenance.reduce<string | null>(
+        (latest, p) => (latest === null || p.lastObservedAt > latest ? p.lastObservedAt : latest),
+        null,
+      );
+      return {
+        key: [
+          claim.relation,
+          claim.subjectInstance.id,
+          claim.targetComponent.id,
+          claim.destination ?? "",
+        ].join("|"),
+        relation: claim.relation,
+        subjectInstance: {
+          id: claim.subjectInstance.id,
+          componentId: claim.subjectInstance.componentId,
+          slug: claim.subjectInstance.slug,
+          externalId: claim.subjectInstance.externalId,
+          environment: narrow<Environment>(
+            claim.subjectInstance.effectiveEnvironment,
+            ENVIRONMENTS,
+            "OTHER",
+          ),
+          reportedEnvironment: narrow<Environment>(
+            claim.subjectInstance.environment,
+            ENVIRONMENTS,
+            "OTHER",
+          ),
+          status: narrow<InstanceStatus>(claim.subjectInstance.status, INSTANCE_STATUSES, "GONE"),
+        },
+        subjectComponent: mapObservedComponent(claim.subjectComponent),
+        targetComponent: mapObservedComponent(claim.targetComponent),
+        destination: claim.destination,
+        provenance: claim.provenance.map((p) => ({ ...p })),
+        latestObservedAt,
+      };
+    }),
+    pagination: res.pagination,
+    hiddenClaimCount: res.visibility.hiddenClaimCount,
   };
 }
 

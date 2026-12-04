@@ -29,13 +29,14 @@ import { GithubDetailsSection } from "@/ux/components/catalog/github-details"
 import { LibraryPackageCard } from "@/ux/components/catalog/package-details"
 import { ComponentRelationshipsPanel } from "@/ux/components/catalog/component-relationships"
 import { ComponentBomTab } from "@/ux/components/catalog/component-bom"
+import { ComponentTopologyPanel } from "@/ux/components/catalog/component-topology"
 import { useBomSummary } from "@/api/hooks/bom"
 import { UrlChecksCard } from "@/ux/components/catalog/url-checks-card"
 import type { Component } from "@/ux/lib/view-types"
 import { ux } from "@/ux/lib/paths"
 import { cn } from "@/ux/lib/utils"
 
-const TABS = ["overview", "relationships", "bom"] as const
+const TABS = ["overview", "relationships", "topology", "bom"] as const
 
 export function ComponentDetail({ component: c }: { component: Component }) {
   const [tab, setTab] = useValidatedTab(TABS)
@@ -99,6 +100,7 @@ export function ComponentDetail({ component: c }: { component: Component }) {
           {flags.componentRelationships && (
             <TabsTrigger value="relationships">Relationships</TabsTrigger>
           )}
+          <TabsTrigger value="topology">Topology</TabsTrigger>
           {flags.componentBom && (
             <TabsTrigger value="bom">
               Packages
@@ -252,6 +254,10 @@ export function ComponentDetail({ component: c }: { component: Component }) {
             <ComponentRelationshipsPanel componentId={c.id} />
           </TabsContent>
         )}
+
+        <TabsContent value="topology">
+          <ComponentTopologyPanel componentId={c.id} />
+        </TabsContent>
 
         {flags.componentBom && (
           <TabsContent value="bom">

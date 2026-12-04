@@ -623,8 +623,16 @@ file tracks shipped and upcoming work — update it when a spec completes.
   destination-qualified named-volume mounts; Swarm service aggregate instances
   report only explicit service-network attachments. Unsupported, ambiguous,
   cross-run, sensitive, or inferred evidence fails closed with no core
-  persistence, read API, or topology-UI changes. Component topology inspection
-  and Product Supporting-infrastructure UI remain follow-on specs.
+  persistence, read API, or topology-UI changes.
+- `093-component-topology-inspection` — Component detail gains a read-only
+  Topology tab for current one-hop observed facts: forward instance placement,
+  attachment, and destination-qualified mount rows plus reverse observed
+  workloads, explicit owning-Component references, provenance expansion,
+  hidden-count disclosure, explicit gone inclusion, server pagination, and
+  shareable `?tab=topology` deep links. The read contract is additively
+  enriched with `subjectComponent`; topology remains provider-reported
+  evidence rather than dependency, impact, Product-health, recursive graph,
+  or Product Supporting-infrastructure aggregation.
 
 ## Next — post-v1.1
 
@@ -634,8 +642,7 @@ from `researches/` and the deferred queues below.
 Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
-1. **Observed topology follow-ons** — Component topology inspection and
-   Product Supporting-infrastructure UI.
+1. **Observed topology follow-on** — Product Supporting-infrastructure UI.
 2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
    backend; needs ADR), G17 session-concurrency + IP-binding controls,
    G27 auth hardening (allowed email domains, password policy,

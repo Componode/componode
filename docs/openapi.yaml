@@ -1923,17 +1923,20 @@ paths:
             application/json:
               schema:
                 type: object
+                required: [component, direction, data, pagination, visibility]
                 properties:
-                  component: { $ref: "#/components/schemas/RelatedComponentRef" }
+                  component: { $ref: "#/components/schemas/ObservedTopologyComponentRef" }
                   direction: { type: string, enum: [forward, reverse] }
                   data:
                     type: array
                     items:
                       type: object
+                      required: [relation, subjectInstance, subjectComponent, targetComponent, destination, provenance]
                       properties:
                         relation: { type: string, enum: [RUNS_ON, ATTACHED_TO, MOUNTS] }
                         subjectInstance:
                           type: object
+                          required: [id, componentId, slug, externalId, environment, effectiveEnvironment, status]
                           properties:
                             id: { type: string, format: uuid }
                             componentId: { type: string, format: uuid }
@@ -1942,12 +1945,14 @@ paths:
                             environment: { type: string }
                             effectiveEnvironment: { type: string }
                             status: { type: string }
-                        targetComponent: { $ref: "#/components/schemas/RelatedComponentRef" }
+                        subjectComponent: { $ref: "#/components/schemas/ObservedTopologyComponentRef" }
+                        targetComponent: { $ref: "#/components/schemas/ObservedTopologyComponentRef" }
                         destination: { type: string, nullable: true }
                         provenance:
                           type: array
                           items:
                             type: object
+                            required: [sourceId, sourceLabel, importerName, externalIdentity, configId, importRunId, createdAt, lastObservedAt]
                             properties:
                               sourceId: { type: string, format: uuid }
                               sourceLabel: { type: string, nullable: true }
@@ -1968,6 +1973,7 @@ paths:
                       hasNext: { type: boolean }
                   visibility:
                     type: object
+                    required: [hiddenClaimCount]
                     properties:
                       hiddenClaimCount: { type: integer, minimum: 0 }
         "400": { $ref: "#/components/responses/ValidationFailed" }
@@ -5906,6 +5912,21 @@ components:
         name: { type: string }
         slug: { type: string }
         type: { $ref: "#/components/schemas/ProductType" }
+    ObservedTopologyComponentRef:
+      type: object
+      description: >-
+        Component identity carried by the observed-topology read (specs 091/093)
+        for the focused Component, a subject instance's owning Component, or a
+        factual topology target.
+      required: [id, name, slug, category, provider, resourceType, lifecycle]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        slug: { type: string }
+        category: { type: string }
+        provider: { type: string }
+        resourceType: { type: string }
+        lifecycle: { $ref: "#/components/schemas/Lifecycle" }
     RelatedComponentRef:
       type: object
       description: >-

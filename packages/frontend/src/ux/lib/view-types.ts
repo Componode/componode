@@ -4,7 +4,7 @@
  * independently so `mock-data.ts` can be deleted at cutover while routes
  * keep importing these types. Mappers in `src/api/mappers/` produce them.
  */
-import type { DepSource } from "@componode/core";
+import type { DepSource, PaginationMeta } from "@componode/core";
 import type {
   AgentCredentialState,
   AgentStatus,
@@ -443,6 +443,63 @@ export interface ComponentRelationshipsView {
   libraryCounts: { dependsOn: number; dependedOnBy: number };
   /** Relation groups that failed to read — rendered as a partial warning. */
   unavailableKinds: string[];
+}
+
+/** Component reference used by factual observed-topology rows (spec 093). */
+export interface ObservedTopologyComponentNode {
+  id: string;
+  name: string;
+  slug: string;
+  category: string;
+  provider: Provider;
+  resourceType: string;
+  lifecycle: Lifecycle;
+}
+
+/** Instance-scoped subject attribution on one observed-topology row. */
+export interface ObservedTopologyInstanceView {
+  id: string;
+  componentId: string;
+  slug: string;
+  externalId: string;
+  /** Effective environment (reported value today; override-ready shape). */
+  environment: Environment;
+  /** Provider-reported environment before any effective-environment treatment. */
+  reportedEnvironment: Environment;
+  status: InstanceStatus;
+}
+
+/** Independent visible evidence for a grouped logical claim. */
+export interface ObservedTopologyProvenanceView {
+  sourceId: string;
+  sourceLabel: string | null;
+  importerName: string;
+  externalIdentity: string;
+  configId: string | null;
+  importRunId: string | null;
+  createdAt: string;
+  lastObservedAt: string;
+}
+
+/** One backend-grouped logical observed-topology claim. */
+export interface ObservedTopologyRow {
+  key: string;
+  relation: "RUNS_ON" | "ATTACHED_TO" | "MOUNTS";
+  subjectInstance: ObservedTopologyInstanceView;
+  subjectComponent: ObservedTopologyComponentNode;
+  targetComponent: ObservedTopologyComponentNode;
+  destination: string | null;
+  provenance: ObservedTopologyProvenanceView[];
+  latestObservedAt: string | null;
+}
+
+/** Paginated factual one-hop topology for the Component Topology tab. */
+export interface ObservedTopologyView {
+  component: ObservedTopologyComponentNode;
+  direction: "forward" | "reverse";
+  rows: ObservedTopologyRow[];
+  pagination: PaginationMeta;
+  hiddenClaimCount: number;
 }
 
 /**

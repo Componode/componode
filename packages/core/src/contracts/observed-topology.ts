@@ -35,6 +35,7 @@ export interface ObservedTopologyProvenance {
 export interface ObservedTopologyClaimItem {
   relation: ObservedTopologyRelation;
   subjectInstance: ObservedTopologyInstanceRef;
+  subjectComponent: ObservedTopologyComponentRef;
   targetComponent: ObservedTopologyComponentRef;
   destination: string | null;
   provenance: ObservedTopologyProvenance[];
