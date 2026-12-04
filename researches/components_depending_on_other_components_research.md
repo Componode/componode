@@ -1,6 +1,6 @@
 # Components Depending on Other Components Research
 
-> **Implementation status (2026-12-03):** Partially implemented. The generic Component Relationships read surface shipped in spec `060`, and the underlying importer-declared typed-edge mechanism shipped in specs `076`-`079`. The broader support-topology architecture proposed here — provider-reported placement/attachment topology, progressive product support paths, migration semantics, and dedicated Product UX — remains unimplemented and still requires the ADR/spec workflow described below.
+> **Implementation status (2026-12-04):** Implemented for the ratified v1 scope. Observed Component Topology shipped across specs `091`-`094` with Docker as the first carrier: instance-scoped provider facts, typed claim persistence, reconciliation, bounded forward/reverse reads, Component topology inspection, and Product Supporting-infrastructure progressive disclosure. Broader provider-general topology, recursive traversal, history, impact/alert integration, and several research questions intentionally remain future work; see the implementation record below.
 
 **Purpose:** Assess how Componode can automatically capture and present
 infrastructure support relationships between Components, so product owners can
@@ -395,7 +395,9 @@ evidence-backed topology, not an unbounded default graph.
 
 ## Proposed implementation sequence
 
-This is a future spec outline, not an implementation instruction.
+This is the historical pre-implementation outline, not an implementation
+instruction. The shipped program is summarized in the implementation record
+below; do not implement directly from this sequence.
 
 1. Ratify terminology and edge semantics, including the distinction between
    causal dependency and placement/attachment topology.
@@ -417,6 +419,118 @@ This is a future spec outline, not an implementation instruction.
    two ImporterSources.
 7. Write ADR amendments and a spec-kit feature specification. The generated
    `tasks.md`, not this research note, must drive implementation.
+
+## Implementation record
+
+The spec-kit workflow has run. The program shipped as four features:
+
+1. `091-observed-topology-core` — the presence-sensitive importer contract,
+   typed claim persistence, ingestion and reconciliation semantics, Source
+   visibility rules, and the dedicated bounded forward/reverse Component
+   topology read.
+2. `092-docker-topology-carrier` — the first production carrier behind
+   per-config `importObservedTopology` (default off), including the ratified
+   Docker carrier matrix, same-run target resolution, fail-closed incomplete
+   evidence, and special network/mount exclusions.
+3. `093-component-topology-inspection` — the read-only Component detail
+   Topology tab, including forward instance topology, reverse observed
+   workloads, provenance, hidden-count disclosure, explicit gone inclusion,
+   pagination, and factual copy.
+4. `094-product-supporting-infrastructure-ui` — Product detail Supporting
+   infrastructure progressive disclosure on the existing Components tab,
+   including direct/group/composed-child reachability attribution, target
+   counts, lazy expansion, freshness/provenance, hidden and empty states,
+   include-gone behavior, and bounded fan-out.
+
+The generated specs, plans, tasks, and ADRs are the implementation authority.
+This section is retained so the completed program is not re-run as new work.
+
+### Ratified implementation decisions
+
+- **Observed Component Topology is separate from causal dependency.**
+  `DEPENDS_ON` remains meaning-bearing input to Product health. Topology is
+  provider-reported evidence about placement, attachment, or storage mount;
+  it is not `COMPOSES`, Product hierarchy, impact analysis, or a health input.
+- **The subject is a ComponentInstance and the target is a Component.**
+  Initial relations are exactly `RUNS_ON`, `ATTACHED_TO`, and `MOUNTS`.
+  `RUNS_ON` is a placement/execution binding independent of power state;
+  `ATTACHED_TO` does not prove traffic or reachability; `MOUNTS` preserves
+  the container destination as part of claim identity.
+- **Admission is fail-closed.** Only explicit provider-reported evidence with
+  exact same-run resolution is admitted. There is no confidence score,
+  low-confidence automatic claim, inferred-traffic edge, or partial instance
+  replacement when resolution is incomplete.
+- **The importer contract is presence-sensitive.** A present
+  `observedTopology` array — including `[]` — is authoritative for that
+  instance. Absence means collection was disabled, not attempted, degraded,
+  or incomplete, and preserves prior claims.
+- **Persistence is typed per relation.** Claims are stored in separate
+  runs-on, attached-to, and mounts tables rather than the existing Component
+  edge junctions or a polymorphic edge table. Source participates in claim
+  identity, so independent Sources can corroborate the same fact without
+  destroying each other's provenance.
+- **Reconciliation is per subject instance and completed-run-only.**
+  Re-reporting refreshes run and last-observed provenance; absent claims
+  retire; failed or partial runs write and retire nothing; disappeared
+  subjects lose claims even while topology visibility is disabled.
+- **Visibility is reversible and current-binding-based.** Claims are visible
+  only while the reporting Source is not retired and its currently bound
+  config enables `importObservedTopology`. Disabling or unbinding hides but
+  preserves rows. `RETIRED` targets and `GONE` subjects are excluded by
+  default; gone inclusion is explicit inspection only.
+- **Reads are dedicated, one-hop, and bounded.** Exact corroboration may be
+  grouped only when every independent Source/run provenance entry remains
+  inspectable. Reverse fan-out is paginated with totals; hidden rows are
+  disclosed only as counts.
+- **Docker is the first carrier.** Concrete container instances report engine
+  placement, real network attachments, and named-volume mounts. Swarm service
+  aggregate instances report only service-network attachments. Docker `host`,
+  `none`, and `container:` network modes, bind/tmpfs mounts, unresolved or
+  ambiguous references, and non-carrier assets emit no topology claims.
+- **Product presentation uses the existing Components-tab scope.** The final
+  implementation includes direct Components, current members of depended
+  ComponentGroups, and Components inherited through composed child Products,
+  with attribution. `CONSUMES_FROM` does not expand platform internals. This
+  refined the earlier research-era caution against inheritance: topology is
+  not inherited as new truth, but already reachable composed-child Components
+  can display their own one-hop facts.
+- **No v1 suppression, recursive traversal, topology history, activity-feed
+  noise, alerting, impact analysis, or Product-health integration.** These
+  omissions are intentional ratified boundaries, not accidental gaps.
+
+### Outcome relative to this research
+
+The core user need is now implemented for Docker-backed workloads: users can
+curate the workload boundary and inspect provider-reported supporting
+infrastructure without manually wiring every engine, network, or volume.
+The broad research terms “backed by” and “connected to” were narrowed into
+the explicit `MOUNTS` and `ATTACHED_TO` semantics. Migration or failover is
+represented as replacement of current placement claims, not as a historical
+timeline. Exact multi-Source corroboration is preserved, but cross-Source or
+cross-run target resolution remains unsupported by design.
+
+Freshness is factual provenance: rows expose last-observed time, reporting
+Source, and a link to the import run. The topology row does not currently
+summarize the latest run's failure state inline; if that level of outage
+context is needed, it should be specified as a separate refinement.
+
+### Remaining future work
+
+The following research ideas remain intentionally unimplemented in v1:
+
+- Proxmox or other provider-specific topology carriers;
+- recursive or multi-hop topology traversal;
+- topology history, migration timelines, alerting, attention integration,
+  impact analysis, or Product-health traversal;
+- user suppression of factual provider observations;
+- inferred traffic or low-confidence candidate topology;
+- ProductGroup-wide or catalog-wide topology aggregation;
+- user-selected subsets of group members as dependency anchors;
+- cross-run or cross-Source topology target resolution.
+
+Do not treat these items as approved work merely because they appear in this
+research document. Any future implementation requires its own ADR/spec
+workflow.
 
 ## Primary sources
 
@@ -453,3 +567,10 @@ This is a future spec outline, not an implementation instruction.
 - [ADR-133](./adrs/ADR-133-importer-declared-component-edges.md) and
   [ADR-119](./adrs/ADR-119-importer-source-identity-and-lifecycle.md) — opted-in
   importer edges, provenance, Source identity, and reconciliation.
+- [ADR-136](./adrs/ADR-136-observed-component-topology.md) — ratified Observed
+  Component Topology domain model, persistence, reconciliation, visibility,
+  reads, Docker carrier boundaries, and UI amendments.
+- Shipped specifications: [091](../specs/091-observed-topology-core/spec.md),
+  [092](../specs/092-docker-topology-carrier/spec.md),
+  [093](../specs/093-component-topology-inspection/spec.md), and
+  [094](../specs/094-product-supporting-infrastructure-ui/spec.md).
