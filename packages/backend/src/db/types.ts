@@ -504,6 +504,24 @@ export interface BomEntryRow {
   updatedAt: Generated<string>;
 }
 
+
+export interface ObservedTopologyClaimRowBase {
+  id: string;
+  subjectInstanceId: string;
+  targetComponentId: string;
+  sourceId: string;
+  importRunId: string | null;
+  createdAt: Generated<string>;
+  lastObservedAt: Generated<string>;
+  updatedAt: Generated<string>;
+}
+
+export type ObservedRunsOnClaimRow = ObservedTopologyClaimRowBase;
+export type ObservedAttachedToClaimRow = ObservedTopologyClaimRowBase;
+export interface ObservedMountsClaimRow extends ObservedTopologyClaimRowBase {
+  destination: string;
+}
+
 export interface BomComponentSuggestionRow {
   id: string;
   bomEntryId: string | null;
@@ -566,6 +584,9 @@ export interface DB {
   url_check_observations: UrlCheckObservationRow;
   source_url_check_memberships: SourceUrlCheckMembershipRow;
   bom_entries: BomEntryRow;
+  observed_runs_on_claims: ObservedRunsOnClaimRow;
+  observed_attached_to_claims: ObservedAttachedToClaimRow;
+  observed_mounts_claims: ObservedMountsClaimRow;
   bom_component_suggestions: BomComponentSuggestionRow;
   kysely_migration: KyselyMigrationRow;
   kysely_migration_lock: KyselyMigrationLockRow;

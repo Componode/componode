@@ -185,6 +185,7 @@ export type {
   DiscoveredAssetInstance,
   DiscoveredAssetEnvironment,
   DiscoveredAssetRelationship,
+  DiscoveredObservedTopology,
   DiscoveredBomEntry,
 } from "./contracts/discovered-asset.js";
 export type {
@@ -343,6 +344,10 @@ export {
 } from "./utils/target-registry.js";
 export type { TargetProfile, TargetRegistry } from "./utils/target-registry.js";
 export {
+  OBSERVED_TOPOLOGY_RELATIONS,
+} from "./constants/observed-topology.js";
+export type { ObservedTopologyRelation } from "./constants/observed-topology.js";
+export {
   IMPORTER_SOURCE_STATUSES,
   SOURCE_AUDIT_ACTIONS,
 } from "./constants/importer-source.js";
@@ -367,6 +372,14 @@ export type {
   CatalogCoverage,
   ProductCompleteness,
 } from "./contracts/catalog-coverage.js";
+
+export type {
+  ObservedTopologyClaimItem,
+  ObservedTopologyComponentRef,
+  ObservedTopologyInstanceRef,
+  ObservedTopologyProvenance,
+  ObservedTopologyReadResult,
+} from "./contracts/observed-topology.js";
 
 // Observability
 export type { Logger } from "./observability/logger.js";
@@ -446,6 +459,7 @@ export {
   updateComponentGroupSchema,
   listComponentGroupsQuerySchema,
   componentRelationshipsQuerySchema,
+  observedTopologyQuerySchema,
   updateComponentInstanceSchema,
 } from "./schemas/components.js";
 export { searchQuerySchema } from "./schemas/search.js";
@@ -525,6 +539,7 @@ export type {
   UpdateComponentGroupInput,
   ListComponentGroupsQuery,
   ComponentRelationshipsQuery,
+  ObservedTopologyQuery,
   UpdateComponentInstanceInput,
 } from "./schemas/components.js";
 export type {

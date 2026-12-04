@@ -88,3 +88,7 @@ routes and portal-rendered chrome share the prototype visual baseline.
 (components, forms, detail views, libs) when useful for prop and local
 typing — type-only imports carry no runtime coupling; value imports and
 data fetching outside mappers remain forbidden.
+
+## Amendment — observed component topology (ADR-136)
+
+ADR-136 reserves observed-topology UX for later specs. Any such UI must show instance-scoped factual evidence and hidden/empty states honestly; the core backend slice ships no Component or Product topology UI.

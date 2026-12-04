@@ -91,3 +91,7 @@ the reserved surface returns under explicit opt-in gating.
 **Rationale**: keeps the "importers declare, core materializes" boundary —
 an importer cannot conjure edges the run didn't declare, and the write
 semantics live in exactly one place (`runImporterEdgePass`).
+
+## Amendment — observed component topology (ADR-136)
+
+ADR-136 adds optional presence-sensitive `observedTopology` to `DiscoveredAssetInstance` as factual evidence. It is distinct from component-level `relationships[]` and follows the same completed-run authority discipline as `bomEntries`.

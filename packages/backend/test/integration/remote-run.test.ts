@@ -451,4 +451,44 @@ describe("remote run execution", () => {
       'agent_last_contact_timestamp_seconds{agent="edge-ops"}',
     );
   });
+  it("observed topology applies on the remote completion path", async () => {
+    const { agent, enrollment } = await createAgent("topology-agent");
+    const ws = await connectAgent(enrollment.token);
+    const cred = await createAgentManagedCredential();
+    const configId = await bindConfig(agent.id, cred.id);
+    await testDb!.db
+      .updateTable("importer_configs")
+      .set({ scope: { org: "acme", importObservedTopology: true } })
+      .where("id", "=", configId)
+      .execute();
+
+    const runId = await trigger(configId);
+    await onFrame(ws, "job.assign");
+    sendFrame(ws, "job.ack", runId, { accepted: true });
+    sendFrame(ws, "source.identity", runId, { externalIdentity: "topology-src" });
+
+    const workload = repoAsset("topology-app");
+    workload.instances[0] = {
+      ...workload.instances[0],
+      observedTopology: [{ type: "RUNS_ON", targetExternalId: "topology-engine" }],
+    };
+    sendFrame(ws, "asset.batch", runId, {
+      assets: [repoAsset("topology-engine"), workload],
+    });
+    sendFrame(ws, "run.complete", runId, { result: "COMPLETED" });
+    await waitForRunStatus(configId, runId, "COMPLETED");
+
+    let rows: unknown[] = [];
+    for (let i = 0; i < 50; i++) {
+      rows = await testDb!.db
+        .selectFrom("observed_runs_on_claims")
+        .selectAll()
+        .execute();
+      if (rows.length === 1) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(rows).toHaveLength(1);
+    ws.close();
+  });
+
 });

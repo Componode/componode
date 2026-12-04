@@ -6,6 +6,7 @@ import {
   unqualifyExternalId,
   validateDiscoveredAssetDetailed,
   type DiscoveredAsset,
+  type DiscoveredObservedTopology,
   type ImportRun,
   type ImportRunError,
   type ListImporterRunsQuery,
@@ -37,6 +38,7 @@ import {
 } from "./importer-edge-pass.js";
 import { runBomMatchPass } from "./bom-match-service.js";
 import { runAutoGroupPass } from "./source-group-service.js";
+import { runObservedTopologyPass } from "./observed-topology-pass.js";
 import {
   hasEffectiveActiveComponentMembership,
   markOrphanedInstancesGone,
@@ -313,6 +315,10 @@ export async function processAsset(
   instancesOrphaned: number;
   packages: { created: number; updated: number; unchanged: number };
   bomScopes: BomScope[];
+  topologyDeclarations: {
+    subjectInstanceId: string;
+    entries: DiscoveredObservedTopology[];
+  }[];
 }> {
   const { sourceId, sourceIdentity } = source;
   const now = new Date().toISOString();
@@ -817,7 +823,21 @@ export async function processAsset(
     instancesOrphaned = Number(orphanResult.numUpdatedRows ?? 0);
   }
 
-  return { componentId, created, instancesOrphaned, packages, bomScopes };
+  const topologyDeclarations = [...yieldedInstanceAssets]
+    .filter(([, yielded]) => yielded.observedTopology !== undefined)
+    .map(([subjectInstanceId, yielded]) => ({
+      subjectInstanceId,
+      entries: yielded.observedTopology ?? [],
+    }));
+
+  return {
+    componentId,
+    created,
+    instancesOrphaned,
+    packages,
+    bomScopes,
+    topologyDeclarations,
+  };
 }
 
 /** Upsert the durable Source→Component membership for an adopting run.
@@ -1262,6 +1282,12 @@ async function worker(runId: string): Promise<void> {
         true;
     const declaredEdges: DeclaredEdge[] = [];
     const externalIdToComponentId = new Map<string, string>();
+    const topologyDeclarations: {
+      subjectInstanceId: string;
+      entries: DiscoveredObservedTopology[];
+    }[] = [];
+    const observedTopologyWritesEnabled =
+      (config.scope as Record<string, unknown> | null)?.importObservedTopology === true;
     // `relationships` field presence is the run's edge-completeness signal
     // (mirroring bomEntries, ADR-057 A1): a run where no asset carried the
     // field — a degraded yield, a no-graph collection — is NOT
@@ -1316,6 +1342,7 @@ async function worker(runId: string): Promise<void> {
       for (const scope of result.bomScopes) {
         bomScopes.set(`${scope.componentId}|${scope.componentInstanceId ?? ""}`, scope);
       }
+      topologyDeclarations.push(...result.topologyDeclarations);
 
       metrics.importRunAssetsYieldedTotal.inc({ importer: importerName });
 
@@ -1394,6 +1421,27 @@ async function worker(runId: string): Promise<void> {
       packagesUnchanged: packages.unchanged,
       packagesRemoved: packages.removed,
     });
+
+    // ADR-136: observed topology writes and retirements occur only on the
+    // completed path. Disappearance deletion applies even when writes are
+    // disabled; insert/refresh/replacement requires the run's opt-in key.
+    try {
+      const topologyReport = await runObservedTopologyPass({
+        declarations: topologyDeclarations,
+        externalIdToComponentId,
+        sourceId: reportedSourceId,
+        runId,
+        writesEnabled: observedTopologyWritesEnabled,
+      });
+      if (topologyReport) {
+        appLogger.info(
+          { runId, ...topologyReport },
+          "observed topology claims applied after import run",
+        );
+      }
+    } catch (err) {
+      appLogger.warn({ runId, err }, "observed topology pass failed after import run");
+    }
 
     // ADR-113: stage edge suggestions for the components this run touched.
     // Failure-isolated — a suggestion bug must never flip a completed run.

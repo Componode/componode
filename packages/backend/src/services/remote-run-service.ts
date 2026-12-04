@@ -9,6 +9,7 @@ import {
   type AgentActiveRun,
   type AssetBatchPayload,
   type DiscoveredAsset,
+  type DiscoveredObservedTopology,
   type JobAckPayload,
   type JobAssignPayload,
   type PhasePayload,
@@ -43,6 +44,7 @@ import {
   runImporterEdgePass,
   type DeclaredEdge,
 } from "./importer-edge-pass.js";
+import { runObservedTopologyPass } from "./observed-topology-pass.js";
 
 // Remote run dispatch (spec 027, ADR-116): the hub-side owner of remote job
 // state. In-process execution never touches this module — bound configs take
@@ -123,6 +125,10 @@ export interface RemoteRunStore {
     instancesOrphaned: number;
     packages: { created: number; updated: number; unchanged: number };
     bomScopes: BomScope[];
+    topologyDeclarations: {
+      subjectInstanceId: string;
+      entries: DiscoveredObservedTopology[];
+    }[];
   }>;
   /** Register-or-match the reported Source, bind the config, stamp
    *  `import_runs.sourceId`. Returns the source id. */
@@ -147,6 +153,8 @@ export interface RemoteRunStore {
   /** ADR-133: apply the run's collected declared edges — same-run target
    *  resolution, suppression veto, source-scoped retire. */
   applyDeclaredEdges(entry: InFlight): Promise<void>;
+  /** ADR-136: apply the run's collected observed topology claims. */
+  applyObservedTopology(entry: InFlight): Promise<void>;
   touchCredentials(credentialIds: string[]): Promise<void>;
   /** Conditional PENDING→RUNNING transition; false = the run left PENDING
    *  underneath us (a cancel that raced dispatch). */
@@ -206,6 +214,10 @@ interface InFlight {
   // ADR-133: declared edges collected while the batch yields, resolved at
   // completion against the run's own externalId map.
   declaredEdges: DeclaredEdge[];
+  topologyDeclarations: {
+    subjectInstanceId: string;
+    entries: DiscoveredObservedTopology[];
+  }[];
   // `relationships` field presence on any yielded asset marks the run
   // edge-authoritative (spec 077 FR-007) — a batch whose assets never
   // carried the field (degraded/no-graph) skips the pass entirely.
@@ -356,6 +368,7 @@ export class RemoteRunService implements RemoteRunHandler {
         packages: { created: 0, updated: 0, unchanged: 0 },
         bomScopes: new Map(),
         declaredEdges: [],
+        topologyDeclarations: [],
         sawEdgeDeclaration: false,
         externalIdToComponentId: new Map(),
       };
@@ -688,6 +701,7 @@ export class RemoteRunService implements RemoteRunHandler {
       for (const scope of result.bomScopes) {
         entry.bomScopes.set(`${scope.componentId}|${scope.componentInstanceId ?? ""}`, scope);
       }
+      entry.topologyDeclarations.push(...result.topologyDeclarations);
       metrics.agentAssetsReceivedTotal.inc({
         agent: entry.job.agent.name,
         importer: entry.job.importerName,
@@ -811,6 +825,11 @@ export class RemoteRunService implements RemoteRunHandler {
           componentsRetired,
           packagesRemoved,
         }, true);
+        try {
+          await this.store.applyObservedTopology(entry);
+        } catch (err) {
+          this.log.warn({ runId, err }, "observed topology pass failed after remote run");
+        }
         // Failure-isolated — a suggestion bug must never flip a completed run.
         try {
           await this.store.stageSuggestions([...entry.yieldedComponentIds], runId);
@@ -1246,6 +1265,21 @@ export function createDbRemoteRunStore(): RemoteRunStore {
         appLogger.info(
           { runId: entry.job.runId, ...report },
           "importer-declared edges applied after remote run",
+        );
+      }
+    },
+    async applyObservedTopology(entry) {
+      const report = await runObservedTopologyPass({
+        declarations: entry.topologyDeclarations,
+        externalIdToComponentId: entry.externalIdToComponentId,
+        sourceId: entry.job.sourceId,
+        runId: entry.job.runId,
+        writesEnabled: entry.job.scope.importObservedTopology === true,
+      });
+      if (report) {
+        appLogger.info(
+          { runId: entry.job.runId, ...report },
+          "observed topology claims applied after remote run",
         );
       }
     },

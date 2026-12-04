@@ -17,6 +17,7 @@ export type {
   DiscoveredAssetInstance,
   DiscoveredAssetEnvironment,
   DiscoveredBomEntry,
+  DiscoveredObservedTopology,
 } from "./discovered-asset.js";
 export type {
   BomEntry,

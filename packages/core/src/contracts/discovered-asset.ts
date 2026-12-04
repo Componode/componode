@@ -40,6 +40,15 @@ export interface DiscoveredAssetRelationship {
   targetExternalId: string;
 }
 
+// ADR-136 — instance-scoped observed topology. Factual provider-reported
+// placement/attachment/mount evidence, not causal dependency or Product
+// hierarchy. Presence (including `[]`) is authoritative for this instance;
+// absence preserves prior claims.
+export type DiscoveredObservedTopology =
+  | { type: "RUNS_ON"; targetExternalId: string }
+  | { type: "ATTACHED_TO"; targetExternalId: string }
+  | { type: "MOUNTS"; targetExternalId: string; destination: string };
+
 export interface DiscoveredAssetInstance {
   environment: Environment;
   url?: string | null;
@@ -53,6 +62,10 @@ export interface DiscoveredAssetInstance {
   // finished" (replace semantics on completed runs); absence preserves the
   // Source's prior set for this instance (ADR-057 A1, ADR-131).
   bomEntries?: DiscoveredBomEntry[];
+  // Instance-scoped observed topology — presence means collection finished
+  // (replace semantics on completed runs); absence preserves prior claims
+  // (ADR-136).
+  observedTopology?: DiscoveredObservedTopology[];
   // Source-specific facts for the Source→ComponentInstance membership's
   // `details` (ADR-120). Ignored on legacy (non-adopting) runs.
   sourceDetails?: Record<string, unknown> | null;

@@ -1,0 +1,35 @@
+# ADR-136 — Observed Component Topology
+
+> **Status:** Ratified (2026-12-04)
+> **Spec:** `specs/091-observed-topology-core` (core slice)
+> **Amends:** ADR-048, ADR-057, ADR-103, ADR-121, ADR-128
+
+## Context
+
+The catalog has curated Component dependency edges and importer-declared causal edges, but no factual model for provider-reported instance topology: which workload instance runs on an engine, attaches to a network, or mounts storage. These facts are operational evidence, not human meaning, causal dependency, Product composition, impact analysis, or Product health.
+
+## Decision
+
+1. **Observed Component Topology is factual, provider-reported, instance-scoped evidence.** The subject is a `ComponentInstance`; the target is a logical `Component`. Initial relations are exactly `RUNS_ON`, `ATTACHED_TO`, and `MOUNTS`.
+2. **Admission is fail-closed.** Only explicit provider-reported configuration or state with stable provider-native identity is admitted. Inferred traffic, weak evidence, confidence scores, and name-only guessing are not represented in v1.
+3. **The importer contract is optional and presence-sensitive.** `DiscoveredAssetInstance.observedTopology` present — including `[]` — is authoritative for that instance; absent preserves prior claims. `MOUNTS` carries a required `destination` qualifier.
+4. **Targets resolve same-run and same-Source only.** Unresolved genuine targets make that subject's set incomplete and prevent partial replacement. Exact duplicates collapse; self-references drop; malformed payloads fail contract validation for that asset.
+5. **Persistence uses typed per-relation claim tables**, never the curated/importer-declared component-edge junctions or a polymorphic edge table. Source is part of claim identity. Rows carry latest run, creation, and last-observed provenance and represent current state only.
+6. **Reconciliation is per subject instance and completed-run-only.** Re-reporting refreshes provenance; absent claims retire; empty authoritative sets clear; failed/cancelled/interrupted/partial runs write and retire nothing. Claims for subject instances that disappear from authoritative inventories delete even when hidden or disabled.
+7. **Visibility is reversible and current-binding-based.** Claims are visible only while the reporting Source is not retired and its currently bound config enables `importObservedTopology`. Disabling or unbinding hides but preserves rows. Insert/refresh/replacement writes require the running config opt-in; disappearance reconciliation still applies.
+8. **Reads are dedicated, one-hop, and bounded.** Forward reads expose topology of instances belonging to a Component; reverse reads expose instances targeting a Component. Reverse fan-out is paginated. Exact visible corroboration may group only when all independent provenance remains available. `RETIRED` targets and `GONE` subjects are default-excluded.
+9. **No v1 topology history, suppression, cycle checks, alerts, recursive traversal, or Product-health effects.** Component inspection UI, Product Supporting-infrastructure UI, Docker emission, and Docker configuration UX are later specifications.
+
+## Amendments to earlier ADRs
+
+- **ADR-048** — observed topology uses typed per-relation claim tables consistent with the typed-persistence doctrine; it is not a polymorphic edge graph.
+- **ADR-057** — `DiscoveredAssetInstance` gains optional presence-sensitive `observedTopology` as factual evidence alongside `bomEntries`, distinct from `relationships[]`.
+- **ADR-103** — future topology UX must honestly represent hidden, empty, and unavailable states; the core slice ships no UI.
+- **ADR-121** — Docker is the intended first carrier; emission and configuration UX remain outside the core slice.
+- **ADR-128** — the typed Component Relationships read does not absorb observed topology; topology has a dedicated instance-scoped read contract.
+
+## Consequences
+
+- Core imports gain a generic provider-neutral seam before any production importer emits topology.
+- Hub and remote-agent completion paths must apply identical write semantics.
+- Later carrier and UI specs can rely on stable provenance, reconciliation, visibility, and read behavior without re-opening the domain model.

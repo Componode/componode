@@ -259,6 +259,7 @@ Notes:
 | GET | `/api/v1/components/platform-candidates` | List platform candidates (ADR-017 detection) | Authenticated |
 | GET | `/api/v1/components/:id/dependents` | List products that directly depend on a component | Authenticated |
 | GET | `/api/v1/components/:id/relationships` | Read a component's one-hop typed relationships (spec 060) | Authenticated |
+| GET | `/api/v1/components/:id/observed-topology` | Read a component's observed topology (spec 091) | Authenticated |
 | GET | `/api/v1/components/:id/bom` | List a component's bill of materials (spec 073) | Authenticated |
 | GET | `/api/v1/components/:id/bom/summary` | Bill-of-materials summary strip (spec 073) | Authenticated |
 | GET | `/api/v1/components/:id/bom/export` | Download the BOM as a file (spec 073) | Authenticated |

@@ -1887,6 +1887,92 @@ paths:
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /components/{id}/observed-topology:
+    get:
+      tags: [Components]
+      summary: Read a component's observed topology (spec 091)
+      description: >-
+        Read-only one-hop observed topology claims (ADR-136). `forward`
+        returns claims whose subject instances belong to this component;
+        `reverse` returns claims that target this component. Claims are
+        provider-reported instance-scoped facts (`RUNS_ON`, `ATTACHED_TO`,
+        `MOUNTS`) rather than curated dependency edges. Results are
+        server-paginated, exact visible corroboration is grouped with all
+        provenance retained, and rows hidden by the reporting Source's
+        current binding are counted but not exposed. `RETIRED` targets and
+        `GONE` subjects are excluded by default; `includeGone=true` includes
+        gone subjects with their status. Side-effect-free.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [forward, reverse], default: forward }
+        - name: includeGone
+          in: query
+          schema: { type: boolean, default: false }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        "200":
+          description: Paginated one-hop observed topology claims
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  component: { $ref: "#/components/schemas/RelatedComponentRef" }
+                  direction: { type: string, enum: [forward, reverse] }
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        relation: { type: string, enum: [RUNS_ON, ATTACHED_TO, MOUNTS] }
+                        subjectInstance:
+                          type: object
+                          properties:
+                            id: { type: string, format: uuid }
+                            componentId: { type: string, format: uuid }
+                            slug: { type: string }
+                            externalId: { type: string }
+                            environment: { type: string }
+                            effectiveEnvironment: { type: string }
+                            status: { type: string }
+                        targetComponent: { $ref: "#/components/schemas/RelatedComponentRef" }
+                        destination: { type: string, nullable: true }
+                        provenance:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              sourceId: { type: string, format: uuid }
+                              sourceLabel: { type: string, nullable: true }
+                              importerName: { type: string }
+                              externalIdentity: { type: string }
+                              configId: { type: string, format: uuid, nullable: true }
+                              importRunId: { type: string, format: uuid, nullable: true }
+                              createdAt: { type: string, format: date-time }
+                              lastObservedAt: { type: string, format: date-time }
+                  pagination:
+                    type: object
+                    required: [page, pageSize, total, pageCount, hasNext]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      pageSize: { type: integer, minimum: 1, maximum: 100 }
+                      total: { type: integer, minimum: 0 }
+                      pageCount: { type: integer, minimum: 0 }
+                      hasNext: { type: boolean }
+                  visibility:
+                    type: object
+                    properties:
+                      hiddenClaimCount: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /components/{id}/bom:
     get:
       tags: [Components]
