@@ -34,6 +34,25 @@ const discoveredBomEntrySchema: z.ZodType<DiscoveredBomEntry> = z.lazy(() =>
   }),
 ) as z.ZodType<DiscoveredBomEntry>;
 
+// ADR-136 — observed topology is instance-scoped factual evidence. The
+// discriminated union keeps MOUNTS.destination relation-specific and rejects
+// destination on placement/attachment entries.
+const discoveredObservedTopologySchema = z.discriminatedUnion("type", [
+  z
+    .object({ type: z.literal("RUNS_ON"), targetExternalId: z.string().min(1) })
+    .strict(),
+  z
+    .object({ type: z.literal("ATTACHED_TO"), targetExternalId: z.string().min(1) })
+    .strict(),
+  z
+    .object({
+      type: z.literal("MOUNTS"),
+      targetExternalId: z.string().min(1),
+      destination: z.string().min(1),
+    })
+    .strict(),
+]);
+
 const discoveredAssetInstanceSchema = z.object({
   environment: z.enum(ENVIRONMENTS),
   url: z.string().url().nullable().optional(),
@@ -44,6 +63,7 @@ const discoveredAssetInstanceSchema = z.object({
   externalId: z.string().min(1),
   rawConfig: z.record(z.string(), z.unknown()).nullable().optional(),
   bomEntries: z.array(discoveredBomEntrySchema).optional(),
+  observedTopology: z.array(discoveredObservedTopologySchema).optional(),
   sourceDetails: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 

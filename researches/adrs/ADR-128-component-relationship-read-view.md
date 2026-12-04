@@ -94,3 +94,7 @@ ComponentInstance is an owned operational child rather than a peer Component.
 
 **Amended by ADR-128**: `docs/ux.md` adds a read-only Component Relationships
 tab with typed, one-hop relations and nested ComponentInstances.
+
+## Amendment — observed component topology (ADR-136)
+
+ADR-136 keeps observed topology out of this typed causal relationship payload. Observed topology uses a dedicated instance-scoped read because its subject and provenance model differ from Component-to-Component edges.

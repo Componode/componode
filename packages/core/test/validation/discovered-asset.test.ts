@@ -111,3 +111,46 @@ describe("validateDiscoveredAsset", () => {
     ).toBe(false);
   });
 });
+
+
+describe("validateDiscoveredAsset observedTopology", () => {
+  const withTopology = (observedTopology: unknown) => ({
+    ...baseAsset,
+    instances: [
+      {
+        environment: "PRODUCTION" as const,
+        externalId: "container-1",
+        observedTopology,
+      },
+    ],
+  });
+
+  it("accepts valid observed topology entries, including an empty authoritative set", () => {
+    expect(validateDiscoveredAsset(withTopology([]))).toBe(true);
+    expect(
+      validateDiscoveredAsset(
+        withTopology([
+          { type: "RUNS_ON", targetExternalId: "engine" },
+          { type: "ATTACHED_TO", targetExternalId: "network" },
+          { type: "MOUNTS", targetExternalId: "volume", destination: "/data" },
+        ]),
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects malformed topology entries", () => {
+    const invalid = [
+      [{ type: "CONNECTS_TO", targetExternalId: "engine" }],
+      [{ type: "RUNS_ON" }],
+      [{ type: "RUNS_ON", targetExternalId: "" }],
+      [{ type: "MOUNTS", targetExternalId: "volume" }],
+      [{ type: "MOUNTS", targetExternalId: "volume", destination: "" }],
+      [{ type: "RUNS_ON", targetExternalId: "engine", destination: "/data" }],
+      "not-an-array",
+    ];
+
+    for (const value of invalid) {
+      expect(validateDiscoveredAsset(withTopology(value))).toBe(false);
+    }
+  });
+});

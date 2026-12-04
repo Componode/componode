@@ -115,6 +115,15 @@ states, not errors — the view never infers relations.
 
 ![The component Relationships tab: product dependents and instances around one component](./assets/component-relationships.png)
 
+**Observed topology API** — the catalog can now store provider-reported
+instance topology facts (`RUNS_ON`, `ATTACHED_TO`, `MOUNTS`) separately
+from curated relationships. This is initially an API/importer capability:
+no production importer emits the field yet and the Component UI does not
+render it. Authenticated consumers can read bounded forward or reverse
+claims at `/api/v1/components/{id}/observed-topology`; visibility follows
+whether the reporting Source's current config enabled
+`importObservedTopology`.
+
 **Component Groups** (`/component-groups`) — human-declared equivalences:
 "these three imported things are the same logical component," plus
 system-provisioned **auto-managed groups**. A component can belong to

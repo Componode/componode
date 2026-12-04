@@ -610,6 +610,13 @@ file tracks shipped and upcoming work — update it when a spec completes.
   checked before publication, and ADR-134 Amendment 1 records the narrow
   hydration-safe compatibility patch for legacy production tags that predate
   the footer implementation.
+- `091-observed-topology-core` — Observed Component Topology core (ADR-136):
+  optional presence-sensitive instance-level importer contract, typed
+  `RUNS_ON`/`ATTACHED_TO`/`MOUNTS` claim persistence with Source/run
+  provenance, completed-run-only per-instance reconciliation, reversible
+  current-config visibility, and a bounded authenticated forward/reverse
+  read API. Docker emission, Docker configuration UX, Component inspection
+  UI, and Product Supporting-infrastructure UI remain follow-on specs.
 
 ## Next — post-v1.1
 
@@ -619,12 +626,14 @@ from `researches/` and the deferred queues below.
 Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
-1. **Security/auth batch** — G16 TOTP (settings/security toggle, no
+1. **Observed topology follow-ons** — Docker topology carrier, then
+   Component topology inspection and Product Supporting-infrastructure UI.
+2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
    backend; needs ADR), G17 session-concurrency + IP-binding controls,
    G27 auth hardening (allowed email domains, password policy,
    register work-email), G30 "keep me signed in" per-session TTL on
    login. Cohesive grouped spec; needs an ADR for 2FA.
-2. **G26** — `includeGone` opt-in on component detail. Small
+3. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
 Further deferred entries — kept here as the standing reference so

@@ -17,3 +17,7 @@ Junction tables for 1-to-many are an anti-pattern. The ADRs already enumerate
 the exact 10 relationship types (fixed set), so a polymorphic `edges` table's
 "zero-schema-change" benefit is moot. Full referential integrity; per-
 relationship indexes; CHECK constraints for composition rules ([ADR-018](./ADR-018-product-types-enum-with-enforced-composition-rules.md)).
+
+## Amendment — observed component topology (ADR-136)
+
+ADR-136 applies the same typed-persistence doctrine to observed topology: separate claim tables per relation, with instance subjects and Source provenance, rather than a polymorphic edge table.

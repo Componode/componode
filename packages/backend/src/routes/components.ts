@@ -1,10 +1,11 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { z } from "zod";
-import { listComponentsQuerySchema, updateComponentSchema, createComponentSchema, createInstanceBlockSchema, componentRelationshipsQuerySchema, listBomQuerySchema, bomSummaryQuerySchema, bomExportQuerySchema, EDGE_KINDS } from "@componode/core";
+import { listComponentsQuerySchema, updateComponentSchema, createComponentSchema, createInstanceBlockSchema, componentRelationshipsQuerySchema, observedTopologyQuerySchema, listBomQuerySchema, bomSummaryQuerySchema, bomExportQuerySchema, EDGE_KINDS } from "@componode/core";
 import type { AuthenticatedRequest } from "../plugins/session.js";
 import { requireRole } from "../plugins/rbac.js";
 import { listComponents, getComponentById } from "../services/component-catalog-service.js";
 import { getComponentRelationships } from "../services/component-relationship-service.js";
+import { getObservedTopology } from "../services/observed-topology-service.js";
 import { updateComponent, createComponent } from "../services/component-group-service.js";
 import { createComponentInstance } from "../services/component-instance-service.js";
 import { toActor } from "../services/actor.js";
@@ -49,6 +50,24 @@ export async function componentRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(404).send({ code: "NOT_FOUND", message: "Component not found" });
     }
     return reply.status(200).send({ dependents: await listComponentDependents(id) });
+  });
+
+  // Spec 091 / ADR-136: dedicated read-only observed-topology view. It is
+  // intentionally separate from the ADR-128 typed relationship payload.
+  app.get("/components/:id/observed-topology", {
+    preHandler: [app.verifySession],
+  }, async (req: FastifyRequest, reply: FastifyReply) => {
+    const params = componentIdParam.safeParse(req.params);
+    if (!params.success) return validationFailed(reply, params.error.issues);
+    const query = observedTopologyQuerySchema.safeParse(req.query);
+    if (!query.success) {
+      return validationFailed(reply, query.error.issues);
+    }
+    const result = await getObservedTopology(params.data.id, query.data);
+    if (!result) {
+      return reply.status(404).send({ code: "NOT_FOUND", message: "Component not found" });
+    }
+    return reply.status(200).send(result);
   });
 
   // Spec 060 / ADR-128: read-only one-hop relationship view — authenticated,

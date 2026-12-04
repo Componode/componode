@@ -265,6 +265,22 @@ was pulled in by another package (transitive). Recorded on the BOM
 entry's `direct` flag, independent of its scope.
 _Avoid_: first-level, nested
 
+**Observed Component Topology**:
+Provider-reported, instance-scoped factual topology: which ComponentInstance
+runs on a compute Component, attaches to a network Component, or mounts a
+storage Component. It is evidence, not causal dependency, Product hierarchy,
+impact analysis, or Product health. Initial relations: `RUNS_ON`,
+`ATTACHED_TO`, `MOUNTS`.
+_Avoid_: topology edge, inferred dependency, traffic dependency
+
+**Topology claim**:
+A current observed-topology fact persisted from an importer report, keyed by
+subject instance, target Component, reporting Source, and relation-specific
+qualifier (mount destination). Claims carry Source/run provenance and are
+hidden — not deleted — when the currently bound Source config disables
+`importObservedTopology`.
+_Avoid_: edge, dependency, relationship claim
+
 ## Decision rules
 
 **Product or Component?**

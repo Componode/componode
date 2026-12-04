@@ -148,3 +148,6 @@ export type {
   UrlCheckWindow,
   UrlCheckWindowParam,
 } from "./url-check.js";
+
+export { OBSERVED_TOPOLOGY_RELATIONS } from "./observed-topology.js";
+export type { ObservedTopologyRelation } from "./observed-topology.js";

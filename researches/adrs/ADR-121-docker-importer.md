@@ -239,3 +239,7 @@ Extends the item-8 allowlist with bounded infrastructure components:
 ---
 
 **Amended by ADR-122**: item 2 — Docker is no longer `requiresAgent`; Hub execution resolves managed `docker_targets` profiles (spec 049).
+
+## Amendment — observed component topology (ADR-136)
+
+ADR-136 identifies Docker as the intended first observed-topology carrier. Docker emission, exclusions, configuration schema, and form UX are later carrier-spec work, not part of spec 091 core.

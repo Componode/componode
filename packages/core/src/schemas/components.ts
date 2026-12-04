@@ -9,6 +9,8 @@ import {
 } from "./url-check.js";
 import {
   listParamsBaseSchema,
+  listPageSchema,
+  listPageSizeSchema,
   splitCsvParam,
   toBooleanParam,
 } from "./list-params.js";
@@ -68,6 +70,13 @@ export const listComponentsQuerySchema = listParamsBaseSchema
 /** Spec 060: query params for the read-only Component relationships read. */
 export const componentRelationshipsQuerySchema = z.object({
   includeGone: z.preprocess(toBooleanParam, z.boolean().default(false)),
+}).strict();
+
+export const observedTopologyQuerySchema = z.object({
+  direction: z.enum(["forward", "reverse"]).default("forward"),
+  includeGone: z.preprocess(toBooleanParam, z.boolean().default(false)),
+  page: listPageSchema,
+  pageSize: listPageSizeSchema,
 }).strict();
 
 export const updateComponentGroupAssignmentSchema = z.object({
@@ -155,6 +164,7 @@ export const listComponentGroupsQuerySchema = listParamsBaseSchema
 
 export type ListComponentsQuery = z.infer<typeof listComponentsQuerySchema>;
 export type ComponentRelationshipsQuery = z.infer<typeof componentRelationshipsQuerySchema>;
+export type ObservedTopologyQuery = z.infer<typeof observedTopologyQuerySchema>;
 export type UpdateComponentGroupAssignmentInput = z.infer<typeof updateComponentGroupAssignmentSchema>;
 export type UpdateComponentInput = z.infer<typeof updateComponentSchema>;
 export type CreateComponentInput = z.infer<typeof createComponentSchema>;
