@@ -41,6 +41,13 @@ export const dockerConfigBase = z
       .boolean()
       .default(false)
       .describe("Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later."),
+    // Spec 092 / ADR-136 carrier 1 — provider-reported factual topology.
+    // Independent of SBOM/declared edges: it uses inventory facts Docker
+    // already collects, never registry attestations.
+    importObservedTopology: z
+      .boolean()
+      .default(false)
+      .describe("Import provider-reported engine placement, network attachments, and volume mounts as observed topology"),
     // Workload-identity override label (default componode.component-id).
     componentIdLabel: z
       .string()

@@ -21,7 +21,7 @@ export interface NetworkInspect {
   Name?: string;
   Created?: string;
   Scope?: string;
-  Driver?: string;
+  Driver?: string | null;
   EnableIPv6?: boolean;
   Internal?: boolean;
   Attachable?: boolean;

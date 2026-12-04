@@ -617,6 +617,14 @@ file tracks shipped and upcoming work — update it when a spec completes.
   current-config visibility, and a bounded authenticated forward/reverse
   read API. Docker emission, Docker configuration UX, Component inspection
   UI, and Product Supporting-infrastructure UI remain follow-on specs.
+- `092-docker-topology-carrier` — Docker becomes the first observed-topology
+  carrier behind per-config `importObservedTopology` (default off): concrete
+  containers report exact same-run engine placement, network attachments, and
+  destination-qualified named-volume mounts; Swarm service aggregate instances
+  report only explicit service-network attachments. Unsupported, ambiguous,
+  cross-run, sensitive, or inferred evidence fails closed with no core
+  persistence, read API, or topology-UI changes. Component topology inspection
+  and Product Supporting-infrastructure UI remain follow-on specs.
 
 ## Next — post-v1.1
 
@@ -626,8 +634,8 @@ from `researches/` and the deferred queues below.
 Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
-1. **Observed topology follow-ons** — Docker topology carrier, then
-   Component topology inspection and Product Supporting-infrastructure UI.
+1. **Observed topology follow-ons** — Component topology inspection and
+   Product Supporting-infrastructure UI.
 2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
    backend; needs ADR), G17 session-concurrency + IP-binding controls,
    G27 auth hardening (allowed email domains, password policy,

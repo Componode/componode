@@ -179,6 +179,67 @@ outside the prefix allowlist. `GET /networks`, any per-network
 inspect, `GET /volumes`, or `GET /system/df` failing fails the whole
 run — partial infrastructure inventory is never emitted.
 
+## Observed topology (opt-in)
+
+Set `importObservedTopology: true` on an individual Docker importer
+configuration to make that configuration an observed-topology carrier. It is
+**off by default** for new and existing configurations. Guided Docker setup
+creates the minimal connection-oriented configuration; enable the option
+afterward by editing the importer configuration in the ordinary importer
+form.
+
+When enabled, completed runs report only provider-reported facts that can be
+resolved exactly to infrastructure inventoried by the same run and Source:
+
+- every concrete container instance reports `RUNS_ON` to its Docker engine,
+  including stopped or exited containers that still exist on that engine;
+- actual container network attachments report `ATTACHED_TO` to the matching
+  network component;
+- actual Docker `volume` mounts report `MOUNTS` to the matching volume
+  component, qualified by the exact container destination;
+- Swarm service aggregate instances report `ATTACHED_TO` only for networks
+  explicitly declared in the service specification. A service with no declared
+  networks reports an empty authoritative set.
+
+Docker-generated anonymous volume names are stable Docker object identities,
+so those mounts are included when the volume is present in the same run. One
+volume mounted at two destinations produces two distinguishable claims.
+
+The importer does **not** infer topology from published ports, network aliases,
+links, Compose labels, traffic-like hints, task counts, node state, secrets,
+configs, image volume metadata, or update state. It does not emit Swarm service
+`RUNS_ON`, node/task placement, or service `MOUNTS` claims in this feature.
+The special `none` network means absence of external network attachment and
+never becomes a target. Bind and tmpfs mounts never become topology claims.
+Container-shared network namespaces are not represented as inferred
+container-to-container topology.
+
+Network references may be provider IDs or names. IDs resolve exactly; names
+resolve only when one inventoried network across all scopes has that name. If
+a genuine network or volume reference is missing or ambiguous, that instance
+omits authoritative topology rather than contributing a partial set, so prior
+claims are preserved. Targets from earlier runs, other Sources, or manually
+created catalog components are never used.
+
+Only completed runs reconcile observed topology. When a completed enabled
+run carries a complete set for an instance, the core replaces that instance's
+prior set with the new authoritative facts. Failed or interrupted runs write
+no topology and leave prior claims unchanged.
+
+Topology emission uses facts already collected through container inspect,
+Swarm service inventory, network inventory, and volume inventory. It adds no
+task inspection, events, stats, logs, streaming collection, or high-cardinality
+endpoint. It never reads or emits raw bind source paths, volume mountpoints or
+driver options, network IPAM or endpoint addressing, environment variables,
+health-check output, secrets, or config contents.
+
+Disabling the option stops subsequent topology writes and hides existing rows
+through the core current-binding visibility rule; it does not erase those rows
+merely because the option changed. Deleting the configuration leaves its
+Source unmonitored, and visibility follows the same source lifecycle rules.
+Hub and Import Agent execution share the same importer implementation and
+produce equivalent declarations for equivalent engine state.
+
 ## Instance status
 
 Engine state and latest health-check facts map to `InstanceStatus`
@@ -286,6 +347,7 @@ never a full inventory.
 | `includeImages` | bool | no | `false` | Import cached images as PACKAGE_REGISTRY components |
 | `includeSbom` | bool | no | `false` | Read each image's SBOM attestations/referrers from its OCI registry (CycloneDX or SPDX) into the bill of materials. Images without an attestation report no inventory |
 | `importDeclaredEdges` | bool | no | `false` | Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later. |
+| `importObservedTopology` | bool | no | `false` | Import provider-reported engine placement, network attachments, and volume mounts as observed topology |
 | `componentIdLabel` | string | no | `componode.component-id` | Workload-identity override label |
 | `sourceKey` | string | no | — | Fallback source identity when the engine reports no /info.ID |
 | `autoGroup` | bool | no | — | Automatically maintain a ComponentGroup for this source's exclusively reported components (default true) |
