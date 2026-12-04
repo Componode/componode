@@ -7,13 +7,13 @@ import { useDeleteProduct, useUpdateProduct } from "@/api/hooks/products"
 import { ConfirmDialog } from "@/ux/components/patterns/confirm-dialog"
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header"
 import { DescriptionList, RelativeTime } from "@/ux/components/patterns/primitives"
-import { ProviderMark } from "@/ux/components/patterns/provider-mark"
 import { CriticalityBadge, HealthBadge, LifecycleBadge, ProductTypeBadge } from "@/ux/components/patterns/status-badge"
 import { ActivityFeed } from "@/ux/components/patterns/activity-feed"
 import { ListPagination, type ListPaginationProps } from "@/ux/components/patterns/list-pagination"
 import { EdgeAuthoring, type EdgeAuthoringProps } from "@/ux/components/products/edge-authoring"
 import { ProductMap } from "@/ux/components/products/product-map"
 import { ProductPackagesPanel } from "@/ux/components/products/product-packages"
+import { ProductComponentsTab } from "@/ux/components/products/product-supporting-infrastructure"
 import { Alert, AlertDescription, AlertTitle } from "@/ux/components/ui/alert"
 import { Badge } from "@/ux/components/ui/badge"
 import { Button } from "@/ux/components/ui/button"
@@ -26,9 +26,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/ux/components/ui/dropdown-menu"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ux/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ux/components/ui/tabs"
-import { CATEGORY_LABELS, type Criticality } from "@/ux/lib/domain"
+import type { Criticality } from "@/ux/lib/domain"
 import { flags } from "@/ux/lib/flags"
 import { ux } from "@/ux/lib/paths"
 import { useValidatedTab } from "@/ux/lib/use-validated-tab"
@@ -225,37 +224,7 @@ export function ProductDetail({ product, components, consumers, parents, topolog
         </TabsContent>
 
         <TabsContent value="components">
-          <Card className="overflow-hidden py-0">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-muted/40 hover:bg-muted/40">
-                  <TableHead className="pl-4">Component</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead className="text-right">Instances</TableHead>
-                  <TableHead className="pr-4 text-right">Last seen</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {components.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="pl-4">
-                      <Link to={ux(`/components/${c.slug}`)} className="flex items-center gap-2.5 font-mono text-sm underline-offset-4 hover:underline">
-                        {c.provider ? <ProviderMark provider={c.provider} size="sm" /> : null}
-                        {c.name}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{CATEGORY_LABELS[c.category] ?? c.category}</TableCell>
-                    <TableCell className="text-muted-foreground">{c.sources.join(", ") || "—"}</TableCell>
-                    <TableCell className="tabular text-right">{c.instanceCount ?? "—"}</TableCell>
-                    <TableCell className="pr-4 text-right text-muted-foreground">
-                      <RelativeTime iso={c.lastSeenAt} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+          <ProductComponentsTab productSlug={product.slug} components={components} />
         </TabsContent>
 
         <TabsContent value="map">

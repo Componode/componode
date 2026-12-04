@@ -213,6 +213,7 @@ production (Docker Compose internal network).
 | POST | `/api/v1/products` | Create a product | `product:create` |
 | POST | `/api/v1/products/bootstrap` | Bootstrap the catalog from a YAML/JSON document (ADR-114) | `product:create` |
 | GET | `/api/v1/products/:slug` | Get product detail by slug | Authenticated |
+| GET | `/api/v1/products/:slug/supporting-infrastructure/summary` | Product supporting-infrastructure summary (spec 094) | Authenticated |
 | GET | `/api/v1/products/:slug/packages` | Product package roll-up — one row per version-free purl (spec 080) | Authenticated |
 | GET | `/api/v1/products/:slug/packages/consumers` | Product components consuming one package (spec 080) | Authenticated |
 | PATCH | `/api/v1/products/:id` | Update a product | `product:update` |

@@ -5,6 +5,7 @@ import {
   mapComponentInstance,
   mapComponentGroup,
   mapObservedTopology,
+  mapProductSupportingInfrastructureSummary,
 } from "@/api/mappers/catalog";
 import type {
   DigitalProduct,
@@ -1036,5 +1037,47 @@ describe("mapObservedTopology (spec 093)", () => {
     expect(mapped.targetComponent.slug).toBe("target-component-slug");
     expect(mapped.provenance).toHaveLength(2);
     expect(mapped.latestObservedAt).toBe("2026-01-04T00:00:00.000Z");
+  });
+});
+
+
+describe("mapProductSupportingInfrastructureSummary (spec 094)", () => {
+  it("maps product identity, totals, include-gone mode, zero counts, hidden counts, and keyed component entries", () => {
+    const view = mapProductSupportingInfrastructureSummary({
+      product: { id: "p1", name: "Shop", slug: "shop" },
+      includeGone: true,
+      scope: {
+        reachableComponentCount: 2,
+        componentsWithVisibleSupport: 1,
+        componentsWithoutVisibleSupport: 1,
+        hiddenClaimCount: 5,
+      },
+      components: [
+        {
+          component: {
+            id: "c1", name: "API", slug: "api", category: "SERVICE", provider: "AWS", resourceType: "ecs:service", lifecycle: "ACTIVE",
+          },
+          depSources: [{ kind: "DIRECT" }],
+          visibleTargetCount: 2,
+          hiddenClaimCount: 3,
+        },
+        {
+          component: {
+            id: "c2", name: "Worker", slug: "worker", category: "CONTAINER", provider: "DOCKER", resourceType: "docker:container", lifecycle: "ACTIVE",
+          },
+          depSources: [{ kind: "INHERITED", product: { id: "p2", name: "Core", slug: "core" } }],
+          visibleTargetCount: 0,
+          hiddenClaimCount: 2,
+        },
+      ],
+    });
+    expect(view.product.slug).toBe("shop");
+    expect(view.includeGone).toBe(true);
+    expect(view.reachableComponentCount).toBe(2);
+    expect(view.componentsWithVisibleSupport).toBe(1);
+    expect(view.componentsWithoutVisibleSupport).toBe(1);
+    expect(view.hiddenClaimCount).toBe(5);
+    expect(view.byComponentId.get("c1")).toEqual({ componentId: "c1", depSources: [{ kind: "DIRECT" }], visibleTargetCount: 2, hiddenClaimCount: 3 });
+    expect(view.byComponentId.get("c2")?.visibleTargetCount).toBe(0);
   });
 });

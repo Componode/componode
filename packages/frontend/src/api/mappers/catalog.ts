@@ -11,6 +11,7 @@ import type {
   ObservedTopologyReadResult,
   ProductDetail,
   ProductRef,
+  ProductSupportingInfrastructureSummary,
   RelatedComponentRef,
 } from "@/api/types";
 import type {
@@ -23,6 +24,7 @@ import type {
   ObservedTopologyView,
   Product,
   ProductComponentRow,
+  ProductSupportSummaryView,
   ProductTopology,
   RelatedComponentNode,
   RelatedProduct,
@@ -302,6 +304,31 @@ export function mapObservedTopology(res: ObservedTopologyReadResult): ObservedTo
   };
 }
 
+/** Spec 094: Product supporting-infrastructure summary API → keyed view model. */
+export function mapProductSupportingInfrastructureSummary(
+  res: ProductSupportingInfrastructureSummary,
+): ProductSupportSummaryView {
+  return {
+    product: res.product,
+    includeGone: res.includeGone,
+    reachableComponentCount: res.scope.reachableComponentCount,
+    componentsWithVisibleSupport: res.scope.componentsWithVisibleSupport,
+    componentsWithoutVisibleSupport: res.scope.componentsWithoutVisibleSupport,
+    hiddenClaimCount: res.scope.hiddenClaimCount,
+    byComponentId: new Map(
+      res.components.map((entry) => [
+        entry.component.id,
+        {
+          componentId: entry.component.id,
+          depSources: entry.depSources,
+          visibleTargetCount: entry.visibleTargetCount,
+          hiddenClaimCount: entry.hiddenClaimCount,
+        },
+      ]),
+    ),
+  };
+}
+
 export function mapComponentInstance(i: ApiInstance): ComponentInstance {
   return {
     id: i.id,
@@ -401,7 +428,12 @@ export function mapDepComponent(
     componentGroupName:
       full?.componentGroups?.map((g) => g.name).join(", ") || null,
     lastSeenAt: full?.lastSeenAt ?? null,
-    sources: ref.sources.map(depSourceLabel),
+    sources: [...ref.sources]
+      .sort((a, b) => {
+        const rank = (source: DepSource) => (source.kind === "INHERITED" ? 2 : source.kind === "GROUP" ? 1 : 0);
+        return rank(a) - rank(b);
+      })
+      .map(depSourceLabel),
     worstStatus: worstInstanceStatus(instances, ref.id),
   };
 }

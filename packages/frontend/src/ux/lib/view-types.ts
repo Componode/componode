@@ -524,6 +524,25 @@ export interface ProductComponentRow {
   worstStatus: InstanceStatus | null;
 }
 
+/** Compact support count keyed to one reachable Product Component row (spec 094). */
+export interface ProductComponentSupportSummary {
+  componentId: string;
+  depSources: DepSource[];
+  visibleTargetCount: number;
+  hiddenClaimCount: number;
+}
+
+/** Product-scope supporting-infrastructure summary view model. */
+export interface ProductSupportSummaryView {
+  product: { id: string; name: string; slug: string };
+  includeGone: boolean;
+  reachableComponentCount: number;
+  componentsWithVisibleSupport: number;
+  componentsWithoutVisibleSupport: number;
+  hiddenClaimCount: number;
+  byComponentId: Map<string, ProductComponentSupportSummary>;
+}
+
 /** ImporterSource list/detail row (spec 047) — provenance record from the
  *  existing `/importer-sources*` API; never a catalog entity. */
 export interface ImporterSource {

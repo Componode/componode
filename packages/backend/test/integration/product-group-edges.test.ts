@@ -189,6 +189,7 @@ describe("product → component-group dependencies", () => {
     }>;
     expect(declared.map((c) => c.id).sort()).toEqual([m1, m2].sort());
     for (const c of declared) {
+      expect(Object.keys(c).sort()).toEqual(["category", "id", "lifecycle", "name", "slug", "sources"]);
       expect(c.sources).toEqual([
         { kind: "GROUP", group: expect.objectContaining({ id: groupId }) },
       ]);

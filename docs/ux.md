@@ -271,6 +271,17 @@ detailed entry in **`researches/ux-rewrite-gaps.md`**:
   directions, expandable per-Source provenance, hidden-count disclosure,
   honest empty states, and explicit gone-instance inclusion. It must never
   use dependency, impact, composition, or health wording.
+- Product detail keeps Supporting infrastructure inside the existing
+  **Components** tab (ADR-136 Amendment 2): a compact scope summary plus one
+  collapsed, keyboard-operable row affordance per reachable Component. The
+  expanded panel is forward-only, read-only, server-paginated factual
+  observed topology reusing the Component Topology row/provenance
+  presentation. `aria-expanded`/`aria-controls` are required, include-gone
+  is one surface-level control, hidden evidence is count-only, and copy
+  must distinguish visible support, no visible support, and no reachable
+  Components without causal, confidence, impact, composition, or health
+  language. Tables use horizontal overflow at constrained widths; no silent
+  truncation or client-side fan-out cap is acceptable.
 - No dashboard widget customization, no notification backend, no TOTP —
   all flagged gaps, not hidden bugs.
 

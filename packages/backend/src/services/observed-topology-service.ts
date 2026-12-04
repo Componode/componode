@@ -3,8 +3,15 @@ import type {
   ObservedTopologyReadResult,
   ObservedTopologyRelation,
 } from "@componode/core";
-import { sql, type SqlBool } from "kysely";
 import { db } from "../db/connection.js";
+import {
+  OBSERVED_TOPOLOGY_CURRENTLY_VISIBLE,
+  OBSERVED_TOPOLOGY_SUBJECT_NOT_GONE,
+  OBSERVED_TOPOLOGY_TARGET_NOT_RETIRED,
+  OBSERVED_TOPOLOGY_TABLE_RELATIONS,
+  observedTopologyClaimJoins,
+  type ObservedTopologyClaimTable,
+} from "./observed-topology-shared.js";
 
 interface QueryOptions {
   direction: "forward" | "reverse";
@@ -13,24 +20,11 @@ interface QueryOptions {
   pageSize: number;
 }
 
-type ClaimTable =
-  | "observed_runs_on_claims"
-  | "observed_attached_to_claims"
-  | "observed_mounts_claims";
-
-const TABLE_RELATIONS: Array<[ObservedTopologyRelation, ClaimTable]> = [
-  ["RUNS_ON", "observed_runs_on_claims"],
-  ["ATTACHED_TO", "observed_attached_to_claims"],
-  ["MOUNTS", "observed_mounts_claims"],
-];
-
 const RELATION_ORDER: Record<ObservedTopologyRelation, number> = {
   RUNS_ON: 0,
   ATTACHED_TO: 1,
   MOUNTS: 2,
 };
-
-const CURRENTLY_VISIBLE = sql<SqlBool>`(importer_sources.status <> 'RETIRED' AND importer_sources."boundConfigId" IS NOT NULL AND (importer_configs.scope ->> 'importObservedTopology') = 'true')`;
 
 interface GroupKey {
   relation: ObservedTopologyRelation;
@@ -89,33 +83,13 @@ function pagination(total: number, page: number, pageSize: number) {
   return { page, pageSize, total, pageCount, hasNext: page < pageCount };
 }
 
-function claimJoins(table: ClaimTable) {
-  return db
-    .selectFrom(table)
-    .innerJoin("component_instances as subjectInstance", (join) =>
-      join.onRef(`${table}.subjectInstanceId`, "=", "subjectInstance.id"),
-    )
-    .innerJoin("components as subjectComponent", (join) =>
-      join.onRef("subjectInstance.componentId", "=", "subjectComponent.id"),
-    )
-    .innerJoin("components as targetComponent", (join) =>
-      join.onRef(`${table}.targetComponentId`, "=", "targetComponent.id"),
-    )
-    .innerJoin("importer_sources", (join) =>
-      join.onRef(`${table}.sourceId`, "=", "importer_sources.id"),
-    )
-    .leftJoin("importer_configs", (join) =>
-      join.onRef("importer_sources.boundConfigId", "=", "importer_configs.id"),
-    );
-}
-
 function keyQuery(
-  table: ClaimTable,
+  table: ObservedTopologyClaimTable,
   relation: ObservedTopologyRelation,
   componentId: string,
   options: QueryOptions,
 ) {
-  let query = claimJoins(table)
+  let query = observedTopologyClaimJoins(table)
     .select((eb) => [
       eb.val(relation).as("relation"),
       eb.ref(`${table}.subjectInstanceId`).as("subjectInstanceId"),
@@ -126,8 +100,8 @@ function keyQuery(
       eb.ref("targetComponent.name").as("targetName"),
     ])
     .distinct()
-    .where(CURRENTLY_VISIBLE)
-    .where("targetComponent.lifecycle", "!=", "RETIRED");
+    .where(OBSERVED_TOPOLOGY_CURRENTLY_VISIBLE)
+    .where(OBSERVED_TOPOLOGY_TARGET_NOT_RETIRED);
 
   if (options.direction === "forward") {
     query = query.where("subjectInstance.componentId", "=", componentId);
@@ -135,7 +109,7 @@ function keyQuery(
     query = query.where("targetComponent.id", "=", componentId);
   }
   if (!options.includeGone) {
-    query = query.where("subjectInstance.status", "!=", "GONE");
+    query = query.where(OBSERVED_TOPOLOGY_SUBJECT_NOT_GONE);
   }
   return query
     .orderBy("targetName")
@@ -145,7 +119,7 @@ function keyQuery(
 }
 
 async function countGroupKeys(
-  table: ClaimTable,
+  table: ObservedTopologyClaimTable,
   relation: ObservedTopologyRelation,
   componentId: string,
   options: QueryOptions,
@@ -159,29 +133,29 @@ async function countGroupKeys(
 }
 
 async function countClaimRows(
-  table: ClaimTable,
+  table: ObservedTopologyClaimTable,
   componentId: string,
   options: QueryOptions,
   visibleOnly: boolean,
 ): Promise<number> {
-  let query = claimJoins(table)
+  let query = observedTopologyClaimJoins(table)
     .select((eb) => eb.fn.countAll().as("total"))
-    .where("targetComponent.lifecycle", "!=", "RETIRED");
-  if (visibleOnly) query = query.where(CURRENTLY_VISIBLE);
+    .where(OBSERVED_TOPOLOGY_TARGET_NOT_RETIRED);
+  if (visibleOnly) query = query.where(OBSERVED_TOPOLOGY_CURRENTLY_VISIBLE);
   if (options.direction === "forward") {
     query = query.where("subjectInstance.componentId", "=", componentId);
   } else {
     query = query.where("targetComponent.id", "=", componentId);
   }
   if (!options.includeGone) {
-    query = query.where("subjectInstance.status", "!=", "GONE");
+    query = query.where(OBSERVED_TOPOLOGY_SUBJECT_NOT_GONE);
   }
   const row = await query.executeTakeFirst();
   return Number((row as { total?: string | number | bigint } | undefined)?.total ?? 0);
 }
 
 async function readPageKeys(
-  table: ClaimTable,
+  table: ObservedTopologyClaimTable,
   relation: ObservedTopologyRelation,
   componentId: string,
   options: QueryOptions,
@@ -196,14 +170,14 @@ async function readPageKeys(
 }
 
 async function readRowsForKeys(
-  table: ClaimTable,
+  table: ObservedTopologyClaimTable,
   relation: ObservedTopologyRelation,
   componentId: string,
   options: QueryOptions,
   keys: GroupKey[],
 ): Promise<ClaimReadRow[]> {
   if (keys.length === 0) return [];
-  let query = claimJoins(table)
+  let query = observedTopologyClaimJoins(table)
     .select((eb) => [
       eb.val(relation).as("relation"),
       eb.ref(`${table}.id`).as("claimId"),
@@ -240,8 +214,8 @@ async function readRowsForKeys(
       eb.ref(`${table}.createdAt`).as("createdAt"),
       eb.ref(`${table}.lastObservedAt`).as("lastObservedAt"),
     ])
-    .where(CURRENTLY_VISIBLE)
-    .where("targetComponent.lifecycle", "!=", "RETIRED")
+    .where(OBSERVED_TOPOLOGY_CURRENTLY_VISIBLE)
+    .where(OBSERVED_TOPOLOGY_TARGET_NOT_RETIRED)
     .where((eb) =>
       eb.or(
         keys.map((key) =>
@@ -262,7 +236,7 @@ async function readRowsForKeys(
     query = query.where("targetComponent.id", "=", componentId);
   }
   if (!options.includeGone) {
-    query = query.where("subjectInstance.status", "!=", "GONE");
+    query = query.where(OBSERVED_TOPOLOGY_SUBJECT_NOT_GONE);
   }
   return query.execute() as Promise<ClaimReadRow[]>;
 }
@@ -357,7 +331,7 @@ export async function getObservedTopology(
   if (!component) return null;
 
   const counts = await Promise.all(
-    TABLE_RELATIONS.map(([relation, table]) =>
+    OBSERVED_TOPOLOGY_TABLE_RELATIONS.map(([relation, table]) =>
       countGroupKeys(table, relation, componentId, options),
     ),
   );
@@ -367,8 +341,8 @@ export async function getObservedTopology(
 
   const keyPages: GroupKey[][] = [];
   let relationStart = 0;
-  for (let i = 0; i < TABLE_RELATIONS.length; i++) {
-    const [relation, table] = TABLE_RELATIONS[i]!;
+  for (let i = 0; i < OBSERVED_TOPOLOGY_TABLE_RELATIONS.length; i++) {
+    const [relation, table] = OBSERVED_TOPOLOGY_TABLE_RELATIONS[i]!;
     const count = counts[i]!;
     const overlapStart = Math.max(pageStart, relationStart);
     const overlapEnd = Math.min(pageEnd, relationStart + count);
@@ -381,14 +355,14 @@ export async function getObservedTopology(
   }
 
   const rowPages = await Promise.all(
-    TABLE_RELATIONS.map(([relation, table], i) =>
+    OBSERVED_TOPOLOGY_TABLE_RELATIONS.map(([relation, table], i) =>
       readRowsForKeys(table, relation, componentId, options, keyPages[i] ?? []),
     ),
   );
   const grouped = groupRows(rowPages.flat());
 
   const rowCounts = await Promise.all(
-    TABLE_RELATIONS.map(([, table]) =>
+    OBSERVED_TOPOLOGY_TABLE_RELATIONS.map(([, table]) =>
       Promise.all([
         countClaimRows(table, componentId, options, false),
         countClaimRows(table, componentId, options, true),

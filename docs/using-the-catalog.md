@@ -130,6 +130,22 @@ external reality, and `GONE` instances stay excluded until **Include gone**
 is selected. These observations are evidence, not causal dependencies,
 impact analysis, Product composition, or Product health.
 
+**Product supporting infrastructure** — a Product detail's **Components**
+tab adds a compact read-only Supporting infrastructure summary and one
+collapsed affordance per reachable Component. The Product boundary is the
+same set already shown on that tab: direct Components, current members of
+depended ComponentGroups, and Components inherited through composed child
+Products, deduplicated with visible `Direct` / `Group` / `Inherited`
+attribution. Platform internals reached only through `CONSUMES_FROM` are
+not expanded. Expanding a row lazily opens the canonical forward observed
+topology for that Component: factual `runs on`, `attached to`, and
+destination-qualified `mounts` rows with instance attribution, target
+links, freshness, provenance, and server-backed pagination. Counts are
+distinct visible target Components, not raw claims. Hidden evidence remains
+count-only, empty states do not prove external absence, and gone subjects
+require the surface-level **Include gone** control. These facts are not
+Product health, curated dependencies, composition, or impact analysis.
+
 **Component Groups** (`/component-groups`) — human-declared equivalences:
 "these three imported things are the same logical component," plus
 system-provisioned **auto-managed groups**. A component can belong to

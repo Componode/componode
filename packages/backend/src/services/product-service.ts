@@ -454,6 +454,14 @@ export async function getProductDetail(slug: string) {
   );
 
   type DepEntry = ScopedComponent;
+  const toComponentDepRef = (entry: ScopedComponent) => ({
+    id: entry.id,
+    name: entry.name,
+    slug: entry.slug,
+    category: entry.category,
+    lifecycle: entry.lifecycle,
+    sources: entry.sources,
+  });
 
   // declared = reachable via the product's own edges (direct or group);
   // inherited = only reachable through COMPOSES descendants.
@@ -537,7 +545,10 @@ export async function getProductDetail(slug: string) {
     composes: enrich(composes),
     consumesFrom: enrich(consumesFrom),
     consumedBy: enrich(consumedBy),
-    components: { declared, inherited },
+    components: {
+      declared: declared.map(toComponentDepRef),
+      inherited: inherited.map(toComponentDepRef),
+    },
     dependsOnGroups: dependsOnGroups.map((g) => ({
       ...g,
       memberCount: Number(g.memberCount),

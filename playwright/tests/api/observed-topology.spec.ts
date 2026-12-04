@@ -102,8 +102,6 @@ test.describe('docker observed topology API', () => {
       await loginPage(page, 'VIEWER');
       await page.goto(`/components/${subjectSlug}`);
       await expect(page.getByRole('tab', { name: /topology/i })).toBeVisible();
-      await page.goto(`/products/${productSlug}`);
-      await expect(page.getByText(/supporting infrastructure/i)).toHaveCount(0);
     } finally {
       await client.query('DELETE FROM product_depends_on_component WHERE "productId" = $1', [ids.product]);
       await client.query('DELETE FROM digital_products WHERE id = $1', [ids.product]);
