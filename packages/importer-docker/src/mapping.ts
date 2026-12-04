@@ -50,6 +50,7 @@ export interface ContainerInspect {
   // declared — raw host paths and driver options never leave the engine
   // boundary (ADR-121 Amendment 3). Only the bounded fact fields below.
   HostConfig?: {
+    NetworkMode?: string;
     Memory?: number;
     NanoCpus?: number;
     PidsLimit?: number;
@@ -68,7 +69,7 @@ export interface ContainerInspect {
       string,
       Array<{ HostIp?: string; HostPort?: string }> | null
     >;
-    Networks?: Record<string, unknown>;
+    Networks?: Record<string, { NetworkID?: string } | undefined>;
   };
   RepoDigests?: string[];
 }

@@ -451,7 +451,7 @@ describe("remote run execution", () => {
       'agent_last_contact_timestamp_seconds{agent="edge-ops"}',
     );
   });
-  it("observed topology applies on the remote completion path", async () => {
+  it("Docker-shaped observed topology applies on the remote completion path", async () => {
     const { agent, enrollment } = await createAgent("topology-agent");
     const ws = await connectAgent(enrollment.token);
     const cred = await createAgentManagedCredential();
@@ -465,29 +465,70 @@ describe("remote run execution", () => {
     const runId = await trigger(configId);
     await onFrame(ws, "job.assign");
     sendFrame(ws, "job.ack", runId, { accepted: true });
-    sendFrame(ws, "source.identity", runId, { externalIdentity: "topology-src" });
+    const source = "docker-engine:engine-1";
+    sendFrame(ws, "source.identity", runId, { externalIdentity: source });
 
-    const workload = repoAsset("topology-app");
-    workload.instances[0] = {
-      ...workload.instances[0],
-      observedTopology: [{ type: "RUNS_ON", targetExternalId: "topology-engine" }],
+    const engine = {
+      category: "COMPUTE",
+      provider: "DOCKER",
+      resourceType: "docker-engine",
+      name: "docker-1",
+      externalId: source,
+      instances: [],
+    };
+    const network = {
+      category: "NETWORK",
+      provider: "DOCKER",
+      resourceType: "network",
+      name: "data",
+      externalId: `${source}::network:local:data`,
+      instances: [],
+    };
+    const volume = {
+      category: "STORAGE",
+      provider: "DOCKER",
+      resourceType: "volume",
+      name: "data-vol",
+      externalId: `${source}::volume:data-vol`,
+      instances: [],
+    };
+    const workload = {
+      category: "CONTAINER",
+      provider: "DOCKER",
+      resourceType: "compose-service",
+      name: "shop/web",
+      externalId: "compose:shop:web",
+      instances: [{
+        environment: "PRODUCTION",
+        externalId: `${source}::c1`,
+        status: "RUNNING",
+        observedTopology: [
+          { type: "RUNS_ON", targetExternalId: source },
+          { type: "ATTACHED_TO", targetExternalId: network.externalId },
+          { type: "MOUNTS", targetExternalId: volume.externalId, destination: "/var/lib/app" },
+        ],
+      }],
     };
     sendFrame(ws, "asset.batch", runId, {
-      assets: [repoAsset("topology-engine"), workload],
+      assets: [engine, network, volume, workload],
     });
     sendFrame(ws, "run.complete", runId, { result: "COMPLETED" });
     await waitForRunStatus(configId, runId, "COMPLETED");
 
-    let rows: unknown[] = [];
-    for (let i = 0; i < 50; i++) {
-      rows = await testDb!.db
-        .selectFrom("observed_runs_on_claims")
-        .selectAll()
-        .execute();
-      if (rows.length === 1) break;
-      await new Promise((r) => setTimeout(r, 100));
-    }
-    expect(rows).toHaveLength(1);
+    const countRows = async (table: "observed_runs_on_claims" | "observed_attached_to_claims" | "observed_mounts_claims") => {
+      let rows: unknown[] = [];
+      for (let i = 0; i < 50; i++) {
+        rows = await testDb!.db.selectFrom(table).selectAll().execute();
+        if (rows.length === 1) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return rows as Array<Record<string, unknown>>;
+    };
+    expect(await countRows("observed_runs_on_claims")).toHaveLength(1);
+    expect(await countRows("observed_attached_to_claims")).toHaveLength(1);
+    const mounts = await countRows("observed_mounts_claims");
+    expect(mounts).toHaveLength(1);
+    expect(mounts[0].destination).toBe("/var/lib/app");
     ws.close();
   });
 

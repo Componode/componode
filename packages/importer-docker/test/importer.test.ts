@@ -640,3 +640,182 @@ describe("infra inventory — volumes (spec 065)", () => {
     await expect(run({ targetId: "local" })).rejects.toThrow("volumes unavailable");
   });
 });
+
+describe("observed topology carrier (spec 092)", () => {
+  const NET_DATA_ROW = { Id: "net-data-id", Name: "data", Scope: "local", Driver: "bridge" };
+  const NET_APP_LOCAL_ROW = { Id: "net-app-local", Name: "app", Scope: "local", Driver: "bridge" };
+  const NET_APP_SWARM_ROW = { Id: "net-app-swarm", Name: "app", Scope: "swarm", Driver: "overlay" };
+  const NETWORK_ROWS = [NET_DATA_ROW, NET_APP_LOCAL_ROW, NET_APP_SWARM_ROW];
+
+  function setupTopologyInventory(rows = NETWORK_ROWS) {
+    mocks.listNetworks.mockResolvedValue(rows);
+    mocks.getNetwork.mockImplementation((id: string) => ({
+      inspect: vi.fn(async () => rows.find((n) => n.Id === id) ?? rows.find((n) => n.Name === id) ?? {}),
+    }));
+    mocks.listVolumes.mockResolvedValue({ Volumes: [{ Name: "data-vol", Driver: "local", Scope: "local" }] });
+    mocks.df.mockResolvedValue({ Volumes: [{ Name: "data-vol", Driver: "local", UsageData: { Size: 1, RefCount: 1 } }] });
+  }
+
+  function topologyInspect(over: Record<string, unknown> = {}) {
+    return inspectFixture({
+      Mounts: [
+        { Type: "volume", Name: "data-vol", Destination: "/var/lib/app" },
+        { Type: "bind", Source: "/sensitive/host/path", Destination: "/host" },
+      ],
+      NetworkSettings: {
+        Ports: {},
+        Networks: {
+          data: {
+            NetworkID: "net-data-id",
+            EndpointID: "ep-secret",
+            IPAddress: "10.9.9.9",
+            MacAddress: "02:42:aa:bb:cc:dd",
+          },
+        },
+      },
+      ...over,
+    });
+  }
+
+  it("emits placement, exact network attachment, and destination-qualified mount when enabled", async () => {
+    setupTopologyInventory();
+    inspects.set("abc123", topologyInspect());
+    const { assets } = await run({ targetId: "local", importObservedTopology: true });
+    const container = assets.find((a) => a.category === "CONTAINER")!;
+    expect(validateDiscoveredAsset(container)).toBe(true);
+    expect(container.instances[0].observedTopology).toEqual([
+      { type: "RUNS_ON", targetExternalId: "docker-engine:engine-1" },
+      { type: "ATTACHED_TO", targetExternalId: "docker-engine:engine-1::network:local:data" },
+      {
+        type: "MOUNTS",
+        targetExternalId: "docker-engine:engine-1::volume:data-vol",
+        destination: "/var/lib/app",
+      },
+    ]);
+    for (const nonCarrier of assets.filter((a) => a.category !== "CONTAINER")) {
+      for (const instance of nonCarrier.instances) {
+        expect(instance).not.toHaveProperty("observedTopology");
+      }
+    }
+    expect(mocks.listNetworks).toHaveBeenCalledTimes(1);
+    expect(mocks.getNetwork).toHaveBeenCalledTimes(NETWORK_ROWS.length);
+    const json = JSON.stringify(container.instances[0].observedTopology);
+    expect(json).not.toContain("10.9.9.9");
+    expect(json).not.toContain("ep-secret");
+    expect(json).not.toContain("02:42:aa:bb:cc:dd");
+    expect(json).not.toContain("/sensitive/host/path");
+  });
+
+  it("omits topology entirely when disabled and preserves inventory fetch ordering", async () => {
+    setupTopologyInventory();
+    inspects.set("abc123", topologyInspect());
+    const { assets } = await run({ targetId: "local" });
+    for (const asset of assets) {
+      for (const instance of asset.instances) {
+        expect(instance).not.toHaveProperty("observedTopology");
+      }
+    }
+    expect(mocks.listContainers.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.listNetworks.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("loads topology targets before container listing when enabled and reuses network inspects", async () => {
+    setupTopologyInventory();
+    inspects.set("abc123", topologyInspect());
+    await run({ targetId: "local", importObservedTopology: true });
+    expect(mocks.listNetworks.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.listContainers.mock.invocationCallOrder[0],
+    );
+    expect(mocks.getNetwork).toHaveBeenCalledTimes(NETWORK_ROWS.length);
+  });
+
+  it("omits the whole authoritative set for an ambiguous network reference", async () => {
+    setupTopologyInventory();
+    inspects.set(
+      "abc123",
+      topologyInspect({ NetworkSettings: { Networks: { app: {} } } }),
+    );
+    const { assets } = await run({ targetId: "local", importObservedTopology: true });
+    const container = assets.find((a) => a.category === "CONTAINER")!;
+    expect(container.instances[0]).not.toHaveProperty("observedTopology");
+  });
+
+  it("omits the whole authoritative set for a volume absent from same-run inventory", async () => {
+    setupTopologyInventory();
+    mocks.listVolumes.mockResolvedValue({ Volumes: [] });
+    inspects.set("abc123", topologyInspect());
+    const { assets } = await run({ targetId: "local", importObservedTopology: true });
+    const container = assets.find((a) => a.category === "CONTAINER")!;
+    expect(container.instances[0]).not.toHaveProperty("observedTopology");
+  });
+
+  it("treats none as negative networking state while retaining exact engine placement", async () => {
+    setupTopologyInventory();
+    inspects.set(
+      "abc123",
+      topologyInspect({
+        Mounts: [],
+        NetworkSettings: { Networks: { none: {} } },
+      }),
+    );
+    const { assets } = await run({ targetId: "local", importObservedTopology: true });
+    const container = assets.find((a) => a.category === "CONTAINER")!;
+    expect(container.instances[0].observedTopology).toEqual([
+      { type: "RUNS_ON", targetExternalId: "docker-engine:engine-1" },
+    ]);
+  });
+
+  function setupSwarm(serviceNetworks?: Array<{ Target: string }>) {
+    mocks.info.mockResolvedValue({
+      ID: "engine-1",
+      Name: "docker-1",
+      Swarm: { LocalNodeState: "active", ControlAvailable: true },
+    });
+    mocks.listServices.mockResolvedValue([
+      {
+        ID: "svc1",
+        Spec: {
+          Name: "web",
+          Labels: {},
+          Mode: { Replicated: { Replicas: 1 } },
+          Networks: serviceNetworks,
+          TaskTemplate: { ContainerSpec: { Image: "repo/web:1" } },
+        },
+        ServiceStatus: { RunningTasks: 1, DesiredTasks: 1 },
+      },
+    ]);
+    mocks.listNodes.mockResolvedValue([]);
+    mocks.listSecrets.mockResolvedValue([]);
+    mocks.listContainers.mockResolvedValue([]);
+  }
+
+  it("emits only exact ATTACHED_TO entries on Swarm service aggregate instances", async () => {
+    setupTopologyInventory();
+    setupSwarm([{ Target: "net-data-id" }]);
+    const { assets } = await run({ targetId: "local", importObservedTopology: true });
+    const service = assets.find((a) => a.resourceType === "swarm-service")!;
+    expect(validateDiscoveredAsset(service)).toBe(true);
+    expect(service.instances[0].observedTopology).toEqual([
+      { type: "ATTACHED_TO", targetExternalId: "docker-engine:engine-1::network:local:data" },
+    ]);
+    expect(service.instances[0].observedTopology?.some((e) => e.type === "RUNS_ON")).toBe(false);
+    expect(service.instances[0].observedTopology?.some((e) => e.type === "MOUNTS")).toBe(false);
+  });
+
+  it("emits an empty authoritative topology set for Swarm services with no networks", async () => {
+    setupTopologyInventory();
+    setupSwarm(undefined);
+    const { assets } = await run({ targetId: "local", importObservedTopology: true });
+    const service = assets.find((a) => a.resourceType === "swarm-service")!;
+    expect(service.instances[0].observedTopology).toEqual([]);
+  });
+
+  it("omits the entire Swarm service topology set for an unresolved network reference", async () => {
+    setupTopologyInventory();
+    setupSwarm([{ Target: "missing" }]);
+    const { assets } = await run({ targetId: "local", importObservedTopology: true });
+    const service = assets.find((a) => a.resourceType === "swarm-service")!;
+    expect(service.instances[0]).not.toHaveProperty("observedTopology");
+  });
+});

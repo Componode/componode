@@ -210,6 +210,26 @@ describe("docker importDeclaredEdges — config + manifest", () => {
   it("declares the scope key on the manifest", () => {
     expect(manifest.declaredEdgesConfigKey).toBe("importDeclaredEdges");
   });
+
+  it("accepts importObservedTopology as an independent strict boolean defaulting off", () => {
+    const parsed = dockerConfigSchema.parse({ targetId: "socket" });
+    expect(parsed.importObservedTopology).toBe(false);
+    expect(
+      dockerConfigSchema.parse({ targetId: "socket", importObservedTopology: true })
+        .importObservedTopology,
+    ).toBe(true);
+    expect(() =>
+      dockerConfigSchema.parse({ targetId: "socket", importObservedTopology: "true" }),
+    ).toThrow();
+    expect(() =>
+      dockerConfigSchema.parse({ targetId: "socket", importObservedTopology: 1 }),
+    ).toThrow();
+    // Independent of the SBOM/declared-edge precondition chain.
+    expect(
+      dockerConfigSchema.parse({ targetId: "socket", importObservedTopology: true })
+        .includeSbom,
+    ).toBe(false);
+  });
 });
 
 describe("docker importDeclaredEdges — emission", () => {

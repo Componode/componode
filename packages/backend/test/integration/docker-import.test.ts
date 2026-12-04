@@ -231,4 +231,176 @@ describe("docker source-scoped reconciliation (spec 046)", () => {
       .where("externalId", "=", "docker-engine:E::swarm-service:svc1").executeTakeFirstOrThrow();
     expect(inst2.status).toBe("GONE");
   });
+
+  it("persists Docker-shaped placement, attachment, and mount claims on the Hub path (spec 092)", async () => {
+    const source = "docker-engine:engine-1";
+    const engine: DiscoveredAsset = {
+      externalId: source, name: "docker-1", category: "COMPUTE", provider: "DOCKER",
+      resourceType: "docker-engine", instances: [], details: null,
+    };
+    const network: DiscoveredAsset = {
+      externalId: `${source}::network:local:data`, name: "data", category: "NETWORK", provider: "DOCKER",
+      resourceType: "network", instances: [], details: null,
+    };
+    const volume: DiscoveredAsset = {
+      externalId: `${source}::volume:data-vol`, name: "data-vol", category: "STORAGE", provider: "DOCKER",
+      resourceType: "volume", instances: [], details: null,
+    };
+    const workload: DiscoveredAsset = {
+      externalId: "compose:shop:web", name: "shop/web", category: "CONTAINER", provider: "DOCKER",
+      resourceType: "compose-service", instances: [{
+        externalId: `${source}::c1`, environment: "PRODUCTION", status: "RUNNING",
+        observedTopology: [
+          { type: "RUNS_ON", targetExternalId: source },
+          { type: "ATTACHED_TO", targetExternalId: network.externalId },
+          { type: "MOUNTS", targetExternalId: volume.externalId, destination: "/var/lib/app" },
+        ],
+      }], details: null,
+    };
+    (getImporter as any).mockResolvedValueOnce(dockerImporter([engine, network, volume, workload], source));
+    const cfg = await createConfig();
+    await testDb!.db.updateTable("importer_configs")
+      .set({ scope: { ...cfg.scope, importObservedTopology: true } })
+      .where("id", "=", cfg.id)
+      .execute();
+
+    const run = await runOnce(cfg.id);
+    expect(run.status).toBe("COMPLETED");
+    const readClaims = async () => Promise.all([
+      testDb!.db.selectFrom("observed_runs_on_claims").selectAll().execute(),
+      testDb!.db.selectFrom("observed_attached_to_claims").selectAll().execute(),
+      testDb!.db.selectFrom("observed_mounts_claims").selectAll().execute(),
+    ]);
+    let [runsOn, attachedTo, mounts] = await readClaims();
+    for (let i = 0; i < 50 && (runsOn.length !== 1 || attachedTo.length !== 1 || mounts.length !== 1); i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      [runsOn, attachedTo, mounts] = await readClaims();
+    }
+    expect(runsOn).toHaveLength(1);
+    expect(attachedTo).toHaveLength(1);
+    expect(mounts).toHaveLength(1);
+    expect(mounts[0].destination).toBe("/var/lib/app");
+
+    const networkComponent = await testDb!.db.selectFrom("components").select("id")
+      .where("externalId", "=", network.externalId).executeTakeFirstOrThrow();
+    const reverse = await app.inject({
+      method: "GET",
+      url: `/api/v1/components/${networkComponent.id}/observed-topology?direction=reverse`,
+      cookies: { [SESSION_COOKIE_NAME]: adminSession },
+    });
+    expect(reverse.statusCode).toBe(200);
+    const body = JSON.parse(reverse.payload);
+    expect(body.pagination.total).toBe(1);
+    expect(body.data[0].relation).toBe("ATTACHED_TO");
+  });
+
+  it("keeps prior Docker claims fail-closed when targets are cross-source or absent from the same run (spec 092)", async () => {
+    const source = "docker-engine:engine-negative";
+    const engine: DiscoveredAsset = {
+      externalId: source, name: "docker-negative", category: "COMPUTE", provider: "DOCKER",
+      resourceType: "docker-engine", instances: [], details: null,
+    };
+    const network: DiscoveredAsset = {
+      externalId: `${source}::network:local:data`, name: "data", category: "NETWORK", provider: "DOCKER",
+      resourceType: "network", instances: [], details: null,
+    };
+    const volume: DiscoveredAsset = {
+      externalId: `${source}::volume:data-vol`, name: "data-vol", category: "STORAGE", provider: "DOCKER",
+      resourceType: "volume", instances: [], details: null,
+    };
+    const topology = [
+      { type: "RUNS_ON", targetExternalId: source },
+      { type: "ATTACHED_TO", targetExternalId: network.externalId },
+      { type: "MOUNTS", targetExternalId: volume.externalId, destination: "/var/lib/app" },
+    ] as const;
+    const workload: DiscoveredAsset = {
+      externalId: "compose:negative:web", name: "negative/web", category: "CONTAINER", provider: "DOCKER",
+      resourceType: "compose-service", instances: [{
+        externalId: `${source}::c1`, environment: "PRODUCTION", status: "RUNNING",
+        observedTopology: [...topology],
+      }, {
+        externalId: `${source}::canary`, environment: "PRODUCTION", status: "RUNNING",
+        observedTopology: [{ type: "RUNS_ON", targetExternalId: source }],
+      }], details: null,
+    };
+    (getImporter as any).mockResolvedValueOnce(dockerImporter([engine, network, volume, workload], source));
+    const cfg = await createConfig();
+    await testDb!.db.updateTable("importer_configs")
+      .set({ scope: { ...cfg.scope, importObservedTopology: true } })
+      .where("id", "=", cfg.id)
+      .execute();
+    expect((await runOnce(cfg.id)).status).toBe("COMPLETED");
+
+    const claimCounts = async () => Promise.all([
+      testDb!.db.selectFrom("observed_runs_on_claims").selectAll().execute(),
+      testDb!.db.selectFrom("observed_attached_to_claims").selectAll().execute(),
+      testDb!.db.selectFrom("observed_mounts_claims").selectAll().execute(),
+    ]);
+    const waitForClaimCounts = async (expected: [number, number, number]) => {
+      let rows = await claimCounts();
+      for (let i = 0; i < 50 && rows.some((rowsForTable, index) => rowsForTable.length !== expected[index]); i++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        rows = await claimCounts();
+      }
+      return rows;
+    };
+    let counts = await waitForClaimCounts([2, 1, 1]);
+    expect(counts.map((rows) => rows.length)).toEqual([2, 1, 1]);
+
+    // These targets exist in the catalog, but not as same-run yields from the
+    // reporting Source. They must not satisfy importer target resolution.
+    const crossNetworkId = uuidv7();
+    const crossVolumeId = uuidv7();
+    await testDb!.db.insertInto("components").values([
+      {
+        id: crossNetworkId, externalId: "docker-engine:other::network:local:data",
+        name: "other-data", slug: `other-data-${randomSuffix()}`, category: "NETWORK", provider: "DOCKER",
+        resourceType: "network", lifecycle: "ACTIVE", details: null,
+      },
+      {
+        id: crossVolumeId, externalId: "docker-engine:other::volume:data-vol",
+        name: "other-data-vol", slug: `other-data-vol-${randomSuffix()}`, category: "STORAGE", provider: "DOCKER",
+        resourceType: "volume", lifecycle: "ACTIVE", details: null,
+      },
+    ] as never).execute();
+
+    const incompleteWorkload: DiscoveredAsset = {
+      ...workload,
+      instances: [{
+        ...workload.instances[0],
+        observedTopology: [
+          { type: "RUNS_ON", targetExternalId: source },
+          { type: "ATTACHED_TO", targetExternalId: "docker-engine:other::network:local:data" },
+          { type: "MOUNTS", targetExternalId: "docker-engine:other::volume:data-vol", destination: "/var/lib/app" },
+          // These are catalog-existing targets from the first run, but the
+          // current run did not yield them, so they are also unresolved.
+          { type: "ATTACHED_TO", targetExternalId: network.externalId },
+          { type: "MOUNTS", targetExternalId: volume.externalId, destination: "/var/lib/app" },
+        ],
+      }, {
+        ...workload.instances[1],
+      }],
+    };
+    (getImporter as any).mockResolvedValueOnce(dockerImporter([engine, incompleteWorkload], source));
+    const secondRun = await runOnce(cfg.id);
+    expect(secondRun.status).toBe("COMPLETED");
+
+    const canaryInstance = await testDb!.db.selectFrom("component_instances").select("id")
+      .where("externalId", "=", `${source}::canary`).executeTakeFirstOrThrow();
+    let canaryClaim = await testDb!.db.selectFrom("observed_runs_on_claims").selectAll()
+      .where("subjectInstanceId", "=", canaryInstance.id).executeTakeFirst();
+    for (let i = 0; i < 50 && canaryClaim?.importRunId !== secondRun.id; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      canaryClaim = await testDb!.db.selectFrom("observed_runs_on_claims").selectAll()
+        .where("subjectInstanceId", "=", canaryInstance.id).executeTakeFirst();
+    }
+    expect(canaryClaim?.importRunId).toBe(secondRun.id);
+
+    counts = await claimCounts();
+    expect(counts.map((rows) => rows.length)).toEqual([2, 1, 1]);
+    const targetIds = counts.flat().map((row) => row.targetComponentId);
+    expect(targetIds).not.toContain(crossNetworkId);
+    expect(targetIds).not.toContain(crossVolumeId);
+  });
+
 });

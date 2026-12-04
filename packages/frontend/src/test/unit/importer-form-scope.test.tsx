@@ -497,6 +497,11 @@ const DOCKER = {
       environmentLabel: { type: "string" },
       environmentMap: { type: "object", additionalProperties: { type: "string" } },
       includeImages: { type: "boolean", default: false },
+      importObservedTopology: {
+        type: "boolean",
+        default: false,
+        description: "Import provider-reported engine placement, network attachments, and volume mounts as observed topology",
+      },
       componentIdLabel: { type: "string", default: "componode.component-id" },
       sourceKey: { type: "string" },
     },
@@ -519,6 +524,9 @@ describe("ImporterForm — advanced scope disclosure (spec 063)", () => {
     expect(document.getElementById("i-scope-sourceKey")).toBeNull();
     expect(document.getElementById("i-scope-environmentLabel")).toBeTruthy();
     expect(document.getElementById("i-scope-includeImages")).toBeTruthy();
+    const topology = screen.getByRole("switch", { name: /import observed topology/i });
+    expect(topology.getAttribute("data-state")).toBe("unchecked");
+    expect(screen.getByText(/provider-reported engine placement/i)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /advanced options \(3\)/i }));
     expect(document.getElementById("i-scope-componentIdLabel")).toBeTruthy();
     expect(document.getElementById("i-scope-sourceKey")).toBeTruthy();

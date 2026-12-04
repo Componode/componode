@@ -44,8 +44,20 @@ import {
   type VolumeSummary,
   type VolumeUsageData,
 } from "./infra.js";
+import {
+  buildContainerObservedTopology,
+  buildNetworkResolver,
+  buildSwarmServiceObservedTopology,
+  type NetworkResolver,
+} from "./topology.js";
 
 const INSPECT_CONCURRENCY = 8;
+
+function normalizeNetworkList(
+  networks: NetworkInspect[] | { Networks?: NetworkInspect[] },
+) {
+  return Array.isArray(networks) ? networks : (networks.Networks ?? []);
+}
 
 async function mapWithConcurrency<T, R>(
   items: T[],
@@ -68,7 +80,7 @@ async function mapWithConcurrency<T, R>(
 
 export class DockerImporter implements Importer {
   readonly name = "docker";
-  readonly version = "1.1.0";
+  readonly version = "1.2.0";
 
   async *run(
     config: Record<string, unknown>,
@@ -83,6 +95,49 @@ export class DockerImporter implements Importer {
       context.resolveTarget(parsed.targetId),
     );
     const docker = new Docker(buildDockerOptions(profile, secrets));
+
+    // Topology resolution needs same-run target inventory before carrier
+    // assets are yielded. These cached rows are reused by the existing
+    // infrastructure phase so enabling the carrier adds no duplicate
+    // network/volume list or network inspect calls. The cache stays empty
+    // when the opt-in is off, preserving legacy call and yield ordering.
+    let cachedNetworkList: NetworkInspect[] | undefined;
+    let cachedNetworkInspects: NetworkInspect[] | undefined;
+    let cachedVolumeList: VolumeSummary[] | undefined;
+    let topologyNetworkResolver: NetworkResolver | undefined;
+    let topologyVolumeNames: Set<string> | undefined;
+    const inspectNetworks = async (networkList: NetworkInspect[]) =>
+      mapWithConcurrency(
+        networkList,
+        INSPECT_CONCURRENCY,
+        (n) => {
+          const key = n?.Id ?? n?.Name;
+          if (!key) {
+            throw new Error("network list row missing both Id and Name");
+          }
+          return docker.getNetwork(key).inspect() as Promise<NetworkInspect>;
+        },
+        context.signal,
+      );
+    const loadTopologyTargets = async () => {
+      context.reportPhase("Inventorying topology targets");
+      const [networks, volumesResp] = await Promise.all([
+        docker.listNetworks() as Promise<
+          NetworkInspect[] | { Networks?: NetworkInspect[] }
+        >,
+        docker.listVolumes() as Promise<{ Volumes?: VolumeSummary[] }>,
+      ]);
+      cachedNetworkList = normalizeNetworkList(networks);
+      cachedVolumeList = volumesResp.Volumes ?? [];
+      cachedNetworkInspects = await inspectNetworks(cachedNetworkList);
+      topologyNetworkResolver = buildNetworkResolver(
+        cachedNetworkInspects,
+        sourceIdentity,
+      );
+      topologyVolumeNames = new Set(
+        cachedVolumeList.map((volume) => volume.Name).filter(Boolean),
+      );
+    };
 
     context.reportPhase("Identifying source");
     const info = (await docker.info()) as EngineInfo;
@@ -114,6 +169,11 @@ export class DockerImporter implements Importer {
       throw new Error("Invalid discovered asset for docker engine");
     }
     yield engineAsset;
+
+    if (parsed.importObservedTopology) {
+      if (context.signal.aborted) return;
+      await loadTopologyTargets();
+    }
 
     // Swarm inventory gate (ADR-121 Amendment 2): gated entirely on the
     // already-fetched /info — non-Swarm and worker-only endpoints make
@@ -150,6 +210,12 @@ export class DockerImporter implements Importer {
           parsed.environmentLabel,
           parsed.environmentMap,
         );
+        if (topologyNetworkResolver) {
+          const topology = buildSwarmServiceObservedTopology(svc, topologyNetworkResolver);
+          if (topology.complete) {
+            asset.instances[0]!.observedTopology = topology.entries;
+          }
+        }
         if (!validateDiscoveredAsset(asset)) {
           throw new Error(`Invalid discovered asset for swarm service ${svc.Spec?.Name ?? svc.ID}`);
         }
@@ -199,6 +265,17 @@ export class DockerImporter implements Importer {
         parsed.environmentMap,
         parsed.componentIdLabel,
       );
+      if (topologyNetworkResolver && topologyVolumeNames) {
+        const topology = buildContainerObservedTopology(
+          inspect,
+          sourceIdentity,
+          topologyNetworkResolver,
+          topologyVolumeNames,
+        );
+        if (topology.complete) {
+          mapped.instance.observedTopology = topology.entries;
+        }
+      }
       const group = groups.get(mapped.identity.externalId) ?? {
         identity: mapped.identity,
         instances: [],
@@ -435,34 +512,40 @@ export class DockerImporter implements Importer {
     // partial infra inventory is never emitted (FR-012).
     if (context.signal.aborted) return;
     context.reportPhase("Inventorying infrastructure");
-    const [networks, volumesResp, dfResp] = await Promise.all([
-      docker.listNetworks() as Promise<
-        NetworkInspect[] | { Networks?: NetworkInspect[] }
-      >,
-      docker.listVolumes() as Promise<{ Volumes?: VolumeSummary[] }>,
-      docker.df() as Promise<{
+    let networkList: NetworkInspect[];
+    let volumeList: VolumeSummary[];
+    let networkInspects: NetworkInspect[];
+    let dfResp: {
+      Volumes?: (VolumeSummary & { UsageData?: VolumeUsageData })[];
+    };
+
+    if (cachedNetworkList && cachedNetworkInspects && cachedVolumeList) {
+      // Topology-enabled runs already fetched list/inspect rows before
+      // carrier emission. Only df remains here; reusing the cache keeps the
+      // enabled path from doubling network inventory calls.
+      dfResp = (await docker.df()) as {
         Volumes?: (VolumeSummary & { UsageData?: VolumeUsageData })[];
-      }>,
-    ]);
-    const networkList = Array.isArray(networks)
-      ? networks
-      : (networks.Networks ?? []);
-    const volumeList = volumesResp.Volumes ?? [];
+      };
+      networkList = cachedNetworkList;
+      volumeList = cachedVolumeList;
+      networkInspects = cachedNetworkInspects;
+    } else {
+      const [networks, volumesResp, df] = await Promise.all([
+        docker.listNetworks() as Promise<
+          NetworkInspect[] | { Networks?: NetworkInspect[] }
+        >,
+        docker.listVolumes() as Promise<{ Volumes?: VolumeSummary[] }>,
+        docker.df() as Promise<{
+          Volumes?: (VolumeSummary & { UsageData?: VolumeUsageData })[];
+        }>,
+      ]);
+      networkList = normalizeNetworkList(networks);
+      volumeList = volumesResp.Volumes ?? [];
+      dfResp = df;
+      networkInspects = await inspectNetworks(networkList);
+    }
     const usageByName = new Map(
       (dfResp.Volumes ?? []).map((v) => [v.Name, v.UsageData]),
-    );
-
-    const networkInspects = await mapWithConcurrency(
-      networkList,
-      INSPECT_CONCURRENCY,
-      (n) => {
-        const key = n?.Id ?? n?.Name;
-        if (!key) {
-          throw new Error("network list row missing both Id and Name");
-        }
-        return docker.getNetwork(key).inspect() as Promise<NetworkInspect>;
-      },
-      context.signal,
     );
     for (const net of networkInspects) {
       if (context.signal.aborted) return;

@@ -243,3 +243,60 @@ Extends the item-8 allowlist with bounded infrastructure components:
 ## Amendment — observed component topology (ADR-136)
 
 ADR-136 identifies Docker as the intended first observed-topology carrier. Docker emission, exclusions, configuration schema, and form UX are later carrier-spec work, not part of spec 091 core.
+
+
+## Amendment 5 — Observed-topology carrier (spec 092)
+
+Docker becomes the first production carrier of ADR-136 observed component
+topology behind the strict optional scope boolean
+`importObservedTopology` (default `false`). Existing configs remain valid
+and topology-off. The key is independent of `includeSbom` and
+`importDeclaredEdges`; the ordinary schema-driven create/edit form exposes
+it as a first-class boolean control. Hub and Import Agent execute the same
+importer implementation, so equivalent engine state yields equivalent
+declarations.
+
+1. **Container carrier matrix** — when enabled and exact resolution is
+   complete, every concrete container instance carries an authoritative
+   `observedTopology` set containing exactly one `RUNS_ON` entry targeting
+   the same-run engine component (the source identity verbatim), plus
+   `ATTACHED_TO` entries for actual container network attachments and
+   destination-qualified `MOUNTS` entries for actual mounts of Docker type
+   `volume`. Stopped/created/exited containers still report engine
+   placement while they exist. Provider-generated anonymous volume names
+   are admissible stable volume identities when inventoried in the same
+   run.
+2. **Swarm service carrier matrix** — service aggregate instances carry
+   only `ATTACHED_TO` entries for networks explicitly declared in
+   `Spec.Networks`; a service with no declared networks carries `[]`.
+   Services never carry `RUNS_ON`, node/task placement, or `MOUNTS` in
+   this carrier slice. Engine, network, volume, image, node, and secret
+   assets are non-carriers.
+3. **Exact network resolution** — when enabled, same-run network list and
+   inspect inventory is loaded before carrier assets are yielded and
+   cached for the Amendment-4 infrastructure phase (no duplicate calls).
+   Container attachment `NetworkID` values and Swarm `Target` values
+   resolve by provider ID first, then reference-as-ID, then reference-as-name only when exactly one inspected network across all scopes bears
+   that name. Scope is never guessed. Provider IDs are in-memory evidence
+   only, never emitted qualifiers or details.
+4. **Fail-closed admission** — missing, ambiguous, malformed, or
+   unsupported genuine references make the whole subject omit
+   `observedTopology`, preserving prior core claims; no partial
+   authoritative set is emitted. The special `none` network is negative
+   networking state, not a target. Container-shared network namespaces
+   create no inferred claim. Volume targets must be present in same-run
+   volume inventory; ADR-136 same-run/same-Source resolution remains the
+   authoritative backstop.
+5. **Exclusions and minimization** — bind/tmpfs mounts, image-only volume
+   metadata, ports, aliases, links, labels, traffic-like hints, task
+   counts, node state, secrets, configs, update state, events, stats,
+   logs, task inspection, and streaming/high-cardinality collection emit
+   no topology. Topology emission never reads or emits raw bind source
+   paths, volume mountpoints/options, network IPAM or endpoint
+   addressing, environment variables, health-check output, secrets, or
+   config contents.
+6. **Core boundary** — ADR-136 owns validation, dedupe/self-reference
+   handling, typed persistence, completed-run reconciliation, visibility,
+   and reads. This amendment adds no database migration, API endpoint,
+   topology UI, product-health effect, dependency-edge behavior, BOM
+   behavior, auto-grouping change, or executor-specific topology path.
