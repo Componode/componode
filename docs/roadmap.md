@@ -634,6 +634,18 @@ file tracks shipped and upcoming work — update it when a spec completes.
   evidence rather than dependency, impact, Product-health, recursive graph,
   or Product Supporting-infrastructure aggregation.
 
+- `094-product-supporting-infrastructure-ui` — Product detail's existing
+  Components tab gains read-only progressive Supporting infrastructure
+  disclosure backed by an authenticated Product summary read: exact
+  direct/group/inherited reachable-scope attribution and deduplication,
+  distinct visible target-Component affordance counts, count-only hidden
+  evidence, explicit include-gone semantics, lazy forward-only observed
+  topology expansion, provenance/freshness, server pagination, and honest
+  empty/error states. Platform internals reached only through
+  `CONSUMES_FROM` remain outside the Product support scope, and observed
+  facts stay distinct from curated dependencies, composition, impact, and
+  Product health.
+
 ## Next — post-v1.1
 
 The shipped list above is the canonical inventory. The next initiative comes
@@ -642,13 +654,12 @@ from `researches/` and the deferred queues below.
 Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
-1. **Observed topology follow-on** — Product Supporting-infrastructure UI.
-2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
+1. **Security/auth batch** — G16 TOTP (settings/security toggle, no
    backend; needs ADR), G17 session-concurrency + IP-binding controls,
    G27 auth hardening (allowed email domains, password policy,
    register work-email), G30 "keep me signed in" per-session TTL on
    login. Cohesive grouped spec; needs an ADR for 2FA.
-3. **G26** — `includeGone` opt-in on component detail. Small
+2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
 Further deferred entries — kept here as the standing reference so

@@ -317,6 +317,10 @@ export type {
   ObservedTopologyInstanceRef,
   ObservedTopologyProvenance,
   ObservedTopologyReadResult,
+  ProductSupportingInfrastructureComponentSummary,
+  ProductSupportingInfrastructureProductRef,
+  ProductSupportingInfrastructureScopeSummary,
+  ProductSupportingInfrastructureSummary,
 } from "@componode/core";
 import type { Paginated } from "@componode/core";
 

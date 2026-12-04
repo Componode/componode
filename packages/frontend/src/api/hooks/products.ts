@@ -7,6 +7,7 @@ import type {
   DigitalProduct,
   Link,
   BootstrapReport,
+  ProductSupportingInfrastructureSummary,
 } from "@/api/types";
 
 /** Spec 068 / ADR-130 sort whitelist for `GET /products` (contract doc). */
@@ -111,6 +112,22 @@ export function useProduct(slug: string | undefined) {
   return useQuery({
     queryKey: ["products", "detail", slug],
     queryFn: () => api<ProductDetail>(`/products/${slug}`),
+    enabled: !!slug,
+  });
+}
+
+/** Spec 094: compact Product-scope support counts; one read per include-gone mode. */
+export function useProductSupportingInfrastructureSummary(
+  slug: string | undefined,
+  options: { includeGone?: boolean } = {},
+) {
+  const includeGone = options.includeGone ?? false;
+  return useQuery({
+    queryKey: ["products", "supporting-infrastructure", slug, includeGone],
+    queryFn: () =>
+      api<ProductSupportingInfrastructureSummary>(
+        `/products/${slug}/supporting-infrastructure/summary${includeGone ? "?includeGone=true" : ""}`,
+      ),
     enabled: !!slug,
   });
 }

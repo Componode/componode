@@ -192,6 +192,16 @@ describe("openapi.yaml route coverage", () => {
 });
 
 describe("openapi.yaml access annotations", () => {
+  it("documents the product supporting-infrastructure summary as an authenticated read without a write role", () => {
+    const op = specOperation(
+      "/products/{slug}/supporting-infrastructure/summary",
+      "GET",
+    );
+    expect(op).toBeDefined();
+    expect(op?.security).not.toEqual([]);
+    expect(op?.["x-permission"]).toBeUndefined();
+  });
+
   it("x-permission matches the tagged requireRole permission", () => {
     const mismatches: string[] = [];
     for (const r of collected) {

@@ -18,6 +18,7 @@ import {
   ENVIRONMENT_META,
   type Environment,
   HEALTH_META,
+  INSTANCE_STATUS_META,
   type InstanceStatus,
   LIFECYCLE_META,
   type Lifecycle,
@@ -87,6 +88,10 @@ export const LifecycleBadge = ({ value }: { value: Lifecycle }) => <StatusBadge 
 export function HealthBadge({ value }: { value: InstanceStatus | null }) {
   if (!value) return <span className="text-sm text-muted-foreground">No data</span>
   return <StatusBadge {...metaOr(HEALTH_META, value)} />
+}
+export function InstanceStatusBadge({ value }: { value: InstanceStatus | null }) {
+  if (!value) return <span className="text-sm text-muted-foreground">No data</span>
+  return <StatusBadge {...metaOr(INSTANCE_STATUS_META, value)} />
 }
 export const EnvironmentBadge = ({ value }: { value: Environment }) => <StatusBadge {...metaOr(ENVIRONMENT_META, value)} />
 /**

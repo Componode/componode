@@ -104,6 +104,15 @@ export const HEALTH_META: Record<InstanceStatus, Meta> = {
   GONE: { label: "Gone", description: "Instance no longer observed by its importer", tone: "neutral" },
 }
 
+/** Operational instance status (ADRs 014/034) — provider-reported state only,
+ * distinct from derived Product-health language. */
+export const INSTANCE_STATUS_META: Record<InstanceStatus, Meta> = {
+  RUNNING: { ...HEALTH_META.RUNNING, description: "Instance currently reported as running" },
+  STOPPED: { ...HEALTH_META.STOPPED, description: "Instance currently reported as stopped" },
+  ERROR: { ...HEALTH_META.ERROR, description: "Instance currently reported in error" },
+  GONE: { ...HEALTH_META.GONE, description: "Instance no longer observed by its importer" },
+}
+
 export const ENVIRONMENT_META: Record<Environment, Meta> = {
   PRODUCTION: { label: "Production", description: "Live environment serving real users", tone: "brand" },
   STAGING: { label: "Staging", description: "Pre-production mirror", tone: "info" },

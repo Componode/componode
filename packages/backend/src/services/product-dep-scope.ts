@@ -14,6 +14,8 @@ export interface ScopedComponent {
   name: string;
   slug: string;
   category: string;
+  provider: string;
+  resourceType: string;
   lifecycle: string;
   sources: DepSource[];
 }
@@ -65,6 +67,8 @@ export async function productComponentScope(
       "components.name",
       "components.slug",
       "components.category",
+      "components.provider",
+      "components.resourceType",
       "components.lifecycle",
       "digital_products.id as viaId",
       "digital_products.name as viaName",
@@ -101,6 +105,8 @@ export async function productComponentScope(
       "components.name",
       "components.slug",
       "components.category",
+      "components.provider",
+      "components.resourceType",
       "components.lifecycle",
       "component_groups.id as groupId",
       "component_groups.name as groupName",
@@ -122,7 +128,15 @@ export async function productComponentScope(
         : `INHERITED:${s.product.id}`;
 
   function addDep(
-    c: { id: string; name: string; slug: string; category: string; lifecycle: string },
+    c: {
+      id: string;
+      name: string;
+      slug: string;
+      category: string;
+      provider: string;
+      resourceType: string;
+      lifecycle: string;
+    },
     source: DepSource,
   ) {
     const entry =

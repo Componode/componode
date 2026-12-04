@@ -72,6 +72,18 @@ export const listProductsQuerySchema = listParamsBaseSchema
   })
   .strict();
 
+
+/** Spec 094: strict aggregate-read query. Unlike the shared permissive
+ * boolean preprocessor, this contract accepts only literal true/false. */
+export const productSupportingInfrastructureSummaryQuerySchema = z
+  .object({
+    includeGone: z
+      .union([z.literal("true"), z.literal("false")])
+      .default("false")
+      .transform((v) => v === "true"),
+  })
+  .strict();
+
 export const addComposesEdgeSchema = z.object({ childId: z.string().uuid() }).strict();
 export const addConsumesFromEdgeSchema = z
   .object({ platformId: z.string().uuid() })
@@ -117,4 +129,7 @@ export const promoteToPlatformSchema = z
 export type CreateProductInput = z.infer<typeof createProductSchema>;
 export type UpdateProductInput = z.infer<typeof updateProductSchema>;
 export type ListProductsQuery = z.infer<typeof listProductsQuerySchema>;
+export type ProductSupportingInfrastructureSummaryQuery = z.infer<
+  typeof productSupportingInfrastructureSummaryQuerySchema
+>;
 export type PromoteToPlatformInput = z.infer<typeof promoteToPlatformSchema>;

@@ -43,6 +43,28 @@ or Product-health affordance. This amendment changes presentation only —
 not claim persistence, admission, reconciliation, visibility, relations,
 or Product semantics.
 
+## Amendment 2 — Product supporting-infrastructure UI (spec 094)
+
+Product detail may aggregate the factual observed-topology read into the
+existing **Components** tab as progressive disclosure, but it must not
+create a second topology truth. A dedicated authenticated Product summary
+read reports only compact affordance metadata over exactly the reachable
+Component set already used by Product detail — direct Components, current
+members of depended ComponentGroups, and inherited Components through
+composed child Products, deduplicated across paths. `CONSUMES_FROM` remains
+a platform consumption relation and never expands platform internals.
+
+The per-row count is distinct visible non-retired target Components across
+`RUNS_ON`, `ATTACHED_TO`, and `MOUNTS`, never claims, instances,
+destinations, or provenance rows. Hidden evidence is count-only and uses
+the same current Source/config visibility boundary as the canonical detail
+read. Expansion reuses the forward one-hop Component observed-topology read;
+no Product-specific row endpoint, recursive traversal, write path,
+suppression, impact analysis, composition change, or health rollup is
+introduced. Copy remains factual placement/attachment/mount language, empty
+means no visible reported rows rather than proven external absence, and
+gone-subject inclusion is explicit and surface-wide.
+
 ## Amendments to earlier ADRs
 
 - **ADR-048** — observed topology uses typed per-relation claim tables consistent with the typed-persistence doctrine; it is not a polymorphic edge graph.

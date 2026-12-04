@@ -6,6 +6,7 @@ import {
   listProductsQuerySchema,
   listProductPackagesQuerySchema,
   listProductPackageConsumersQuerySchema,
+  productSupportingInfrastructureSummaryQuerySchema,
 } from "@componode/core";
 import type { AuthenticatedRequest } from "../plugins/session.js";
 import { requireRole } from "../plugins/rbac.js";
@@ -20,6 +21,7 @@ import {
   listProductPackages,
   listProductPackageConsumers,
 } from "../services/product-packages-service.js";
+import { getProductSupportingInfrastructureSummary } from "../services/product-supporting-infrastructure-service.js";
 import {
   addComposesEdge,
   removeComposesEdge,
@@ -126,6 +128,28 @@ export async function productRoutes(app: FastifyInstance): Promise<void> {
           .send({ code: "NOT_FOUND", message: "Product not found" });
       }
       return reply.status(200).send(detail);
+    },
+  );
+
+  // Spec 094 — aggregate supporting-infrastructure affordance metadata for
+  // the Product Components tab. Detail rows intentionally remain on the
+  // canonical component observed-topology read.
+  app.get(
+    "/products/:slug/supporting-infrastructure/summary",
+    { preHandler: [app.verifySession] },
+    async (req: FastifyRequest, reply: FastifyReply) => {
+      const { slug } = req.params as { slug: string };
+      const query = productSupportingInfrastructureSummaryQuerySchema.safeParse(req.query);
+      if (!query.success) {
+        return validationFailed(reply, query.error.issues);
+      }
+      const result = await getProductSupportingInfrastructureSummary(slug, query.data);
+      if (!result) {
+        return reply
+          .status(404)
+          .send({ code: "NOT_FOUND", message: "Product not found" });
+      }
+      return reply.status(200).send(result);
     },
   );
 

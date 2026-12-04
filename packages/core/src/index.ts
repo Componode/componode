@@ -162,6 +162,12 @@ export type {
   PlatformCandidate,
   PromoteToPlatformResult,
 } from "./contracts/digital-product.js";
+export type {
+  ProductSupportingInfrastructureComponentSummary,
+  ProductSupportingInfrastructureProductRef,
+  ProductSupportingInfrastructureScopeSummary,
+  ProductSupportingInfrastructureSummary,
+} from "./contracts/product-supporting-infrastructure.js";
 export type { LineOfBusiness } from "./contracts/line-of-business.js";
 export type { Team } from "./contracts/team.js";
 export type { ImporterConfig } from "./contracts/importer-config.js";
@@ -475,11 +481,13 @@ export {
   addConsumesFromEdgeSchema,
   addDependsOnEdgeSchema,
   promoteToPlatformSchema,
+  productSupportingInfrastructureSummaryQuerySchema,
 } from "./schemas/product.js";
 export type {
   CreateProductInput,
   UpdateProductInput,
   ListProductsQuery,
+  ProductSupportingInfrastructureSummaryQuery,
   PromoteToPlatformInput,
 } from "./schemas/product.js";
 export {

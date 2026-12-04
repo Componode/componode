@@ -923,6 +923,72 @@ paths:
               schema: { type: object }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+  /products/{slug}/supporting-infrastructure/summary:
+    get:
+      tags: [Products]
+      summary: Product supporting-infrastructure summary (spec 094)
+      description: >-
+        Aggregate affordance metadata for the Product Components-tab
+        Supporting infrastructure progressive-disclosure surface. The
+        reachable Component set exactly matches Product detail: direct
+        Components, current members of depended ComponentGroups, and
+        Components inherited through composed child Products, deduplicated
+        across paths. `visibleTargetCount` counts distinct visible non-retired
+        target Components across current one-hop RUNS_ON, ATTACHED_TO, and
+        MOUNTS claims — never raw claims, instances, destinations, or
+        provenance rows. `hiddenClaimCount` mirrors the canonical
+        observed-topology visibility boundary and never exposes hidden rows.
+        CONSUMES_FROM platform internals are not expanded. Side-effect-free;
+        readable by every authenticated role.
+      parameters:
+        - in: path
+          name: slug
+          required: true
+          schema: { type: string }
+        - in: query
+          name: includeGone
+          schema: { type: boolean, default: false }
+          description: Include GONE subject instances in visible/hidden aggregate semantics
+      responses:
+        "200":
+          description: Product-scope supporting-infrastructure aggregate
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [product, includeGone, scope, components]
+                properties:
+                  product:
+                    type: object
+                    required: [id, name, slug]
+                    properties:
+                      id: { type: string, format: uuid }
+                      name: { type: string }
+                      slug: { type: string }
+                  includeGone: { type: boolean }
+                  scope:
+                    type: object
+                    required: [reachableComponentCount, componentsWithVisibleSupport, componentsWithoutVisibleSupport, hiddenClaimCount]
+                    properties:
+                      reachableComponentCount: { type: integer, minimum: 0 }
+                      componentsWithVisibleSupport: { type: integer, minimum: 0 }
+                      componentsWithoutVisibleSupport: { type: integer, minimum: 0 }
+                      hiddenClaimCount: { type: integer, minimum: 0 }
+                  components:
+                    type: array
+                    items:
+                      type: object
+                      required: [component, depSources, visibleTargetCount, hiddenClaimCount]
+                      properties:
+                        component: { $ref: "#/components/schemas/ObservedTopologyComponentRef" }
+                        depSources:
+                          type: array
+                          items: { $ref: "#/components/schemas/ProductDepSource" }
+                        visibleTargetCount: { type: integer, minimum: 0 }
+                        hiddenClaimCount: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /products/{slug}/packages:
     get:
       tags: [Products]
