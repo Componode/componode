@@ -24,12 +24,12 @@ test.describe('observed topology API', () => {
     try {
       await client.query(
         `INSERT INTO importer_configs (id, "importerName", label, scope, enabled)
-         VALUES ($1,'github',$2,$3::jsonb,true)`,
-        [ids.config, `pw-topology-${suffix}`, JSON.stringify({ org: 'pw', importObservedTopology: true })],
+         VALUES ($1,'observed-topology-fixture',$2,$3::jsonb,true)`,
+        [ids.config, `pw-topology-${suffix}`, JSON.stringify({ importObservedTopology: true })],
       );
       await client.query(
         `INSERT INTO importer_sources (id, "importerName", "externalIdentity", label, status, "boundConfigId")
-         VALUES ($1,'github',$2,$3,'ACTIVE',$4)`,
+         VALUES ($1,'observed-topology-fixture',$2,$3,'ACTIVE',$4)`,
         [ids.source, `pw-topology-src-${suffix}`, `PW topology ${suffix}`, ids.config],
       );
       for (const [id, slug, category] of [
@@ -38,7 +38,7 @@ test.describe('observed topology API', () => {
       ] as const) {
         await client.query(
           `INSERT INTO components (id, name, slug, category, provider, "resourceType", lifecycle)
-           VALUES ($1,$2,$2,$3,'DOCKER','docker:fixture','ACTIVE')`,
+           VALUES ($1,$2,$2,$3,'OTHER','fixture:topology','ACTIVE')`,
           [id, slug, category],
         );
       }
@@ -66,6 +66,10 @@ test.describe('observed topology API', () => {
       });
       expect(res.body.data[0].provenance[0]).toMatchObject({ sourceId: ids.source, configId: ids.config });
     } finally {
+      await client.query('DELETE FROM importer_sources WHERE id = $1', [ids.source]);
+      await client.query('DELETE FROM importer_configs WHERE id = $1', [ids.config]);
+      await client.query('DELETE FROM component_instances WHERE id = $1', [ids.instance]);
+      await client.query('DELETE FROM components WHERE id = ANY($1::uuid[])', [[ids.target, ids.subjectComponent]]);
       await client.end();
     }
   });
