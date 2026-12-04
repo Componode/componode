@@ -20,6 +20,29 @@ The catalog has curated Component dependency edges and importer-declared causal 
 8. **Reads are dedicated, one-hop, and bounded.** Forward reads expose topology of instances belonging to a Component; reverse reads expose instances targeting a Component. Reverse fan-out is paginated. Exact visible corroboration may group only when all independent provenance remains available. `RETIRED` targets and `GONE` subjects are default-excluded.
 9. **No v1 topology history, suppression, cycle checks, alerts, recursive traversal, or Product-health effects.** Component inspection UI, Product Supporting-infrastructure UI, Docker emission, and Docker configuration UX are later specifications.
 
+## Amendment 1 — Component topology inspection (spec 093)
+
+Component detail gains a canonical read-only **Topology** tab for the
+bounded one-hop read in decision 8. The tab presents evidence in a
+server-paginated table rather than a graph because the meaningful
+dimensions are rows, exact provenance, destination qualifiers, visibility,
+and high fan-out. Forward **Instance topology** remains the deterministic
+initial direction; reverse **Observed workloads** shows workload instances
+targeting the focused Component. The read response additively carries the
+subject instance's owning Component reference so reverse rows can identify
+and navigate owners without per-row lookups.
+
+The UI preserves the factual boundary: relation copy is exactly factual
+placement/attachment/mount wording; hidden rows are disclosed only by
+count; empty reads mean no visible rows, not proven absence in external
+reality; gone instances require explicit inclusion and remain labeled; and
+exact corroboration remains one logical row with every independent
+Source/run provenance entry expandable. The surface has no authoring,
+suppression, traversal, dependency, impact-analysis, Product composition,
+or Product-health affordance. This amendment changes presentation only —
+not claim persistence, admission, reconciliation, visibility, relations,
+or Product semantics.
+
 ## Amendments to earlier ADRs
 
 - **ADR-048** — observed topology uses typed per-relation claim tables consistent with the typed-persistence doctrine; it is not a polymorphic edge graph.

@@ -311,6 +311,13 @@ export interface SearchResults {
  * stays the single import site.
  */
 export type { PaginationMeta, Paginated } from "@componode/core";
+export type {
+  ObservedTopologyClaimItem,
+  ObservedTopologyComponentRef,
+  ObservedTopologyInstanceRef,
+  ObservedTopologyProvenance,
+  ObservedTopologyReadResult,
+} from "@componode/core";
 import type { Paginated } from "@componode/core";
 
 /**

@@ -290,7 +290,23 @@ describe("observed topology core", () => {
     expect(body.pagination.total).toBe(1);
     expect(body.data[0].relation).toBe("ATTACHED_TO");
     expect(body.data[0].subjectInstance.externalId).toBe("app-1-instance");
+    const subjectComponent = await testDb!.db
+      .selectFrom("components")
+      .select(["id", "name", "slug", "category", "provider", "resourceType", "lifecycle"])
+      .where("externalId", "=", "app-1")
+      .executeTakeFirstOrThrow();
+    expect(body.data[0].subjectComponent).toEqual(subjectComponent);
     expect(body.visibility.hiddenClaimCount).toBe(0);
+
+    const forward = await app.inject({
+      method: "GET",
+      url: `/api/v1/components/${subjectComponent.id}/observed-topology?direction=forward`,
+      cookies: { [SESSION_COOKIE_NAME]: adminSession },
+    });
+    const forwardBody = JSON.parse(forward.payload);
+    expect(forward.statusCode).toBe(200);
+    expect(forwardBody.data).toHaveLength(3);
+    expect(forwardBody.data.every((row: { subjectComponent?: { id: string } }) => row.subjectComponent?.id === subjectComponent.id)).toBe(true);
 
     await testDb!.db
       .updateTable("importer_configs")

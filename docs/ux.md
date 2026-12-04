@@ -103,7 +103,7 @@ sidebar collapses to icons; the state persists per tab (`sessionStorage`).
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `/`                                                                                       | Dashboard                                                                                          | —                                   |
 | `/products`, `/products/new`, `/products/import`, `/products/:slug` (+`/edit`,`/history`) | Product tree, authoring, detail                                                                    | editor for writes                   |
-| `/components`, `/components/:slug` (+`/promote`,`/history`)                               | Catalog, promotion, detail (includes Relationships tab)                                            | editor for writes                   |
+| `/components`, `/components/:slug` (+`/promote`,`/history`)                               | Catalog, promotion, detail (includes Relationships and Topology tabs)                                            | editor for writes                   |
 | `/component-groups`, `…/:slug`                                                            | Groups                                                                                             | —                                   |
 | `/packages`                                                                               | Packages explorer — where-used rollup over the BOM                                                 | —                                   |
 | `/suggestions`                                                                            | Suggestion queues — product-edge and dependency (`?kind=`) segments                                   | —                                   |
@@ -148,7 +148,8 @@ push) via the **`useValidatedTab` hook** — unknown or retired values fall
 back to the first tab so deep links never render an empty panel. Product
 detail's canonical tabs are `overview`, `map`, `components`, `dependencies`,
 and `activity`; `?tab=map` is a first-class deep link (spec 062). Component
-detail's canonical tabs are `overview`, `relationships`, and `bom`;
+detail's canonical tabs are `overview`, `relationships`, `topology`, and
+`bom`; `?tab=topology` deep-links observed topology (spec 093) and
 `?tab=bom` deep-links the bill of materials (spec 073). Never
 hand-roll `searchParams.get("tab")`.
 
@@ -263,6 +264,13 @@ detailed entry in **`researches/ux-rewrite-gaps.md`**:
   (ADR-128). It reuses the Product Map's accessibility patterns while
   preserving typed Component relation semantics; ComponentInstances remain
   nested children.
+- Component detail also has a canonical **read-only Topology** tab
+  (ADR-136 Amendment 1). It presents provider-reported one-hop observed
+  topology as a server-paginated evidence table — not a graph — with
+  forward **Instance topology** and reverse **Observed workloads**
+  directions, expandable per-Source provenance, hidden-count disclosure,
+  honest empty states, and explicit gone-instance inclusion. It must never
+  use dependency, impact, composition, or health wording.
 - No dashboard widget customization, no notification backend, no TOTP —
   all flagged gaps, not hidden bugs.
 

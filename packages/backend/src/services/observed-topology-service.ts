@@ -45,6 +45,12 @@ interface ClaimReadRow {
   claimId: string;
   subjectInstanceId: string;
   subjectComponentId: string;
+  subjectComponentName: string;
+  subjectComponentSlug: string;
+  subjectComponentCategory: string;
+  subjectComponentProvider: string;
+  subjectComponentResourceType: string;
+  subjectComponentLifecycle: string;
   subjectSlug: string;
   subjectExternalId: string;
   subjectEnvironment: string;
@@ -88,6 +94,9 @@ function claimJoins(table: ClaimTable) {
     .selectFrom(table)
     .innerJoin("component_instances as subjectInstance", (join) =>
       join.onRef(`${table}.subjectInstanceId`, "=", "subjectInstance.id"),
+    )
+    .innerJoin("components as subjectComponent", (join) =>
+      join.onRef("subjectInstance.componentId", "=", "subjectComponent.id"),
     )
     .innerJoin("components as targetComponent", (join) =>
       join.onRef(`${table}.targetComponentId`, "=", "targetComponent.id"),
@@ -200,6 +209,12 @@ async function readRowsForKeys(
       eb.ref(`${table}.id`).as("claimId"),
       eb.ref(`${table}.subjectInstanceId`).as("subjectInstanceId"),
       eb.ref("subjectInstance.componentId").as("subjectComponentId"),
+      eb.ref("subjectComponent.name").as("subjectComponentName"),
+      eb.ref("subjectComponent.slug").as("subjectComponentSlug"),
+      eb.ref("subjectComponent.category").as("subjectComponentCategory"),
+      eb.ref("subjectComponent.provider").as("subjectComponentProvider"),
+      eb.ref("subjectComponent.resourceType").as("subjectComponentResourceType"),
+      eb.ref("subjectComponent.lifecycle").as("subjectComponentLifecycle"),
       eb.ref("subjectInstance.slug").as("subjectSlug"),
       eb.ref("subjectInstance.externalId").as("subjectExternalId"),
       eb.ref("subjectInstance.environment").as("subjectEnvironment"),
@@ -269,6 +284,15 @@ function groupRows(rows: ClaimReadRow[]): ObservedTopologyClaimItem[] {
           effectiveEnvironment:
             row.subjectEnvironmentOverride ?? row.subjectEnvironment,
           status: row.subjectStatus,
+        },
+        subjectComponent: {
+          id: row.subjectComponentId,
+          name: row.subjectComponentName,
+          slug: row.subjectComponentSlug,
+          category: row.subjectComponentCategory,
+          provider: row.subjectComponentProvider,
+          resourceType: row.subjectComponentResourceType,
+          lifecycle: row.subjectComponentLifecycle,
         },
         targetComponent: {
           id: row.targetId,

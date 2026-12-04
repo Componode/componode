@@ -20,10 +20,13 @@ vi.mock("@/ux/components/catalog/url-checks-card", () => ({
 vi.mock("@/api/hooks/bom", () => ({
   useBomSummary: () => ({ data: undefined }),
 }));
+vi.mock("@/ux/components/catalog/component-topology", () => ({
+  ComponentTopologyPanel: () => <div>Topology panel</div>,
+}));
 
-const wrap = (el: React.ReactElement) =>
+const wrap = (el: React.ReactElement, initialEntries = ["/components/web"]) =>
   render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={initialEntries}>
       <TooltipProvider>{el}</TooltipProvider>
     </MemoryRouter>,
   );
@@ -108,5 +111,15 @@ describe("instance dockerObservation render (spec 047)", () => {
     const c = component([instance(null), instance({ containerName: "x" })]);
     wrap(<ComponentDetail component={c} />);
     expect(screen.queryByRole("button", { name: /details/i })).toBeNull();
+  });
+});
+
+describe("Component detail Topology tab (spec 093)", () => {
+  it("is a canonical deep-linkable tab alongside the existing detail tabs", () => {
+    wrap(<ComponentDetail component={component([])} />, ["/components/web?tab=topology"]);
+    const tab = screen.getByRole("tab", { name: "Topology" });
+    expect(tab.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Overview" })).toBeTruthy();
+    expect(screen.getByText("Topology panel")).toBeTruthy();
   });
 });

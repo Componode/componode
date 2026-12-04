@@ -4,6 +4,7 @@ import {
   mapComponent,
   mapComponentInstance,
   mapComponentGroup,
+  mapObservedTopology,
 } from "@/api/mappers/catalog";
 import type {
   DigitalProduct,
@@ -959,5 +960,81 @@ describe("mapProductTopology GONE exclusion (spec 061, review)", () => {
     // GONE-only → no data; GONE+RUNNING → RUNNING, not GONE.
     expect(view.dependsOnComponents.find((c) => c.id === "gone-only")?.worstStatus).toBeNull();
     expect(view.dependsOnComponents.find((c) => c.id === "mixed")?.worstStatus).toBe("RUNNING");
+  });
+});
+
+describe("mapObservedTopology (spec 093)", () => {
+  const componentRef = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    name: `${id}-name`,
+    slug: `${id}-slug`,
+    category: "CONTAINER",
+    provider: "DOCKER",
+    resourceType: "docker:container",
+    lifecycle: "ACTIVE",
+    ...over,
+  });
+  const apiResponse: Parameters<typeof mapObservedTopology>[0] = {
+    component: componentRef("focused"),
+    direction: "reverse",
+    data: [
+      {
+        relation: "MOUNTS",
+        subjectInstance: {
+          id: "inst-1",
+          componentId: "subject-component",
+          slug: "inst-slug",
+          externalId: "container-1",
+          environment: "PRODUCTION",
+          effectiveEnvironment: "STAGING",
+          status: "GONE",
+        },
+        subjectComponent: componentRef("subject-component"),
+        targetComponent: componentRef("target-component", { category: "STORAGE", resourceType: "docker:volume" }),
+        destination: "/data",
+        provenance: [
+          {
+            sourceId: "src-1",
+            sourceLabel: "Engine one",
+            importerName: "docker",
+            externalIdentity: "engine-one",
+            configId: "config-1",
+            importRunId: "run-1",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            lastObservedAt: "2026-01-02T00:00:00.000Z",
+          },
+          {
+            sourceId: "src-2",
+            sourceLabel: null,
+            importerName: "docker",
+            externalIdentity: "engine-two",
+            configId: null,
+            importRunId: null,
+            createdAt: "2026-01-01T00:00:00.000Z",
+            lastObservedAt: "2026-01-04T00:00:00.000Z",
+          },
+        ],
+      },
+    ],
+    pagination: { page: 2, pageSize: 25, total: 31, pageCount: 2, hasNext: false },
+    visibility: { hiddenClaimCount: 4 },
+  };
+
+  it("preserves topology facts, provenance, pagination, hidden count, and computes stable row identity/freshness", () => {
+    const view = mapObservedTopology(apiResponse);
+    expect(view.direction).toBe("reverse");
+    expect(view.pagination).toEqual(apiResponse.pagination);
+    expect(view.hiddenClaimCount).toBe(4);
+    expect(view.rows).toHaveLength(1);
+    const mapped = view.rows[0]!;
+    expect(mapped.key).toBe("MOUNTS|inst-1|target-component|/data");
+    expect(mapped.relation).toBe("MOUNTS");
+    expect(mapped.destination).toBe("/data");
+    expect(mapped.subjectInstance.status).toBe("GONE");
+    expect(mapped.subjectInstance.environment).toBe("STAGING");
+    expect(mapped.subjectComponent.slug).toBe("subject-component-slug");
+    expect(mapped.targetComponent.slug).toBe("target-component-slug");
+    expect(mapped.provenance).toHaveLength(2);
+    expect(mapped.latestObservedAt).toBe("2026-01-04T00:00:00.000Z");
   });
 });

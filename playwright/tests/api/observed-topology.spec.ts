@@ -82,6 +82,7 @@ test.describe('docker observed topology API', () => {
         relation: 'ATTACHED_TO',
         destination: null,
         subjectInstance: { id: ids.instance, status: 'RUNNING' },
+        subjectComponent: { id: ids.subjectComponent, slug: subjectSlug },
         targetComponent: { id: ids.target },
       });
       expect(res.body.data[0].provenance[0]).toMatchObject({ sourceId: ids.source, configId: ids.config });
@@ -100,7 +101,7 @@ test.describe('docker observed topology API', () => {
 
       await loginPage(page, 'VIEWER');
       await page.goto(`/components/${subjectSlug}`);
-      await expect(page.getByRole('tab', { name: /topology/i })).toHaveCount(0);
+      await expect(page.getByRole('tab', { name: /topology/i })).toBeVisible();
       await page.goto(`/products/${productSlug}`);
       await expect(page.getByText(/supporting infrastructure/i)).toHaveCount(0);
     } finally {
