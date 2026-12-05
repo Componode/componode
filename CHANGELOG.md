@@ -1,5 +1,11 @@
 # Componode Changelog
 
+## 1.2.0
+
+### Minor Changes
+
+- Release bump.
+
 ## 1.1.0
 
 ### Minor Changes
