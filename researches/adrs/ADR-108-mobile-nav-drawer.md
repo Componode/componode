@@ -40,6 +40,23 @@ breakpoint.
 *design* remains deferred — this is graceful degradation of the existing
 chrome, not a mobile app commitment.
 
+## Amendment 1 — close-on-navigation and focus restore wired (2026-12-05, spec 095)
+
+Issue #336 verified that "closes on … navigation" and "returns focus to
+the hamburger trigger" were never actually implemented: in-drawer links
+performed client-side navigation without touching `openMobile`, and the
+hamburger `SidebarTrigger` is a plain button *outside* the `Sheet` root,
+so Radix had no `Dialog.Trigger`/`triggerRef` to refocus — its built-in
+`onCloseAutoFocus` suppressed the `FocusScope` fallback and focus fell to
+`body` on every close path (Escape/scrim included). The contract now
+lands as: (a) a delegated click handler on the drawer content closes
+`openMobile` when activation reaches an anchor — every in-drawer link,
+including same-route links; (b) a `pathname` effect in `AppSidebar`
+closes it for portaled links and non-link navigation; (c) an explicit
+`onCloseAutoFocus` on `SheetContent` focuses `[data-sidebar="trigger"]`,
+correcting the parenthetical claim that trigger/content share one root —
+they do not, and focus return is restored by the override instead.
+
 **Alternatives considered**: full responsive redesign — rejected (desktop-first
 posture, disproportionate cost); keep sidebar squeezed below 768px — rejected
 (verified crush to ~165px content); bottom-sheet/`vaul` — rejected (mobile-app

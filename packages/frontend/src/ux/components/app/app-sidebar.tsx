@@ -8,7 +8,7 @@ import {
   ShieldIcon,
 } from "lucide-react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
-import type { ComponentType } from "react"
+import { useEffect, type ComponentType } from "react"
 import { Logo, LogoMark } from "@/ux/components/app/logo"
 import { useAllAgents } from "@/api/hooks/agents"
 import { useLogout } from "@/api/hooks/auth"
@@ -38,6 +38,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from "@/ux/components/ui/sidebar"
 import { ROLE_META } from "@/ux/lib/domain"
 import { initials } from "@/ux/lib/format"
@@ -54,6 +55,13 @@ export function AppSidebar() {
   const { pathname } = useLocation()
   const { user } = useSession()
   const { setOpen } = useCommandMenu()
+  const { setOpenMobile } = useSidebar()
+
+  // ADR-108: the mobile drawer closes on navigation — backstop for links
+  // portaled outside SheetContent and for non-link route changes.
+  useEffect(() => {
+    setOpenMobile(false)
+  }, [pathname, setOpenMobile])
 
   return (
     <Sidebar collapsible="icon" variant="inset">
@@ -146,6 +154,7 @@ function UserMenu() {
   const { user } = useSession()
   const navigate = useNavigate()
   const logout = useLogout()
+  const { setOpenMobile } = useSidebar()
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -169,19 +178,19 @@ function UserMenu() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem asChild>
+              <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
                 <Link to={ux("/settings/profile")}>
                   <BadgeCheckIcon />
                   Profile
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
+              <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
                 <Link to={ux("/settings/security")}>
                   <ShieldIcon />
                   Security
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
+              <DropdownMenuItem asChild onSelect={() => setOpenMobile(false)}>
                 <Link to={ux("/settings/appearance")}>
                   <PaletteIcon />
                   Appearance
