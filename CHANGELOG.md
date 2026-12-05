@@ -4,7 +4,11 @@
 
 ### Minor Changes
 
-- Release bump.
+- **Observed topology:** optionally collect Docker-reported placement, network attachments, and mounts as source-scoped evidence, reconciled after completed runs and exposed through read-only APIs.
+- **Topology inspection:** inspect forward and reverse component observations and the supporting infrastructure of Products, with provenance and state visibility; observed facts remain distinct from curated dependency edges.
+- **Mobile navigation:** fixed the drawer staying open after in-drawer navigation and restored focus to its trigger on close.
+- **Documentation and delivery:** production/development docs identify their build version and source; CI validation is parallelized and sharded, with cached Docker builds.
+- **Security:** pinned the transitive DOMPurify resolution to 3.5.1 to address Dependabot advisories.
 
 ## 1.1.0
 
