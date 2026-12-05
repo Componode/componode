@@ -645,6 +645,12 @@ file tracks shipped and upcoming work — update it when a spec completes.
   `CONSUMES_FROM` remain outside the Product support scope, and observed
   facts stay distinct from curated dependencies, composition, impact, and
   Product health.
+- `095-bugfix-nav-drawer-close` — the sub-`md` navigation drawer honors
+  the ADR-108 close-on-navigation contract (issue #336): activating any
+  in-drawer link closes the drawer — including same-route links and
+  portaled user-menu destinations — and closing through any path restores
+  focus to the hamburger trigger instead of dropping it to `body`. ADR-108
+  Amendment 1 records the trigger-outside-root correction.
 
 ## Next — post-v1.1
 

@@ -188,12 +188,29 @@ function Sidebar({
             } as React.CSSProperties
           }
           side={side}
+          onCloseAutoFocus={(event) => {
+            // The hamburger lives outside the Sheet root, so Radix has no
+            // trigger to refocus (ADR-108) — restore it explicitly.
+            event.preventDefault()
+            document
+              .querySelector<HTMLElement>('[data-sidebar="trigger"]')
+              ?.focus()
+          }}
         >
           <SheetHeader className="sr-only">
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div
+            className="flex h-full w-full flex-col"
+            onClick={(event) => {
+              if ((event.target as HTMLElement).closest("a")) {
+                setOpenMobile(false)
+              }
+            }}
+          >
+            {children}
+          </div>
         </SheetContent>
       </Sheet>
     )

@@ -16,10 +16,10 @@ test.describe('application shell responsive navigation', () => {
     await drawer.getByRole('link', { name: 'Components', exact: true }).click();
 
     await expect(page).toHaveURL(/\/components(?:\?|\/|$)/);
-    // Issue #336 tracks the missing ADR-108 auto-close-on-navigation behavior;
-    // Escape is the supported explicit dismissal path and unblocks content.
-    await page.keyboard.press('Escape');
+    // ADR-108: the drawer closes on navigation and returns focus to the
+    // trigger — no explicit dismissal (Escape/scrim) required.
     await expect(drawer).toHaveCount(0);
+    await expect(trigger).toBeFocused();
     await expect(page.getByRole('heading', { name: 'Components', exact: true })).toBeVisible({ timeout: 15_000 });
 
     const overflow = await page.evaluate(
