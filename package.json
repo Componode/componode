@@ -55,6 +55,7 @@
       "vitepress>vite": "^7.3.6",
       "vitepress>@vitejs/plugin-vue": "^6.0.9",
       "vite@^7>esbuild": "^0.28.1",
+      "mermaid>dompurify": "^3.5.0",
       "@types/react": "^19.3.0",
       "react": "^19.3.1",
       "react-dom": "^19.3.1"
