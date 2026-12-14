@@ -87,6 +87,10 @@ export default withMermaid(
           { text: "Import Agents", link: "/import-agents" },
           { text: "Agent wire protocol", link: "/agent-protocol" },
           { text: "Security design", link: "/security" },
+          {
+            text: "Security review 2026-12-11",
+            link: "/security_assessments/security-review-2026-12-11-237817a1",
+          },
           { text: "Troubleshooting & FAQ", link: "/troubleshooting" },
         ],
       },
