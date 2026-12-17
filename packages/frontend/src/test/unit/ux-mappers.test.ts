@@ -1081,3 +1081,14 @@ describe("mapProductSupportingInfrastructureSummary (spec 094)", () => {
     expect(view.byComponentId.get("c2")?.visibleTargetCount).toBe(0);
   });
 });
+
+import { importerProvider } from "@/api/mappers/operations";
+import { IMPORTER_NAMES, PROVIDER_META } from "@/ux/lib/domain";
+
+describe("openshift importer wiring (spec 097)", () => {
+  it("maps the openshift importer to the OPENSHIFT provider with a label", () => {
+    expect(importerProvider("openshift")).toBe("OPENSHIFT");
+    expect(PROVIDER_META.OPENSHIFT).toEqual({ label: "OpenShift", short: "OCP" });
+    expect(IMPORTER_NAMES).toContain("openshift");
+  });
+});

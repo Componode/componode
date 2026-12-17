@@ -94,6 +94,7 @@ export const IMPORTER_PACKAGES = [
   "@componode/importer-alibaba-cloud",
   "@componode/importer-docker",
   "@componode/importer-sbom-file",
+  "@componode/importer-openshift",
 ];
 
 export function createImporterRegistry(

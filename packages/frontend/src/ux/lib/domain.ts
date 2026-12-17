@@ -42,6 +42,7 @@ export type Provider =
   | "GOOGLE_CLOUD"
   | "ALIBABA_CLOUD"
   | "KUBERNETES"
+  | "OPENSHIFT"
   | "DOCKER"
   | "WEB_URL"
   | "API_URL"
@@ -241,7 +242,7 @@ export const KIND_META: Record<CredentialKind, { label: string; description: str
 }
 
 /** Importer names an agent may be allowed to serve. Mirrors the compiled importer packages. */
-export const IMPORTER_NAMES = ["github", "aws", "azure", "alibaba-cloud", "kubernetes", "web-url", "api-url", "mcp-server", "docker"] as const
+export const IMPORTER_NAMES = ["github", "aws", "azure", "alibaba-cloud", "kubernetes", "openshift", "web-url", "api-url", "mcp-server", "docker"] as const
 
 export const PROVIDER_META: Record<Provider, { label: string; short: string }> = {
   GITHUB: { label: "GitHub", short: "GH" },
@@ -250,6 +251,7 @@ export const PROVIDER_META: Record<Provider, { label: string; short: string }> =
   GOOGLE_CLOUD: { label: "Google Cloud", short: "GCP" },
   ALIBABA_CLOUD: { label: "Alibaba Cloud", short: "ALI" },
   KUBERNETES: { label: "Kubernetes", short: "K8s" },
+  OPENSHIFT: { label: "OpenShift", short: "OCP" },
   DOCKER: { label: "Docker", short: "DKR" },
   WEB_URL: { label: "Web URL", short: "WEB" },
   API_URL: { label: "API URL", short: "API" },

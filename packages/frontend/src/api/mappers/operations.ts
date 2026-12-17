@@ -50,6 +50,7 @@ const IMPORTER_PROVIDERS: Record<string, Provider> = {
   azure: "AZURE",
   "alibaba-cloud": "ALIBABA_CLOUD",
   kubernetes: "KUBERNETES",
+  openshift: "OPENSHIFT",
   "web-url": "WEB_URL",
   "api-url": "API_URL",
   "mcp-server": "MCP_SERVER",

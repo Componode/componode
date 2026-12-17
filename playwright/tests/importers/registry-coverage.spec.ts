@@ -10,7 +10,7 @@ test.describe('importer registry coverage guard', () => {
     const res = await api('GET', '/api/v1/importers');
     expect(res.status).toBe(200);
     const names = (res.body.importers ?? res.body).map((i: any) => i.name);
-    for (const n of ['github', 'alibaba-cloud', 'docker', 'web-url', 'api-url', 'aws', 'azure', 'kubernetes', 'mcp-server']) {
+    for (const n of ['github', 'alibaba-cloud', 'docker', 'web-url', 'api-url', 'aws', 'azure', 'kubernetes', 'mcp-server', 'openshift']) {
       expect(names).toContain(n);
     }
   });

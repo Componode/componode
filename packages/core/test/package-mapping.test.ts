@@ -24,8 +24,8 @@ import {
 // and the new curation/dependency query+body schemas.
 
 describe("COMPONENT_PROVIDER_GROUPS (T001)", () => {
-  it("partitions the enum into 11 platforms + 13 package registries", () => {
-    expect(COMPONENT_PROVIDER_GROUPS.platforms).toHaveLength(11);
+  it("partitions the enum into 12 platforms + 13 package registries", () => {
+    expect(COMPONENT_PROVIDER_GROUPS.platforms).toHaveLength(12);
     expect(COMPONENT_PROVIDER_GROUPS["package-registries"]).toHaveLength(13);
     const union = [
       ...COMPONENT_PROVIDER_GROUPS.platforms,

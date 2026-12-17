@@ -69,3 +69,11 @@ unmapped→`LIBRARY` (packages default). Migration 036 rebuilds
 `015_alibaba_cloud_provider.ts` drop/add pattern). Lossy inference is never
 silent — the curation preview surfaces a `mappedFrom` note for every
 non-`library`/`framework` derivation.
+
+---
+
+## Amendment 1 — Provider OPENSHIFT enters the core constants (2026-12-17, ADR-138)
+
+The `OPENSHIFT` provider named in this ADR is added to `component-providers.ts` and the `components_provider_check` CHECK is rebuilt by migration (the 036 pattern). OpenShift Projects remain `CONTAINER_ORCHESTRATION`.
+
+**Amended by ADR-138**: see Amendment 1.

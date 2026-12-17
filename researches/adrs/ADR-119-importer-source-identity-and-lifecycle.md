@@ -220,3 +220,12 @@ model without making URL Check history part of import-run history.
 **Amended by ADR-126**: Web/API collections use a generated durable
 `sourceKey`, and URL Check membership follows the Source-sharing lifecycle;
 see Amendment 2.
+
+
+---
+
+## Amendment 3 — OpenShift cluster-ID source identity (2026-12-17, ADR-138)
+
+The OpenShift importer reports `ClusterVersion.spec.clusterID` as its source identity, falling back to the canonical API URL, then admin `sourceKey`.
+
+**Amended by ADR-138**: see Amendment 3.

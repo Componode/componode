@@ -365,6 +365,8 @@ jobs:
             mock-docker-engine.cache-to=type=gha,mode=max,scope=componode-pw-mock-docker-engine,ignore-error=true
             mock-kubernetes.cache-from=type=gha,scope=componode-pw-mock-kubernetes
             mock-kubernetes.cache-to=type=gha,mode=max,scope=componode-pw-mock-kubernetes,ignore-error=true
+            mock-openshift.cache-from=type=gha,scope=componode-pw-mock-openshift
+            mock-openshift.cache-to=type=gha,mode=max,scope=componode-pw-mock-openshift,ignore-error=true
             mock-url-importers.cache-from=type=gha,scope=componode-pw-mock-url-importers
             mock-url-importers.cache-to=type=gha,mode=max,scope=componode-pw-mock-url-importers,ignore-error=true
             mock-url-check-target.cache-from=type=gha,scope=componode-pw-mock-url-check-target
@@ -502,6 +504,8 @@ jobs:
             mock-docker-engine.cache-to=type=gha,mode=max,scope=componode-pw-mock-docker-engine,ignore-error=true
             mock-kubernetes.cache-from=type=gha,scope=componode-pw-mock-kubernetes
             mock-kubernetes.cache-to=type=gha,mode=max,scope=componode-pw-mock-kubernetes,ignore-error=true
+            mock-openshift.cache-from=type=gha,scope=componode-pw-mock-openshift
+            mock-openshift.cache-to=type=gha,mode=max,scope=componode-pw-mock-openshift,ignore-error=true
             mock-url-importers.cache-from=type=gha,scope=componode-pw-mock-url-importers
             mock-url-importers.cache-to=type=gha,mode=max,scope=componode-pw-mock-url-importers,ignore-error=true
             mock-url-check-target.cache-from=type=gha,scope=componode-pw-mock-url-check-target

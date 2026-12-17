@@ -50,3 +50,12 @@ hub+agent lockstep importer set contract-first — see Amendment 1.
 
 **Amended by ADR-121**: `@componode/importer-docker` ships — the
 contract-first admission lands; the lockstep importer set is now 9.
+
+
+---
+
+## Amendment 2 — OpenShift importer joins the lockstep set (2026-12-17, ADR-138)
+
+`@componode/importer-openshift` is admitted to the hub+agent lockstep importer set; the set grows from 10 to 11. It depends only on `packages/core`.
+
+**Amended by ADR-138**: `@componode/importer-openshift` joins the lockstep importer set — see Amendment 2.

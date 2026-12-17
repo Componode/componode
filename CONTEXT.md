@@ -294,6 +294,30 @@ hidden — not deleted — when the currently bound Source config disables
 `importObservedTopology`.
 _Avoid_: edge, dependency, relationship claim
 
+**OpenShift Project**:
+The application boundary inside an OpenShift cluster — a Kubernetes namespace
+plus multi-tenancy metadata. Imported as one Component (category
+`CONTAINER_ORCHESTRATION`) and also the boundary for one auto-managed
+application group of the workloads, Routes, and storage it contains.
+_Avoid_: namespace (when speaking of OpenShift), tenant, application (as a
+catalog term)
+
+**Route** (OpenShift):
+An OpenShift object that exposes a workload at a host name. Imported as a
+`NETWORK` Component whose URL is its host.
+_Avoid_: ingress, endpoint (an endpoint is a URL Check target)
+
+**Cluster identity**:
+The durable unique ID of an OpenShift cluster, used as its ImporterSource
+identity so imported Components keep their identity when the cluster's URL or
+DNS name changes.
+_Avoid_: cluster URL, cluster name
+
+**Workload Instance**:
+The single ComponentInstance of an OpenShift workload Component, summarizing
+its replicas. Individual pods are never Instances.
+_Avoid_: pod, replica
+
 ## Decision rules
 
 **Product or Component?**

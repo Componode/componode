@@ -561,3 +561,41 @@ describe("ImporterForm — advanced scope disclosure (spec 063)", () => {
     expect(document.getElementById("i-scope-environmentMapping")).toBeTruthy();
   });
 });
+
+const OPENSHIFT = {
+  name: "openshift",
+  label: "OpenShift",
+  description: "Import OpenShift projects and workloads",
+  configSchema: {
+    type: "object",
+    required: ["endpoint"],
+    properties: {
+      endpoint: { type: "string", minLength: 1 },
+      projectInclude: { type: "array", items: { type: "string" } },
+      projectExclude: { type: "array", items: { type: "string" } },
+      includeSystemProjects: { type: "boolean", default: false },
+      environmentLabel: { type: "string", default: "environment" },
+      environmentMap: { type: "object", additionalProperties: { type: "string" } },
+      sourceKey: { type: "string" },
+    },
+  },
+};
+
+describe("ImporterForm — openshift advanced scope (spec 097)", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("keeps endpoint and project scoping primary; folds environment mapping and sourceKey into Advanced", () => {
+    renderForm({}, [OPENSHIFT]);
+    pickImporter("OpenShift");
+    expect(document.getElementById("i-scope-endpoint")).toBeTruthy();
+    expect(document.getElementById("i-scope-includeSystemProjects")).toBeTruthy();
+    expect(document.getElementById("i-scope-environmentLabel")).toBeNull();
+    expect(document.getElementById("i-scope-sourceKey")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /advanced options \(3\)/i }));
+    expect(document.getElementById("i-scope-environmentLabel")).toBeTruthy();
+    expect(document.getElementById("i-scope-sourceKey")).toBeTruthy();
+    expect(document.getElementById("i-scope-environmentMap")).toBeTruthy();
+  });
+});
