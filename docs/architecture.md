@@ -45,6 +45,7 @@ flowchart LR
         AWS["AWS"]
         AZ["Azure"]
         K8s["Kubernetes"]
+        OCP["OpenShift<br/>(read-only cluster API)"]
         Web["Web URL / API URL /<br/>MCP Server endpoints"]
         Dkr["Docker Engine<br/>(hub or agent target)"]
         Sbom["SBOM File<br/>(CycloneDX/SPDX over HTTPS)"]
@@ -210,6 +211,7 @@ flowchart TD
         I8["alibaba-cloud"]
         I9["docker"]
         I10["sbom-file"]
+        I11["openshift"]
     end
     IMP --> Importers --> EXT["External APIs<br/>(SSRF guard urlSafetyError on URL importers)"]
 
@@ -443,9 +445,9 @@ flowchart TD
 
         AG["@componode/agent<br/>Import Agent runtime<br/>(imports importer manifests only)"]
 
-        subgraph IMPS["importer-* (10 packages)"]
+        subgraph IMPS["importer-* (11 packages)"]
             direction LR
-            IG["github"] --- IA["aws"] --- IZ["azure"] --- IK["kubernetes"] --- IW["web-url"] --- IP["api-url"] --- IM["mcp-server"] --- IB["alibaba-cloud"] --- ID["docker"] --- IS["sbom-file"]
+            IG["github"] --- IA["aws"] --- IZ["azure"] --- IK["kubernetes"] --- IW["web-url"] --- IP["api-url"] --- IM["mcp-server"] --- IB["alibaba-cloud"] --- ID["docker"] --- IS["sbom-file"] --- IO["openshift"]
         end
     end
 

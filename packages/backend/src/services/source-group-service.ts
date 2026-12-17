@@ -142,6 +142,34 @@ const STRATEGIES: Record<string, SourceGroupStrategy> = {
       ),
     ],
   },
+  // ADR-138 item 11: one source group per cluster + one app group per Project.
+  openshift: {
+    slugBase: (s) =>
+      `openshift-cluster-${createHash("sha256")
+        .update(s.externalIdentity)
+        .digest("hex")
+        .slice(0, 12)}`,
+    groupName: (s, clusterName) => s.label ?? clusterName ?? s.externalIdentity,
+    groupDescription: (s) =>
+      `Auto-managed group for OpenShift cluster "${s.externalIdentity}" — membership is derived from exclusive source reporting (ADR-129).`,
+    engineComponentName: (members) =>
+      members.find((c) => c.resourceType === "Cluster")?.name ?? null,
+    appGroupKinds: [
+      {
+        kind: "project",
+        keysOf: (details) => {
+          const project = details?.project;
+          return typeof project === "string" && project ? [project] : [];
+        },
+        autoGroupKey: (key) => `project:${key}`,
+        slugBase: (source, key) =>
+          `openshift-app-${slugify(key) || "app"}-${appKeyHash(source.id, `project:${key}`)}`,
+        groupName: (key) => key,
+        groupDescription: (source, key) =>
+          `Auto-managed group for OpenShift Project "${key}" on cluster "${source.externalIdentity}" (ADR-138).`,
+      },
+    ],
+  },
 };
 
 /** Strategy lookup by importer name; undefined = not groupable. */

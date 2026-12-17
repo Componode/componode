@@ -71,6 +71,7 @@ export default withMermaid(
           { text: "GitHub", link: "/importers/github" },
           { text: "Alibaba Cloud", link: "/importers/alibaba-cloud" },
           { text: "Docker", link: "/importers/docker" },
+          { text: "OpenShift", link: "/importers/openshift" },
           { text: "API URL", link: "/importers/api-url" },
           { text: "Web URL", link: "/importers/web-url" },
           { text: "AWS (scaffold)", link: "/importers/aws" },

@@ -661,6 +661,18 @@ file tracks shipped and upcoming work — update it when a spec completes.
   until a user acknowledges it. Per-instance `trackTlsCertificate` opt-out;
   ADR-137 (amends ADR-126, ADR-133, ADR-112). Expiry warnings and
   notification delivery remain future work.
+- `097-openshift-importer` — a new `openshift` importer inventories a Red Hat
+  OpenShift cluster over its read-only REST API with a ServiceAccount token
+  (`OPENSHIFT` provider, fail-closed TLS, Secrets/ConfigMaps never requested):
+  the Cluster and its Projects, Deployments, DeploymentConfigs (flagged
+  deprecated), StatefulSets, DaemonSets, CronJobs, Routes and volume-claim
+  metadata, with one aggregate Instance per workload, `environmentLabel` /
+  `environmentMap` mapping, Project include/exclude globs (platform Projects
+  skipped by default), and one source group per cluster plus an app group per
+  Project. Identity is the ClusterVersion `clusterID`, so an endpoint change
+  keeps the Source; a forbidden inventory kind fails the run instead of
+  retiring components. ADR-138 (amends ADR-013, ADR-026, ADR-065, ADR-116,
+  ADR-119, ADR-120).
 
 ## Next — post-v1.1
 
@@ -677,6 +689,11 @@ Next steps, in order (full gap entries in
    login. Cohesive grouped spec; needs an ADR for 2FA.
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
+
+3. **OpenShift follow-ups** (from ADR-138) — each its own spec: SBOM and
+   declared dependency edges for OpenShift workloads, observed topology
+   (Route → Service → workload), Route TLS certificate tracking, Operators /
+   ImageStreams / BuildConfigs, and Hub-managed OpenShift targets.
 
 Further deferred entries — kept here as the standing reference so
 future planning/discussion can surface them directly:

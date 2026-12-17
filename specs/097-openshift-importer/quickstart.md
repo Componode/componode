@@ -39,3 +39,17 @@ no pod instances, no Secret requests), `no-route-api` (404 → empty + marker),
 On a real OpenShift cluster: create the ServiceAccount and ClusterRole from the
 guide, run the importer from the Hub, confirm the catalog, then repeat via an
 Import Agent. Record the verified RBAC in the guide.
+
+### Results
+
+- **Automated**: unit/package, backend integration and the 18 Playwright tests
+  (`pnpm e2e --grep openshift`) pass against the HTTPS mock cluster.
+- **Real cluster — not yet verified.** No OpenShift cluster was available while
+  implementing. The ClusterRole in `docs/importers/openshift.md` is derived
+  from the exact requests the importer issues (`list` per kind, `get` on
+  `clusterversions/version` and `infrastructures/cluster`) and is enforced only
+  by the mock's request log, which proves no `secrets`/`configmaps`/`pods`
+  request is made — not that the role is sufficient on a live API server.
+  Before the first release, run the importer once from the Hub and once from an
+  Import Agent against a real cluster, confirm both complete, and correct the
+  documented ClusterRole if any request is denied.

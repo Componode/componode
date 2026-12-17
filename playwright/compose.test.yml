@@ -212,6 +212,30 @@ services:
       timeout: 5s
       retries: 12
 
+  mock-openshift:
+    image: componode-pw/mock-openshift:local
+    build:
+      context: .
+      dockerfile: Dockerfile.mocks
+    command: ["node", "--import", "tsx", "mocks/openshift/server.ts"]
+    environment:
+      MOCK_PORT: "6443"
+      MOCK_TLS_CERT: /pw-private/certs/mock-openshift.crt
+      MOCK_TLS_KEY: /pw-private/certs/mock-openshift.key
+      MOCK_CONTROL_PORT: "9444"
+    volumes:
+      - ./.env-private:/pw-private:ro
+    networks:
+      pwnet:
+        aliases:
+          - mock-openshift
+          - mock-openshift-alt
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:9444/__control/health || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   mock-url-importers:
     image: componode-pw/mock-url-importers:local
     build:
@@ -286,6 +310,8 @@ services:
       mock-docker-engine:
         condition: service_healthy
       mock-kubernetes:
+        condition: service_healthy
+      mock-openshift:
         condition: service_healthy
       mock-url-importers:
         condition: service_healthy

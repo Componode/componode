@@ -6,7 +6,7 @@ No new tables. One CHECK rebuild (`components_provider_check`) adds `OPENSHIFT`.
 
 | Source object | category | provider | resourceType | name | externalId (after `{identity}::`) | Instances |
 | --- | --- | --- | --- | --- | --- | --- |
-| Cluster | `CONTAINER_ORCHESTRATION` | `OPENSHIFT` | `Cluster` | Source label or `endpoint` host | `Cluster/{clusterIdentity}` | none |
+| Cluster | `CONTAINER_ORCHESTRATION` | `OPENSHIFT` | `Cluster` | Source label or `endpoint` host | `Cluster/cluster` | none |
 | Project | `CONTAINER_ORCHESTRATION` | `OPENSHIFT` | `Project` | project name | `{project}:Project/{project}` | none |
 | Deployment | `CONTAINER` | `OPENSHIFT` | `Deployment` | name | `{project}:Deployment/{name}` | 1 aggregate |
 | DeploymentConfig | `CONTAINER` | `OPENSHIFT` | `DeploymentConfig` | name | `{project}:DeploymentConfig/{name}` | 1 aggregate |
@@ -16,8 +16,9 @@ No new tables. One CHECK rebuild (`components_provider_check`) adds `OPENSHIFT`.
 | Route | `NETWORK` | `OPENSHIFT` | `Route` | name | `{project}:Route/{name}` | 1 (URL carrier) |
 | PersistentVolumeClaim | `STORAGE` | `OPENSHIFT` | `PersistentVolumeClaim` | name | `{project}:PersistentVolumeClaim/{name}` | none |
 
-`Component.name` for namespaced kinds is `{name}`; the Project is carried in
-`details.project` (also the app-group key). A DeploymentConfig and a Deployment
+`Component.name` for namespaced kinds is `{project}/{name}` (names are only
+unique within a Project); the Project is also carried in `details.project`
+(the app-group key). A DeploymentConfig and a Deployment
 of the same name are distinct (kind is part of identity).
 
 ## `details` (bounded)

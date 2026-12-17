@@ -107,6 +107,9 @@ export const CERT_PLAN: Record<string, { cn: string; sans: string[]; client?: bo
   'tls-fixture-a': { cn: 'tls-fixture.mock.test', sans: ['tls-fixture.mock.test'] },
   'tls-fixture-b': { cn: 'tls-fixture.mock.test', sans: ['tls-fixture.mock.test'] },
   'docker-engine': { cn: 'mock-docker-engine', sans: ['mock-docker-engine'] },
+  // Spec 097: OpenShift API mock; the alt name lets a spec re-point a config
+  // at the same cluster through a different endpoint.
+  'mock-openshift': { cn: 'mock-openshift', sans: ['mock-openshift', 'mock-openshift-alt'] },
   'docker-client': { cn: 'componode-pw-docker-client', sans: ['componode-pw-docker-client'], client: true },
 };
 

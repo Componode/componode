@@ -5,6 +5,7 @@ export const COMPONENT_PROVIDERS = [
   "GOOGLE_CLOUD",
   "ALIBABA_CLOUD",
   "KUBERNETES",
+  "OPENSHIFT",
   "DOCKER",
   "WEB_URL",
   "API_URL",
@@ -56,6 +57,10 @@ export const COMPONENT_PROVIDER_META: Record<
   KUBERNETES: {
     label: "Kubernetes",
     description: "Workloads and namespaces discovered from a Kubernetes cluster",
+  },
+  OPENSHIFT: {
+    label: "OpenShift",
+    description: "Projects, workloads and routes discovered from an OpenShift cluster",
   },
   DOCKER: {
     label: "Docker",
@@ -145,6 +150,7 @@ export const COMPONENT_PROVIDER_GROUPS = {
     "GOOGLE_CLOUD",
     "ALIBABA_CLOUD",
     "KUBERNETES",
+    "OPENSHIFT",
     "DOCKER",
     "WEB_URL",
     "API_URL",

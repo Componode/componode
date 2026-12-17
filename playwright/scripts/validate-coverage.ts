@@ -13,7 +13,7 @@ export interface CoverageResult {
 
 // Importer implementation status is detected from package sources: a package
 // with only synthetic output (no external call) counts as a scaffold.
-const IMPLEMENTED = ['alibaba-cloud', 'github', 'docker', 'web-url', 'api-url'];
+const IMPLEMENTED = ['alibaba-cloud', 'github', 'docker', 'web-url', 'api-url', 'openshift'];
 const SCAFFOLDED = ['aws', 'azure', 'kubernetes', 'mcp-server'];
 
 export function validateCoverage(): CoverageResult {
@@ -27,7 +27,7 @@ export function validateCoverage(): CoverageResult {
     const label = matrix
       .toLowerCase()
       .includes(name.replace('-cloud', ' cloud').replace('-url', ' url'));
-    const hasMock = exists(join(ROOT, 'mocks', name === 'web-url' || name === 'api-url' ? 'url-importers' : name === 'alibaba-cloud' ? 'alibaba' : name === 'github' ? 'github' : 'docker-engine', 'server.ts'));
+    const hasMock = exists(join(ROOT, 'mocks', name === 'web-url' || name === 'api-url' ? 'url-importers' : name === 'alibaba-cloud' ? 'alibaba' : name === 'github' ? 'github' : name === 'openshift' ? 'openshift' : 'docker-engine', 'server.ts'));
     const hasTest = importerTestExists(name);
     return !(label && hasMock && hasTest);
   });

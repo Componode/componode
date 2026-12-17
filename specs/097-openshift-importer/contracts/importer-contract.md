@@ -22,7 +22,7 @@ No `targetRefKey`, `targetProfileSchema`, `declaredEdgesConfigKey` or `requiresA
 1. `reportPhase("Initializing")`; parse config; require `secrets.token`.
 2. `reportPhase("Resolving cluster")` → read `ClusterVersion`; compute identity; `await context.reportSourceIdentity({ externalIdentity, label })` **before the first yield**.
 3. `reportPhase("Listing projects")` → list, filter.
-4. Yield Cluster, then per Project (`reportPhase("Processing {project}")`): Project, workloads, Routes, PVCs.
+4. Per Project (`reportPhase("Processing {project}")`): Project, workloads, Routes, PVCs; then yield the **Cluster last** so its `capabilities` markers reflect everything the run observed.
 5. `reportPhase("Completed")`.
 
 Every asset passes `validateDiscoveredAsset` before yield.

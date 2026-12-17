@@ -33,6 +33,7 @@ COPY packages/importer-azure/package.json packages/importer-azure/
 COPY packages/importer-docker/package.json packages/importer-docker/
 COPY packages/importer-github/package.json packages/importer-github/
 COPY packages/importer-kubernetes/package.json packages/importer-kubernetes/
+COPY packages/importer-openshift/package.json packages/importer-openshift/
 COPY packages/importer-mcp-server/package.json packages/importer-mcp-server/
 COPY packages/importer-sbom-file/package.json packages/importer-sbom-file/
 COPY packages/importer-web-url/package.json packages/importer-web-url/

@@ -57,6 +57,7 @@ const SCHEDULES = [
 // and stored values round-trip whether expanded or not.
 const ADVANCED_SCOPE_KEYS: Record<string, string[]> = {
   docker: ["environmentMap", "componentIdLabel", "sourceKey"],
+  openshift: ["environmentMap", "environmentLabel", "sourceKey"],
 }
 
 const CRON_FIELD = /^(\*|\d+|\*\/\d+|\d+-\d+|\d+(,\d+)+)$/

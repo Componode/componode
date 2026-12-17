@@ -170,7 +170,7 @@ packages/
 ├── backend/               # Fastify API, Kysely services, migrations, plugins
 ├── frontend/              # React/Vite dashboard
 ├── agent/                 # Import Agent runtime (enrolls, outbound WSS stream)
-└── importer-*/            # 9 pull-only importers (5 live, 4 scaffolds)
+└── importer-*/            # 11 pull-only importers (7 live, 4 scaffolds)
 docs/                      # Source documentation (docs-site renders it to GitHub Pages)
 docs-site/                 # VitePress site config + theme
 researches/                # Research docs + ADRs (adrs/, architecture-decisions.md)
