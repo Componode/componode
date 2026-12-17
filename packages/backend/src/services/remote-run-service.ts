@@ -17,6 +17,7 @@ import {
   type RunErrorPayload,
   type SecretRefMap,
   type SourceIdentityPayload,
+  isDeclaredEdgesEnabled,
 } from "@componode/core";
 import { db } from "../db/connection.js";
 import { toJsonb } from "../db/json.js";
@@ -1182,9 +1183,9 @@ export function createDbRemoteRunStore(): RemoteRunStore {
         missingTarget,
         targetResolutionError,
         reportsSourceIdentity: manifest.reportsSourceIdentity === true,
-        declaredEdgesEnabled:
-          manifest.declaredEdgesConfigKey !== undefined &&
-          scope[manifest.declaredEdgesConfigKey] === true,
+        // ADR-133 + ADR-137: same gate as the in-process worker (manifest
+        // default-on importers honour an explicit `false` opt-out).
+        declaredEdgesEnabled: isDeclaredEdgesEnabled(manifest, scope),
         sourceId: run.sourceId ?? null,
         sourceIdentity: null,
         cancelRequestedAt: run.cancelRequestedAt,

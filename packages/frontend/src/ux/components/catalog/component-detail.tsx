@@ -25,6 +25,7 @@ import {
   NetworkDetailsSection,
   VolumeDetailsSection,
 } from "@/ux/components/catalog/docker-details"
+import { CertificateDetailsSection } from "@/ux/components/catalog/certificate-details"
 import { GithubDetailsSection } from "@/ux/components/catalog/github-details"
 import { LibraryPackageCard } from "@/ux/components/catalog/package-details"
 import { ComponentRelationshipsPanel } from "@/ux/components/catalog/component-relationships"
@@ -33,6 +34,7 @@ import { ComponentTopologyPanel } from "@/ux/components/catalog/component-topolo
 import { useBomSummary } from "@/api/hooks/bom"
 import { UrlChecksCard } from "@/ux/components/catalog/url-checks-card"
 import type { Component } from "@/ux/lib/view-types"
+import { CERTIFICATE_RESOURCE_TYPE } from "@componode/core"
 import { ux } from "@/ux/lib/paths"
 import { cn } from "@/ux/lib/utils"
 
@@ -242,6 +244,9 @@ export function ComponentDetail({ component: c }: { component: Component }) {
             ) : null}
             {c.resourceType === "github:repository" ? (
               <GithubDetailsSection details={c.details} />
+            ) : null}
+            {c.resourceType === CERTIFICATE_RESOURCE_TYPE ? (
+              <CertificateDetailsSection component={c} />
             ) : null}
           </CardContent>
         </Card>

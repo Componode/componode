@@ -148,6 +148,8 @@ export const managedInstanceDefinitionSchema = z
     url: checkUrl,
     region: z.string().max(100).optional(),
     version: z.string().max(100).optional(),
+    // ADR-137: absent = default (tracked when the URL is https://).
+    trackTlsCertificate: z.boolean().optional(),
     check: managedCheckDefinitionSchema,
   })
   .strict();
@@ -164,6 +166,8 @@ export const collectionScopeSchema = z
   .object({
     sourceKey: z.string().uuid(),
     components: z.array(componentProfileSchema).min(1),
+    // ADR-137: opt out of importer-declared certificate dependency edges.
+    importDeclaredEdges: z.boolean().optional(),
   })
   .strict()
   .superRefine((scope, ctx) => {

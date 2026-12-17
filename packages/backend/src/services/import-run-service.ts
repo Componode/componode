@@ -3,6 +3,12 @@ import PQueue from "p-queue";
 import {
   NOOP_TRACER,
   canonicalizeSourceIdentity,
+  isDeclaredEdgesEnabled,
+  planCertificateUpdate,
+  readCertificateAssetDetails,
+  CERTIFICATE_RESOURCE_TYPE,
+  type CertificateDetails,
+  type CertificatePlan,
   unqualifyExternalId,
   validateDiscoveredAssetDetailed,
   type DiscoveredAsset,
@@ -456,24 +462,63 @@ export async function processAsset(
   let componentSlug: string;
   let created: boolean;
 
+  // ADR-137: Certificate Components never take the importer's details
+  // verbatim — the reported observation is merged against the stored record
+  // so an unchanged certificate causes no write and a changed one is
+  // classified, audited, and surfaced in Needs attention.
+  let certPlan: CertificatePlan | null = null;
+  if (asset.category === "CERTIFICATE" && asset.resourceType === CERTIFICATE_RESOURCE_TYPE) {
+    const reported = readCertificateAssetDetails(asset.details);
+    certPlan = planCertificateUpdate(
+      (component?.details as CertificateDetails | null | undefined) ?? null,
+      reported.endpoint,
+      reported.observation,
+      now,
+    );
+  }
+  const resolvedDetails = certPlan ? (certPlan.details as unknown as Record<string, unknown>) : (asset.details ?? null);
+
   if (component) {
     componentId = component.id;
     componentSlug = component.slug;
     created = false;
     const reactivating = component.lifecycle === "RETIRED";
-    await trx
-      .updateTable("components")
-      .set({
-        name: asset.name,
-        resourceType: asset.resourceType,
-        details: asset.details ?? null,
-        lifecycle: "ACTIVE",
-        lastSeenAt: now,
-        lastSeenInRunId: runId,
-        updatedAt: now,
-      })
-      .where("id", "=", componentId)
-      .execute();
+    // Unchanged certificate: leave the Component row byte-identical. Source
+    // membership freshness (below) is what keeps it from being retired.
+    const untouched =
+      certPlan?.action === "skip" && !reactivating && component.name === asset.name;
+    if (!untouched) {
+      await trx
+        .updateTable("components")
+        .set({
+          name: asset.name,
+          resourceType: asset.resourceType,
+          details: resolvedDetails,
+          lifecycle: "ACTIVE",
+          lastSeenAt: now,
+          lastSeenInRunId: runId,
+          updatedAt: now,
+        })
+        .where("id", "=", componentId)
+        .execute();
+    }
+    if (certPlan?.change) {
+      await writeEntityChange(
+        {
+          entityType: "component",
+          entityId: componentId,
+          action: "certificate.changed",
+          changes: {
+            classification: certPlan.change.classification,
+            before: certPlan.change.before,
+            after: certPlan.change.after,
+          },
+          importRunId: runId,
+          actor,
+        },
+        trx,
+      );
+    }
 
     if (reactivating) {
       await writeEntityChange(
@@ -503,7 +548,7 @@ export async function processAsset(
         resourceType: asset.resourceType,
         lifecycle: "ACTIVE",
         externalId: asset.externalId,
-        details: asset.details ?? null,
+        details: resolvedDetails,
         lastSeenAt: now,
         lastSeenInRunId: runId,
         createdBy: triggeredBy,
@@ -1275,11 +1320,10 @@ async function worker(runId: string): Promise<void> {
     // manifest names a config-scope key and this config set it true —
     // server-side opt-in. The externalId→componentId map scopes target
     // resolution to this run's yield.
-    const edgesConfigKey = manifest.declaredEdgesConfigKey;
-    const declaredEdgesEnabled =
-      edgesConfigKey !== undefined &&
-      (config.scope as Record<string, unknown> | null)?.[edgesConfigKey] ===
-        true;
+    const declaredEdgesEnabled = isDeclaredEdgesEnabled(
+      manifest,
+      config.scope as Record<string, unknown> | null,
+    );
     const declaredEdges: DeclaredEdge[] = [];
     const externalIdToComponentId = new Map<string, string>();
     const topologyDeclarations: {

@@ -28,6 +28,9 @@ const instance = (overrides: Record<string, unknown> = {}) => ({
   instanceKey: uuidv7(),
   environment: "PRODUCTION",
   url: "https://api.example.com/status",
+  // Certificate tracking (ADR-137) is covered in tls.test.ts; these tests
+  // exercise endpoint probing only and must not open real TLS connections.
+  trackTlsCertificate: false,
   check: checkDef(),
   ...overrides,
 });

@@ -246,6 +246,7 @@ export interface AttentionItem {
     | "SUNSET_OVERDUE_PRODUCT"
     | "SUNSET_OVERDUE_COMPONENT"
     | "CREDENTIAL_EXPIRING"
+    | "CERTIFICATE_CHANGED"
     | "OFFLINE_AGENT";
   label: string;
   /** Server-composed context line; null when the kind has nothing to add. */

@@ -180,3 +180,26 @@ describe("parseSpdxDocument — dependency edges (ADR-133)", () => {
     expect(result.entries.length).toBeGreaterThan(0);
   });
 });
+
+import { isDeclaredEdgesEnabled } from "../src/importer-registry.js";
+
+describe("isDeclaredEdgesEnabled (ADR-133 gate, ADR-137 default)", () => {
+  it("is false when the manifest declares no key", () => {
+    expect(isDeclaredEdgesEnabled({}, { importDeclaredEdges: true })).toBe(false);
+  });
+
+  it("requires scope[key] === true when there is no default", () => {
+    const m = { declaredEdgesConfigKey: "importDeclaredEdges" };
+    expect(isDeclaredEdgesEnabled(m, { importDeclaredEdges: true })).toBe(true);
+    expect(isDeclaredEdgesEnabled(m, {})).toBe(false);
+    expect(isDeclaredEdgesEnabled(m, { importDeclaredEdges: false })).toBe(false);
+  });
+
+  it("opens by default with declaredEdgesDefault unless scope sets false", () => {
+    const m = { declaredEdgesConfigKey: "importDeclaredEdges", declaredEdgesDefault: true };
+    expect(isDeclaredEdgesEnabled(m, {})).toBe(true);
+    expect(isDeclaredEdgesEnabled(m, null)).toBe(true);
+    expect(isDeclaredEdgesEnabled(m, { importDeclaredEdges: true })).toBe(true);
+    expect(isDeclaredEdgesEnabled(m, { importDeclaredEdges: false })).toBe(false);
+  });
+});

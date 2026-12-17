@@ -151,3 +151,9 @@ export type {
 
 export { OBSERVED_TOPOLOGY_RELATIONS } from "./observed-topology.js";
 export type { ObservedTopologyRelation } from "./observed-topology.js";
+
+export {
+  CERTIFICATE_RESOURCE_TYPE,
+  CERTIFICATE_CHANGE_CLASSIFICATIONS,
+} from "./certificate.js";
+export type { CertificateChangeClassification } from "./certificate.js";

@@ -221,6 +221,11 @@ services:
     environment:
       MOCK_PORT: "9080"
       MOCK_CONTROL_PORT: "9444"
+      MOCK_TLS_PORT: "9443"
+      MOCK_TLS_CERT_A: /pw-private/certs/tls-fixture-a.crt
+      MOCK_TLS_KEY_A: /pw-private/certs/tls-fixture-a.key
+      MOCK_TLS_CERT_B: /pw-private/certs/tls-fixture-b.crt
+      MOCK_TLS_KEY_B: /pw-private/certs/tls-fixture-b.key
     volumes:
       - ./.env-private:/pw-private:ro
     networks:
@@ -228,6 +233,7 @@ services:
         aliases:
           - web-fixture.mock.test
           - api-fixture.mock.test
+          - tls-fixture.mock.test
     healthcheck:
       test: ["CMD-SHELL", "wget --spider -q http://localhost:9444/__control/health || exit 1"]
       interval: 5s

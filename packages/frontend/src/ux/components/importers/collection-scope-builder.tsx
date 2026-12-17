@@ -56,6 +56,8 @@ export interface ManagedInstanceDraft {
   url: string
   region: string
   version: string
+  /** ADR-137: null/undefined = default (tracked when the URL is https://). */
+  trackTlsCertificate?: boolean | null
   check: ManagedCheckDraft
 }
 
@@ -68,7 +70,11 @@ export interface ProfileDraft {
 export interface CollectionDraft {
   sourceKey: string
   components: ProfileDraft[]
+  /** ADR-137: stored opt-out of certificate dependency edges, preserved on edit. */
+  importDeclaredEdges?: boolean
 }
+
+const isHttpsUrl = (url: string): boolean => url.trim().toLowerCase().startsWith("https://")
 
 const emptyCheck = (name: string): ManagedCheckDraft => ({
   checkKey: uuidv7(),
@@ -132,6 +138,9 @@ export function draftFromScope(scope: unknown): CollectionDraft | null {
   }
   return {
     sourceKey: s.sourceKey,
+    ...(typeof (s as { importDeclaredEdges?: unknown }).importDeclaredEdges === "boolean"
+      ? { importDeclaredEdges: (s as { importDeclaredEdges: boolean }).importDeclaredEdges }
+      : {}),
     components: s.components.map((c) => ({
       componentKey: c.componentKey,
       name: c.name,
@@ -141,6 +150,7 @@ export function draftFromScope(scope: unknown): CollectionDraft | null {
         url: i.url,
         region: i.region ?? "",
         version: i.version ?? "",
+        trackTlsCertificate: i.trackTlsCertificate ?? null,
         check: {
           checkKey: i.check.checkKey,
           name: i.check.name,
@@ -264,6 +274,11 @@ export function scopeFromDraft(
         url: i.url.trim(),
         ...(i.region.trim() ? { region: i.region.trim() } : {}),
         ...(i.version.trim() ? { version: i.version.trim() } : {}),
+        // ADR-137: only an explicit opt-out on an https:// URL is stored; the
+        // default (tracked) is implicit so legacy scopes stay byte-identical.
+        ...(i.trackTlsCertificate === false && isHttpsUrl(i.url)
+          ? { trackTlsCertificate: false }
+          : {}),
         check: {
           checkKey: chk.checkKey,
           name: chk.name.trim(),
@@ -287,7 +302,13 @@ export function scopeFromDraft(
       instances,
     })
   }
-  return { scope: { sourceKey: draft.sourceKey, components } }
+  return {
+    scope: {
+      sourceKey: draft.sourceKey,
+      components,
+      ...(draft.importDeclaredEdges === false ? { importDeclaredEdges: false } : {}),
+    },
+  }
 }
 
 function CheckFields({
@@ -668,6 +689,27 @@ export function CollectionScopeBuilder({
                   />
                 </Field>
               </div>
+              <Field orientation="horizontal" className="items-center justify-between">
+                <div className="flex flex-col gap-0.5">
+                  <FieldLabel htmlFor={`csb-tls-${inst.instanceKey}`}>Track TLS certificate</FieldLabel>
+                  <FieldDescription>
+                    {isHttpsUrl(inst.url)
+                      ? "Record this endpoint's certificate and flag changes in Needs attention."
+                      : "Only https:// endpoints have a certificate to track."}
+                  </FieldDescription>
+                </div>
+                <Switch
+                  id={`csb-tls-${inst.instanceKey}`}
+                  checked={isHttpsUrl(inst.url) && inst.trackTlsCertificate !== false}
+                  disabled={!isHttpsUrl(inst.url)}
+                  onCheckedChange={(v) =>
+                    patchInstance(profile.componentKey, inst.instanceKey, {
+                      trackTlsCertificate: v ? null : false,
+                    })
+                  }
+                  aria-label="Track TLS certificate"
+                />
+              </Field>
               <CheckFields
                 check={inst.check}
                 onChange={(c) =>

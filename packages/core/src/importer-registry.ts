@@ -52,6 +52,22 @@ export interface ImporterManifest {
   // when this key is declared AND `scope[key] === true` on the run's
   // config. Absent = the importer cannot declare edges.
   declaredEdgesConfigKey?: string;
+  // ADR-137 — when true the edge gate is open unless the config scope sets
+  // the key to `false`, so stored scopes that predate the key keep working
+  // without a migration. Absent = ADR-133 behaviour (`scope[key] === true`).
+  declaredEdgesDefault?: boolean;
+}
+
+/** ADR-133 server-side edge gate, with the ADR-137 default-on refinement. */
+export function isDeclaredEdgesEnabled(
+  manifest: Pick<ImporterManifest, "declaredEdgesConfigKey" | "declaredEdgesDefault">,
+  scope: Record<string, unknown> | null | undefined,
+): boolean {
+  const key = manifest.declaredEdgesConfigKey;
+  if (key === undefined) return false;
+  const value = scope?.[key];
+  if (value === true) return true;
+  return manifest.declaredEdgesDefault === true && value !== false;
 }
 
 export interface ImporterRegistry {

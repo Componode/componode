@@ -1766,6 +1766,51 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /components/{id}/certificate/acknowledge:
+    post:
+      tags: [Components]
+      summary: Acknowledge a certificate change
+      x-permission: "component:update"
+      description: >-
+        Requires the `component:update` role (Editor+). Spec 096, ADR-137:
+        sets `details.acknowledgedAt` on a Certificate Component so its
+        `CERTIFICATE_CHANGED` Needs-attention entry clears, and records the
+        acknowledgement in the audit trail. Idempotent — acknowledging an
+        already-acknowledged change succeeds without a new audit record. A
+        later certificate change raises the entry again. Takes no request
+        body; unknown fields are rejected. Returns `404 NOT_FOUND` when the
+        component is not a Certificate Component.
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+      responses:
+        "200":
+          description: Change acknowledged (or already acknowledged)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  component:
+                    type: object
+                    properties:
+                      id: { type: string, format: uuid }
+                      slug: { type: string }
+                      name: { type: string }
+                      details:
+                        type: object
+                        additionalProperties: true
+                        description: Certificate details including `acknowledgedAt`
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /component-instances/{id}:
     patch:
       tags: [Components]
@@ -5909,9 +5954,15 @@ components:
             - PRODUCT_ERROR
             - OFFLINE_AGENT
             - CREDENTIAL_EXPIRING
+            - CERTIFICATE_CHANGED
             - SUNSET_OVERDUE_PRODUCT
             - SUNSET_OVERDUE_COMPONENT
           description: >-
+            `CERTIFICATE_CHANGED` (spec 096, ADR-137) surfaces a tracked
+            endpoint whose TLS certificate changed and has not been
+            acknowledged (`changedAt` newer than `acknowledgedAt`); it
+            ranks above the sunset kinds and clears on
+            `POST /components/{id}/certificate/acknowledge`.
             `OFFLINE_AGENT` (spec 027) surfaces an offline Import Agent that
             still owns bound configs. `CREDENTIAL_EXPIRING` (spec 040,
             ADR-116 Amendment 4) surfaces an ACTIVE credential whose

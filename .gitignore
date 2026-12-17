@@ -50,3 +50,6 @@ __pycache__/
 
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+# Throwaway test-only TLS keys (spec 096) — see packages/core/test/fixtures/tls/README.md
+!packages/core/test/fixtures/tls/*.key

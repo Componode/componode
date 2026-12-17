@@ -21,6 +21,8 @@ ComponentInstances — and one managed URL Check per instance.
   then the check's scheduled probes drive the monitored instance's status
   (`SUCCESS` → `RUNNING`, `FAILURE` → `ERROR`; missed/disabled preserve
   the last status).
+- One **Certificate Component** per instance whose URL is `https://` (see
+  [TLS certificate tracking](#tls-certificate-tracking)).
 
 ## Prerequisites in the external tool
 
@@ -47,8 +49,56 @@ None.
 |---|---|---|---|---|
 | `sourceKey` | string | yes | — | — |
 | `components` | object[] | yes | — | — |
+| `importDeclaredEdges` | bool | no | — | — |
 <!-- /GENERATED:contract -->
 
+
+## TLS certificate tracking
+
+For every `https://` instance the importer also reads the endpoint's TLS
+certificate and records it as a **Certificate Component** (`CERTIFICATE`
+category, provider `WEB_URL`), one per instance. The endpoint Component gets
+a dependency on its certificate. `http://` instances have no certificate and
+are skipped silently.
+
+- **What is stored** — the leaf certificate's subject, issuer, alternative
+  names (SANs), serial number, validity dates, key type and size, signature
+  algorithm and SHA-256 fingerprint, plus the issuer name and fingerprint of
+  the rest of the chain. Whether the certificate is **trusted** (and the
+  reason when it is not, e.g. `CERT_HAS_EXPIRED`) is recorded too.
+- **Untrusted certificates are still captured.** The handshake that reads the
+  certificate runs with verification turned off so expired, self-signed and
+  private-CA certificates can be inventoried; only that handshake is
+  affected — the discovery request and URL Checks verify as usual. No request
+  is sent over it, and the same SSRF guard as the discovery request applies.
+- **Identity is the endpoint, not the certificate.** A renewal updates the
+  same Certificate Component in place.
+- **Change detection on every run.** If the certificate's fingerprint is the
+  same, nothing in the catalog changes — not even the Component's
+  `updated` time. The first time a certificate is seen it is recorded as a
+  quiet baseline. A different fingerprint updates the record, keeps a summary
+  of the previous certificate, writes a history entry, and adds a
+  **Certificate changed** item to **Needs attention**, classified as:
+  `RENEWED` (same subject and names, new certificate), `ISSUER_CHANGED`,
+  `IDENTITY_CHANGED` (different subject or names) or `TLS_REMOVED` (the
+  endpoint stopped serving TLS — the Component is kept).
+- **Acknowledge to clear.** Open the Certificate Component and choose
+  **Acknowledge** (Editor and above). The entry stays in Needs attention
+  until then; a later change raises it again.
+- **Temporary failures change nothing.** If the endpoint cannot be reached or
+  the handshake times out, the stored certificate is left untouched and no
+  entry is raised — availability is the URL Check's job.
+- **Load-balanced fleets.** If an endpoint alternates between several valid
+  certificates, each switch is reported as a change.
+
+Per instance you can switch tracking off with `trackTlsCertificate: false`
+(the **Track TLS certificate** toggle in the instance form). Existing
+configurations track their `https://` instances by default with no edit.
+Set `importDeclaredEdges: false` on the collection to keep the certificates
+but skip the endpoint-to-certificate dependency.
+
+Not included: expiry warnings (the `notAfter` date is stored and shown) and
+notification delivery — Needs attention is the only surface.
 
 ## Troubleshooting
 
@@ -56,6 +106,8 @@ None.
 |---|---|
 | "URL is not allowed" | URL is private/loopback/metadata or non-HTTP(S) — the SSRF guard is working |
 | Instance `ERROR` status | Page responded non-2xx — recorded as-is so the catalog reflects reachability |
+| Certificate not tracked | The URL is `http://`, or `trackTlsCertificate` is `false` for that instance |
+| Certificate shows "Untrusted" | Expired, self-signed or private-CA certificate — it is still recorded; the reason is shown next to the badge |
 | Check shows a definition conflict | Another Source owns a check with the same `checkKey` but different settings — reconcile the definitions |
 
 ## Monitoring vs. discovery

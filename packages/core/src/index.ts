@@ -627,6 +627,7 @@ export * from "./contracts/agent-protocol.js";
 export {
   createImporterRegistry,
   IMPORTER_PACKAGES,
+  isDeclaredEdgesEnabled,
 } from "./importer-registry.js";
 export type {
   ImporterRegistry,
@@ -684,6 +685,32 @@ export type {
 } from "./schemas/url-check.js";
 export { executeHttpProbe, statusAccepted, probeEndpoint, ENDPOINT_PROBE_TIMEOUT_MS } from "./monitoring/probe.js";
 export type { HttpProbeInput, HttpProbeResult } from "./monitoring/probe.js";
+
+// TLS certificate tracking (ADR-137)
+export {
+  CERTIFICATE_RESOURCE_TYPE,
+  CERTIFICATE_CHANGE_CLASSIFICATIONS,
+  CERTIFICATE_CHANGE_LABELS,
+  CERTIFICATE_CATEGORY,
+} from "./constants/certificate.js";
+export type { CertificateChangeClassification } from "./constants/certificate.js";
+export {
+  classifyCertificateChange,
+  certificateExternalId,
+  buildCertificateAsset,
+  isCertificateTracked,
+  planCertificateUpdate,
+  readCertificateAssetDetails,
+  isCertificateChangePending,
+} from "./monitoring/certificate.js";
+export type {
+  CertificateSummary,
+  CertificateObservation,
+  CertificateDetails,
+  CertificateChange,
+  CertificatePlan,
+  CertificateLite,
+} from "./monitoring/certificate.js";
 export {
   URL_CHECK_METHODS,
   URL_CHECK_AUTH_MODES,
@@ -717,3 +744,4 @@ export type {
   UrlCheckWindow,
   UrlCheckWindowParam,
 } from "./constants/url-check.js";
+export { fetchCertificate } from "./monitoring/tls-certificate.js";
