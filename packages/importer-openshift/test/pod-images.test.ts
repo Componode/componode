@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ClusterRequestError } from "../src/client.js";
 import type { ApiReader, K8sObject, TaggedWorkload } from "../src/discovery.js";
-import { collectProjectPodImages, workloadKey } from "../src/pod-images.js";
+import { collectProjectPodImages, readProjectPods, workloadKey } from "../src/pod-images.js";
 
 // Spec 098 / research R1–R3 — pod → workload resolution and digest
 // extraction. Enrichment, not inventory: failures become an outcome, never
@@ -271,5 +271,71 @@ describe("collectProjectPodImages", () => {
         collectProjectPodImages(failing(new Error("aborted")), "shop", [wl("Deployment", "web")], ac.signal),
       ).rejects.toThrow();
     });
+  });
+});
+
+describe("readProjectPods (spec 099)", () => {
+  const replies = (over: Record<string, unknown | Error> = {}) => ({
+    [`${NS}/pods`]: [
+      {
+        ...pod({ name: "web-1", owner: { kind: "ReplicaSet", name: "web-5d" }, containers: [{ name: "c", image: "x:1", imageID: `x@${D1}` }] }),
+        metadata: { name: "web-1", labels: { app: "web" }, ...owner("ReplicaSet", "web-5d") },
+      },
+      { ...pod({ name: "done-1", owner: { kind: "Job", name: "nightly-1" } }), metadata: { name: "done-1", labels: { app: "job" }, ...owner("Job", "nightly-1") }, status: { phase: "Succeeded" } },
+      { ...pod({ name: "gone-1", owner: { kind: "StatefulSet", name: "db" } }), metadata: { name: "gone-1", labels: { app: "db" }, deletionTimestamp: "2026-12-17T00:00:00Z", ...owner("StatefulSet", "db") } },
+      { ...pod({ name: "bare" }), metadata: { name: "bare", labels: { app: "web" } } },
+    ],
+    "/apis/apps/v1/namespaces/shop/replicasets": [{ metadata: { name: "web-5d", ...owner("Deployment", "web") } }],
+    [`${NS}/replicationcontrollers`]: [],
+    "/apis/batch/v1/namespaces/shop/jobs": [{ metadata: { name: "nightly-1", ...owner("CronJob", "nightly") } }],
+    ...over,
+  });
+  const workloads = [wl("Deployment", "web"), wl("CronJob", "nightly"), wl("StatefulSet", "db")];
+
+  it("resolves workload keys through owner chains and reports labels and liveness", async () => {
+    const res = await readProjectPods(reader(replies()), "shop", workloads, signal);
+    expect(res.outcome.status).toBe("OK");
+    const byName = new Map(res.pods.map((p) => [p.name, p]));
+    expect(byName.get("web-1")).toMatchObject({ workloadKey: "Deployment/web", labels: { app: "web" }, live: true });
+    expect(byName.get("done-1")).toMatchObject({ workloadKey: "CronJob/nightly", live: false });
+    expect(byName.get("gone-1")).toMatchObject({ workloadKey: "StatefulSet/db", live: false });
+    expect(byName.get("bare")).toMatchObject({ workloadKey: null, live: true });
+  });
+
+  it("short-circuits when there are no pods", async () => {
+    const api = reader({ [`${NS}/pods`]: [] });
+    const res = await readProjectPods(api, "shop", workloads, signal);
+    expect(res).toMatchObject({ pods: [], outcome: { status: "OK" } });
+    expect(api.paths).toEqual([`${NS}/pods`]);
+  });
+
+  it("returns no pods and a status-class-only outcome on any list failure", async () => {
+    for (const [path, status, expected] of [
+      [`${NS}/pods`, 403, "FORBIDDEN"],
+      ["/apis/apps/v1/namespaces/shop/replicasets", 404, "UNAVAILABLE"],
+      ["/apis/batch/v1/namespaces/shop/jobs", 500, "ERROR"],
+    ] as const) {
+      const res = await readProjectPods(reader(replies({ [path]: new ClusterRequestError(status, "x") })), "shop", workloads, signal);
+      expect(res.pods).toEqual([]);
+      expect(res.outcome.status).toBe(expected);
+      expect(res.outcome.message).not.toMatch(/token|body/i);
+    }
+  });
+
+  it("still propagates 401 and abort", async () => {
+    await expect(
+      readProjectPods(reader(replies({ [`${NS}/pods`]: new ClusterRequestError(401, "pods") })), "shop", workloads, signal),
+    ).rejects.toThrow();
+    const ac = new AbortController();
+    ac.abort();
+    await expect(
+      readProjectPods(reader(replies({ [`${NS}/pods`]: new Error("boom") })), "shop", workloads, ac.signal),
+    ).rejects.toThrow();
+  });
+
+  it("leaves collectProjectPodImages results unchanged (spec 098 parity)", async () => {
+    const res = await collectProjectPodImages(reader(replies()), "shop", workloads, signal);
+    expect(res.outcome.status).toBe("OK");
+    expect(res.images.get("Deployment/web")?.get("x:1")).toBe(`x@${D1}`);
   });
 });

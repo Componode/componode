@@ -193,6 +193,78 @@ describe("observed topology core", () => {
     expect(counts.runsOn[0].importRunId).toBe(run.id);
   });
 
+  // Spec 099 - an OpenShift-shaped declaration: a workload instance attached
+  // to a Route (a NETWORK component with its own instance). The core is
+  // provider-agnostic, so this proves the shipped claim pipeline accepts it.
+  function openshiftRoute(name: string): DiscoveredAsset {
+    return {
+      category: "NETWORK",
+      provider: "OPENSHIFT",
+      resourceType: "Route",
+      name: `shop/${name}`,
+      externalId: `cid-1::shop:Route/${name}`,
+      instances: [{ environment: "PRODUCTION", externalId: `shop:Route/${name}:0`, status: "RUNNING" }],
+      details: null,
+    };
+  }
+  function openshiftWorkload(routes?: string[]): DiscoveredAsset {
+    return {
+      category: "CONTAINER",
+      provider: "OPENSHIFT",
+      resourceType: "Deployment",
+      name: "shop/web",
+      externalId: "cid-1::shop:Deployment/web",
+      instances: [
+        {
+          environment: "PRODUCTION",
+          externalId: "shop:Deployment/web:0",
+          status: "RUNNING",
+          ...(routes === undefined
+            ? {}
+            : {
+                observedTopology: routes.map((r) => ({
+                  type: "ATTACHED_TO" as const,
+                  targetExternalId: `cid-1::shop:Route/${r}`,
+                })),
+              }),
+        },
+      ],
+      details: null,
+    };
+  }
+
+  it("writes, refreshes, replaces, clears and preserves workload-to-Route ATTACHED_TO claims (OpenShift-shaped)", async () => {
+    const mock = getImporter as ReturnType<typeof vi.fn>;
+    const config = await createConfig(true);
+
+    mock.mockResolvedValueOnce(makeImporter([openshiftRoute("web"), openshiftRoute("alt"), openshiftWorkload(["web"])], { sourceIdentity: "cid-1" }));
+    expect((await trigger(config.id)).status).toBe("COMPLETED");
+    let counts = await waitForClaimTotal(1);
+    expect(counts.attachedTo).toHaveLength(1);
+    expect(counts.runsOn).toHaveLength(0);
+    expect(counts.mounts).toHaveLength(0);
+
+    // Re-reported unchanged: refreshed, never duplicated.
+    mock.mockResolvedValueOnce(makeImporter([openshiftRoute("web"), openshiftRoute("alt"), openshiftWorkload(["web"])], { sourceIdentity: "cid-1" }));
+    await trigger(config.id);
+    expect((await waitForClaimTotal(1)).total).toBe(1);
+
+    // Replaced by the complete new set.
+    mock.mockResolvedValueOnce(makeImporter([openshiftRoute("web"), openshiftRoute("alt"), openshiftWorkload(["web", "alt"])], { sourceIdentity: "cid-1" }));
+    await trigger(config.id);
+    expect((await waitForClaimTotal(2)).attachedTo).toHaveLength(2);
+
+    // Field absent (chain unreadable): prior claims preserved.
+    mock.mockResolvedValueOnce(makeImporter([openshiftRoute("web"), openshiftRoute("alt"), openshiftWorkload()], { sourceIdentity: "cid-1" }));
+    await trigger(config.id);
+    expect((await claimCounts()).total).toBe(2);
+
+    // Authoritative empty set (scaled to zero / nothing reaches it): cleared.
+    mock.mockResolvedValueOnce(makeImporter([openshiftRoute("web"), openshiftRoute("alt"), openshiftWorkload([])], { sourceIdentity: "cid-1" }));
+    await trigger(config.id);
+    expect((await waitForClaimTotal(0)).total).toBe(0);
+  });
+
   it("does not write claims when the config did not opt in", async () => {
     (getImporter as ReturnType<typeof vi.fn>).mockResolvedValueOnce(makeImporter(standardYields()));
     const config = await createConfig(false);

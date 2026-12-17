@@ -18,7 +18,7 @@ import { openshiftConfigBase, openshiftConfigSchema, type OpenshiftConfig } from
 import { Discovery, prefetchOrdered, type ApiReader, type K8sObject } from "./discovery.js";
 import { selectProjects } from "./filter.js";
 import { resolveIdentity } from "./identity.js";
-import { collectProjectPodImages, workloadKey, type PodImageOutcome } from "./pod-images.js";
+import { imagesFromPods, readProjectPods, workloadKey, type PodImageOutcome } from "./pod-images.js";
 import { createPodSbomResolver, worstMarker, type FetchImageBom, type PodImageBom } from "./pod-sbom.js";
 import {
   claimAsset,
@@ -27,7 +27,9 @@ import {
   routeAsset,
   workloadAsset,
   type MapContext,
+  type WorkloadTopology,
 } from "./mapping.js";
+import { listProjectServices, resolveRouteExposure } from "./route-exposure.js";
 
 const PROJECT_CONCURRENCY = 4;
 
@@ -61,7 +63,7 @@ function outcomeMarker(outcome: PodImageOutcome): BomCapabilityMarker {
 
 export class OpenshiftImporter implements Importer {
   readonly name = "openshift";
-  readonly version = "1.1.0";
+  readonly version = "1.2.0";
 
   constructor(
     private readonly makeApi: ApiFactory = defaultFactory,
@@ -128,6 +130,10 @@ export class OpenshiftImporter implements Importer {
         : null;
       let podMarker: BomCapabilityMarker = { status: "OK" };
       const podStats = { workloads: 0, degradedProjects: 0 };
+      // Spec 099 / ADR-136 Amendment 3 - observed topology carrier 2. The
+      // Cluster marker is the worst outcome across Projects; never fails a run.
+      let topologyMarker: BomCapabilityMarker = { status: "OK" };
+      const topologyStats = { attachedWorkloads: 0, degradedProjects: 0 };
       // Spec 098 / ADR-133 - declared-edge carrier 5. Run-level library maps
       // are fed per workload and drained after the last Project so each
       // once-per-identity LIBRARY yield carries the run-wide edge union.
@@ -146,13 +152,20 @@ export class OpenshiftImporter implements Importer {
         const labels = project.metadata?.labels;
         yield emit(projectAsset(mapCtx, project), `Project ${name}`);
 
+        // One pod/controller read per Project, shared by both enrichment
+        // passes (spec 099 FR-020); neither opt-in => no pod traffic at all.
+        const podRead =
+          podSbom || parsed.importObservedTopology
+            ? await readProjectPods(api, name, res.workloads, context.signal)
+            : undefined;
+
         let podBoms: Map<string, PodImageBom> | undefined;
         let degraded: BomCapabilityMarker | undefined;
-        if (podSbom) {
+        if (podSbom && podRead) {
           context.reportPhase(`Collecting pod image SBOMs in ${name}`);
-          const { images, outcome } = await collectProjectPodImages(api, name, res.workloads, context.signal);
+          const outcome = podRead.outcome;
           if (outcome.status === "OK") {
-            podBoms = await podSbom.resolve(images);
+            podBoms = await podSbom.resolve(imagesFromPods(podRead.pods));
             for (const bom of podBoms.values()) podMarker = worstMarker(podMarker, bom.marker);
           } else {
             degraded = outcomeMarker(outcome);
@@ -161,15 +174,58 @@ export class OpenshiftImporter implements Importer {
           }
         }
 
+        // Spec 099 - Route exposure. Present (possibly []) for every workload
+        // of a fully-read Project; absent, with a marker, when any read of the
+        // chain did not complete - never a partially authoritative set.
+        let exposure: Map<string, string[]> | undefined;
+        let topologyDegraded: BomCapabilityMarker | undefined;
+        if (parsed.importObservedTopology && podRead) {
+          context.reportPhase(`Resolving Route exposure in ${name}`);
+          let failure: PodImageOutcome | undefined = podRead.outcome.status === "OK" ? undefined : podRead.outcome;
+          let services: K8sObject[] = [];
+          if (!failure) {
+            const listed = await listProjectServices(api, name, context.signal);
+            if (listed.outcome.status === "OK") services = listed.services;
+            else failure = listed.outcome;
+          }
+          if (failure) {
+            topologyDegraded = outcomeMarker(failure);
+            topologyMarker = worstMarker(topologyMarker, topologyDegraded);
+            topologyStats.degradedProjects += 1;
+          } else {
+            exposure = resolveRouteExposure({
+              identity,
+              project: name,
+              routes: res.routes,
+              services,
+              pods: podRead.pods,
+              workloads: res.workloads,
+            });
+          }
+        }
+
         for (const w of res.workloads) {
-          const found = podBoms?.get(workloadKey(w.kind, w.obj.metadata?.name ?? ""));
+          const key = workloadKey(w.kind, w.obj.metadata?.name ?? "");
+          const found = podBoms?.get(key);
           const bom = found
             ? { entries: found.entries, marker: found.marker }
             : degraded
               ? { marker: degraded }
               : undefined;
           if (found?.entries) podStats.workloads += 1;
-          const asset = workloadAsset(mapCtx, name, labels, w, bom);
+          const targets = exposure?.get(key);
+          const topology: WorkloadTopology | undefined = exposure
+            ? {
+                entries: (targets ?? []).map((targetExternalId) => ({
+                  type: "ATTACHED_TO" as const,
+                  targetExternalId,
+                })),
+              }
+            : topologyDegraded
+              ? { marker: topologyDegraded }
+              : undefined;
+          if (targets && targets.length > 0) topologyStats.attachedWorkloads += 1;
+          const asset = workloadAsset(mapCtx, name, labels, w, bom, topology);
           if (parsed.importDeclaredEdges && found?.entries) {
             // `relationships` is present (possibly []) exactly when
             // `bomEntries` is: field presence is the edge pass's authority
@@ -218,10 +274,19 @@ export class OpenshiftImporter implements Importer {
           status: podMarker.status,
         });
       }
+      if (parsed.importObservedTopology) {
+        context.logger.info("openshift observed topology", {
+          workloadsAttached: topologyStats.attachedWorkloads,
+          degradedProjects: topologyStats.degradedProjects,
+          status: topologyMarker.status,
+        });
+      }
       // Last, so its capability markers cover every list the run attempted.
-      const capabilities = podSbom
-        ? { ...discovery.capabilities, podImageSbom: podMarker }
-        : discovery.capabilities;
+      const capabilities = {
+        ...discovery.capabilities,
+        ...(podSbom ? { podImageSbom: podMarker } : {}),
+        ...(parsed.importObservedTopology ? { observedTopology: topologyMarker } : {}),
+      };
       yield emit(clusterAsset(mapCtx, facts, capabilities), "Cluster");
       context.reportPhase("Completed");
     } finally {

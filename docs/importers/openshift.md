@@ -91,11 +91,51 @@ If a workload runs several images and one stops resolving while another still
 does, the missing image's packages and edges are retired — the resolved images
 are the complete set.
 
+### Optional: observed topology
+
+**`importObservedTopology`** is **off by default**. When on, each workload's
+Instance records which **Routes currently reach it**, shown on the workload's
+**Topology** tab ("attached to" the Route), on the Route's Topology tab (the
+workloads behind it) and under **Supporting infrastructure** on Products that
+depend on the workload. The importer follows the chain exactly as the cluster
+defines it:
+
+1. a Route names one or more **Services** as backends (the primary target and any
+   alternate backends; a backend with weight `0` receives no traffic and is
+   ignored);
+2. the Service's **label selector** selects **live pods** (any pod that has not finished or is not being deleted) in the same Project
+   (a Service without a selector, or of type `ExternalName`, selects nothing);
+3. those pods belong to a workload through their **owner references**
+   (Pod → ReplicaSet → Deployment, Pod → ReplicationController →
+   DeploymentConfig, Pod → Job → CronJob, or directly a StatefulSet or
+   DaemonSet).
+
+Every reported attachment is `workload → Route`, and it is current evidence, not a
+dependency or an impact claim. What it is not:
+
+- **Nothing is inferred.** Names, hosts, annotations, ports and traffic are never
+  used, and pod readiness does not matter — a live pod that is not ready still
+  counts, because readiness is operational status.
+- **Finished and terminating pods do not count.** A workload scaled to zero has
+  no pods, so it reports no attachment until it runs again.
+- **Services are read, not imported.** They never become components, and
+  nothing about their addresses or endpoints is read or stored.
+- **Only attachments are reported.** Storage mounts and cluster placement are not
+  part of this option.
+
+If Services, pods or the controllers that own them cannot be read for a Project,
+**the run still succeeds and nothing is removed**: that Project's workloads carry
+no topology update this run, their existing attachments are kept, and the
+workload's `observedTopology` marker (and the Cluster's) records the reason.
+Pods and controllers are read **once per Project** even when
+`includePodImageSbom` is also on. Turning the option off later stops new writes
+and hides existing rows; it does not delete them.
+
 ### Not imported yet
 
-Follow-up specs cover observed topology, Route TLS certificate tracking,
-Operators / ImageStreams / BuildConfigs, and an explicit registry credential for
-private registries.
+Follow-up specs cover Route TLS certificate tracking, Operators / ImageStreams /
+BuildConfigs, storage-mount and placement topology, and an explicit registry
+credential for private registries.
 
 ## Set up in OpenShift
 
@@ -123,7 +163,7 @@ private registries.
      - apiGroups: ["apps"]
        resources: ["deployments", "statefulsets", "daemonsets"]
        verbs: ["list"]
-     # Only needed when includePodImageSbom is on (see below).
+     # Only needed when includePodImageSbom or importObservedTopology is on (see below).
      - apiGroups: ["apps"]
        resources: ["replicasets"]
        verbs: ["list"]
@@ -145,6 +185,10 @@ private registries.
      - apiGroups: [""]
        resources: ["pods", "replicationcontrollers"]
        verbs: ["list"]
+     # Only needed when importObservedTopology is on (see below).
+     - apiGroups: [""]
+       resources: ["services"]
+       verbs: ["list"]
    ---
    apiVersion: rbac.authorization.k8s.io/v1
    kind: ClusterRoleBinding
@@ -163,8 +207,10 @@ private registries.
    There is deliberately **no rule for `secrets` or `configmaps`** (nor for
    `serviceaccounts`, `imagestreams` or `buildconfigs`). The `pods`,
    `replicationcontrollers`, `replicasets` and `jobs` rules are **only used when
-   `includePodImageSbom` is on**; leave them out if you never enable it. Without
-   them an opted-in run still succeeds but no workload gets SBOM data.
+   `includePodImageSbom` or `importObservedTopology` is on**; leave them out if
+   you enable neither. The `services` rule is **only used when
+   `importObservedTopology` is on**. Without these rules an opted-in run still
+   succeeds, but no workload gets SBOM or topology data.
    `namespaces` is **required**: the OpenShift `projects` API returns only the
    Projects the caller can read, which for a list-only token can be a small
    subset, so the importer lists every namespace and uses the Project object for
@@ -223,6 +269,7 @@ the configured `endpoint` host — redirects are never followed.
 | `autoGroup` | bool | no | — | Automatically maintain ComponentGroups for this source and each Project (default true) |
 | `includePodImageSbom` | bool | no | `false` | Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus anonymous pull access to the images' registries |
 | `importDeclaredEdges` | bool | no | `false` | Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later. |
+| `importObservedTopology` | bool | no | `false` | Report which Routes currently reach each workload as observed topology. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps. |
 <!-- /GENERATED:contract -->
 
 ### Scoping Projects
@@ -279,6 +326,7 @@ reports. Set `autoGroup: false` to freeze them.
 | `Authentication failed (401)` | Expired or wrong token | Create a new token and update the credential. |
 | `forbidden: cannot list <kind> in <project>` | Missing ClusterRole rule | Add the rule from the ClusterRole above. |
 | Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
+| Workloads show no Routes although `importObservedTopology` is on | `observedTopology` marker says `FORBIDDEN` or `UNAVAILABLE` for services, pods or a controller, or no live pod matches a Route's Service selector | Grant `list` on `services` (plus the pod and controller rules above); check that the Route's backend Service has a selector matching running pods in the same Project. A workload scaled to zero reports no attachment. |
 | `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom` | Turn on `includePodImageSbom` as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |
 | Platform Projects missing | Filtered by default | Set `includeSystemProjects` to `true`. |

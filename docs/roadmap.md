@@ -689,6 +689,22 @@ file tracks shipped and upcoming work — update it when a spec completes.
   zero backend/frontend changes. ADR-138 Amendment 3 (refines ADR-057,
   ADR-131, ADR-133).
 
+- `099-openshift-observed-topology` — `importer-openshift` as the second
+  observed-topology carrier (ADR-136 Amendment 3, ADR-138 Amendment 4): opt-in
+  `importObservedTopology` reports, per workload instance, the Routes that
+  currently reach it as `ATTACHED_TO` facts, resolved exactly as the cluster
+  defines it — Route backends (primary and alternate, weight `0` ignored) →
+  Service label selector → running pods → owning workload through owner
+  references. Evidence is live pod labels, so a workload scaled to zero reports
+  an empty set; nothing is inferred from names, hosts, annotations, ports or
+  traffic. Services are read, never imported; the only new permission is
+  read-only `list` on `services`, and the pod/controller read is shared with
+  pod-image SBOMs (once per Project). A Services, pod or controller read that
+  cannot complete never fails the run or retires data — the Project's workloads
+  omit the field (prior facts kept) with `observedTopology` capability markers.
+  Existing Component Topology and Product Supporting-infrastructure surfaces
+  render the facts unchanged; zero backend or frontend source changes.
+
 ## Next — post-v1.1
 
 The shipped list above is the canonical inventory. The next initiative comes
@@ -705,11 +721,11 @@ Next steps, in order (full gap entries in
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
-3. **OpenShift follow-ups** (from ADR-138) — each its own spec: observed
-   topology (Route → Service → workload), Route TLS certificate tracking,
-   Operators / ImageStreams / BuildConfigs, Hub-managed OpenShift targets,
-   and an explicit registry credential for private-registry image SBOMs
-   (ADR-138 Amendment 3).
+3. **OpenShift follow-ups** (from ADR-138) — each its own spec: Route TLS
+   certificate tracking, Operators / ImageStreams / BuildConfigs,
+   Hub-managed OpenShift targets, storage-mount and cluster-placement
+   topology (`MOUNTS` to volume claims, `RUNS_ON`), and an explicit registry
+   credential for private-registry image SBOMs (ADR-138 Amendment 3).
 
 Further deferred entries — kept here as the standing reference so
 future planning/discussion can surface them directly:
