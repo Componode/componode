@@ -283,14 +283,14 @@ describe("registry request hardening", () => {
     ['userinfo realm', 'Bearer realm="https://user:pw@auth.example.com/token",service="r"'],
   ])("refuses an unsafe token realm (%s) and never fetches it", async (_label, challenge) => {
     const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      if (String(input).includes("auth.example.com")) {
+      if (new URL(String(input)).hostname === "auth.example.com") {
         throw new Error("realm must not be fetched");
       }
       return new Response("denied", { status: 401, headers: { "www-authenticate": challenge } });
     });
     const result = await fetchImageBom(REF);
     expect(result.marker.status).toBe("FORBIDDEN");
-    expect(spy.mock.calls.some((c) => String(c[0]).includes("auth.example.com"))).toBe(false);
+    expect(spy.mock.calls.some((c) => new URL(String(c[0])).hostname === "auth.example.com")).toBe(false);
   });
 
   it("sends the bearer token only to the registry host that issued the challenge", async () => {
