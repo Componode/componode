@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-17
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Add a read-only OpenShift importer — first spec, inventory only — as ratified in ADR-138 (research: `researches/openshift-importer_research.md`). A catalog owner connects an OpenShift cluster from the Hub or an Import Agent and gets the cluster, its Projects, workloads, Routes and storage claims as Components, grouped by cluster and by Project. SBOM, declared edges, observed topology, Route TLS tracking, Operators, ImageStreams and BuildConfigs are follow-up specs."
 

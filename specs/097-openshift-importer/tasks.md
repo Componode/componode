@@ -136,7 +136,7 @@ description: "Task list for the OpenShift importer (inventory)"
 - [X] T049 [P] Update `docs/roadmap.md`: mark `097-openshift-importer` under **Shipped** and add the follow-up specs to **Next** — OpenShift SBOM + declared edges, observed topology, Route TLS tracking, managed OpenShift targets (generalized target registry), Operators/ImageStreams/BuildConfigs; preserve every numbered spec entry
 - [X] T050 Verify ADR fidelity: ADR-138 + Amendment 1 contain every contract surface (identity format, categories, status table, failure policy, config-carried connection); ADR-013/026/065/116/119/120 carry their Amendment + `Amended by ADR-138` back-pointers; `researches/architecture-decisions.md` lists ADR-138 and the amends
 - [X] T051 Add a manual-verification task note to `quickstart.md` §4 results: run the importer against a real OpenShift cluster from the Hub and from an Import Agent, record the verified minimal RBAC in `docs/importers/openshift.md`, and flag any difference from the documented ClusterRole before merge
-- [ ] T052 Flip `specs/097-openshift-importer/spec.md` `Status` `Draft` → `Shipped` in the ship commit
+- [X] T052 Flip `specs/097-openshift-importer/spec.md` `Status` `Draft` → `Shipped` in the ship commit
 - [ ] T053 Run the full gate: `pnpm lint && pnpm typecheck && pnpm test && pnpm build`, `pnpm audit --prod --audit-level=high`, the `docs:*:check` set, and `cd playwright && pnpm e2e --grep openshift`; record results
 
 ---
