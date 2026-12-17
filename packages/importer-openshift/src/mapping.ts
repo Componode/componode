@@ -1,8 +1,10 @@
 import {
   canonicalizeSourceIdentity,
   slugify,
+  type BomCapabilityMarker,
   type DiscoveredAsset,
   type DiscoveredAssetInstance,
+  type DiscoveredBomEntry,
   type Environment,
 } from "@componode/core";
 import type { Capabilities, ClusterFacts, K8sObject, TaggedWorkload } from "./discovery.js";
@@ -148,11 +150,23 @@ function conditionsOf(obj: K8sObject) {
   }));
 }
 
+/**
+ * Pod-image BOM for one workload (spec 098). `entries` present ⇔ ≥1 image
+ * SBOM resolved; a marker-only value means no SBOM data — the fields stay
+ * absent so the run is non-authoritative and prior rows are kept
+ * (ADR-057 A1). Relationships are attached by the importer, not here.
+ */
+export interface WorkloadBom {
+  entries?: DiscoveredBomEntry[];
+  marker: BomCapabilityMarker;
+}
+
 export function workloadAsset(
   ctx: MapContext,
   project: string,
   projectLabels: Labels,
   w: TaggedWorkload,
+  bom?: WorkloadBom,
 ): DiscoveredAsset {
   const name = nameOf(w.obj);
   const local = `${project}:${w.kind}/${name}`;
@@ -176,7 +190,7 @@ export function workloadAsset(
     deployedAt: null,
     rawConfig,
   };
-  return {
+  const asset: DiscoveredAsset = {
     category: "CONTAINER",
     provider: "OPENSHIFT",
     resourceType: w.kind,
@@ -186,9 +200,12 @@ export function workloadAsset(
     details: {
       ...commonDetails(project, w.kind, w.apiVersion, w.obj),
       ...(w.kind === "DeploymentConfig" ? { deprecated: true } : {}),
+      ...(bom ? { capabilities: { bomInventory: bom.marker } } : {}),
     },
     instances: [instance],
   };
+  if (bom?.entries) asset.bomEntries = bom.entries;
+  return asset;
 }
 
 function routeUrl(host: string | null, tls: boolean): string | null {

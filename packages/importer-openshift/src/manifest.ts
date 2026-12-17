@@ -1,17 +1,20 @@
 import { openshiftConfigSchema } from "./config.js";
 
 // ADR-138 (+ Amendment 1): config-carried connection — no `targetRefKey`,
-// `targetProfileSchema`, `declaredEdgesConfigKey` or `requiresAgent`.
+// `targetProfileSchema` or `requiresAgent`. Spec 098 (Amendment 3): fifth
+// declared-edge carrier — `declaredEdgesConfigKey` activates the backend edge
+// pass and the flagged form switch.
 export const manifest = {
   name: "openshift",
   label: "OpenShift",
   description:
     "Import OpenShift clusters, Projects, workloads, Routes and volume claims.",
-  version: "1.0.0",
+  version: "1.1.0",
   implPath: "@componode/importer-openshift/importer",
   reportsSourceIdentity: true,
   autoGroups: "source" as const,
   autoAppGroups: true,
+  declaredEdgesConfigKey: "importDeclaredEdges",
   configSchema: openshiftConfigSchema,
   secrets: [
     { key: "token", label: "ServiceAccount token", required: true },

@@ -67,18 +67,131 @@ export interface RegistryClient {
   getJson(url: string, accept?: string): Promise<unknown>;
 }
 
+// Spec 098 / FR-013 — the registry host and the token realm both come from
+// image references and registry responses that a workload author controls,
+// so every request is bounded (time, size), never follows a redirect, and
+// only ever sends the bearer token to the registry host that issued the
+// challenge.
+export const REGISTRY_TIMEOUT_MS = 15_000;
+export const REGISTRY_MAX_BYTES = 8 * 1024 * 1024;
+
+export interface RegistryFetchOptions {
+  /** Run-level abort signal; combined with the per-request timeout. */
+  signal?: AbortSignal;
+}
+
+type StatusError = Error & { status?: number };
+
+function statusError(message: string, status?: number): StatusError {
+  const err = new Error(message) as StatusError;
+  if (status !== undefined) err.status = status;
+  return err;
+}
+
+/** `fetch` with a per-request timeout, the caller's signal, and no redirects. */
+async function boundedFetch(
+  url: string,
+  init: RequestInit,
+  options: RegistryFetchOptions | undefined,
+): Promise<Response> {
+  const caller = options?.signal;
+  if (caller?.aborted) throw statusError("registry request aborted");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REGISTRY_TIMEOUT_MS);
+  const onCallerAbort = () => controller.abort();
+  caller?.addEventListener("abort", onCallerAbort, { once: true });
+  try {
+    const resp = await fetch(url, {
+      ...init,
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    if (resp.status >= 300 && resp.status < 400) {
+      void resp.body?.cancel().catch(() => undefined);
+      throw statusError(`registry request was redirected (${resp.status})`, resp.status);
+    }
+    return resp;
+  } finally {
+    clearTimeout(timer);
+    caller?.removeEventListener("abort", onCallerAbort);
+  }
+}
+
+/** Reads a JSON body, refusing anything larger than `REGISTRY_MAX_BYTES`. */
+async function readJsonBounded(resp: Response, options?: RegistryFetchOptions): Promise<unknown> {
+  const declared = Number(resp.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > REGISTRY_MAX_BYTES) {
+    void resp.body?.cancel().catch(() => undefined);
+    throw statusError("registry response exceeds the size limit");
+  }
+  if (!resp.body) return JSON.parse(await resp.text());
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  // The request timeout and the caller's abort must also bound the body read:
+  // a registry may send headers and then drip bytes.
+  let interrupted = false;
+  const interrupt = () => {
+    interrupted = true;
+    void reader.cancel().catch(() => undefined);
+  };
+  const timer = setTimeout(interrupt, REGISTRY_TIMEOUT_MS);
+  const caller = options?.signal;
+  if (caller?.aborted) interrupt();
+  caller?.addEventListener("abort", interrupt, { once: true });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > REGISTRY_MAX_BYTES) {
+        void reader.cancel().catch(() => undefined);
+        throw statusError("registry response exceeds the size limit");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    clearTimeout(timer);
+    caller?.removeEventListener("abort", interrupt);
+  }
+  if (interrupted) throw statusError("registry response timed out or was aborted");
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+/** A token realm must be a plain https URL — no userinfo, no other scheme. */
+function isSafeRealm(realm: string): boolean {
+  try {
+    const url = new URL(realm);
+    return url.protocol === "https:" && url.username === "" && url.password === "";
+  } catch {
+    return false;
+  }
+}
+
 // Minimal registry GET with the Docker v2 Bearer dance: a 401 carrying
 // `WWW-Authenticate: Bearer realm=…,service=…,scope=…` is answered by an
 // anonymous token fetch and one retry. Credentials beyond anonymous pulls
 // are out of scope — a failed auth surfaces as a degraded marker.
-export function makeRegistryClient(registry: string): RegistryClient {
+export function makeRegistryClient(
+  registry: string,
+  options?: RegistryFetchOptions,
+): RegistryClient {
   let token: string | null = null;
+  let registryHost: string | null = null;
+  try {
+    registryHost = new URL(`https://${registry}`).host;
+  } catch {
+    registryHost = null;
+  }
 
   const request = async (url: string, accept?: string): Promise<Response> => {
     const headers: Record<string, string> = {};
     if (accept) headers.Accept = accept;
-    if (token) headers.Authorization = `Bearer ${token}`;
-    return fetch(url, { headers });
+    // The token is only ever sent to the registry host it was issued for.
+    if (token && registryHost && new URL(url).host === registryHost) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return boundedFetch(url, { headers }, options);
   };
 
   const authenticate = async (challenge: string): Promise<boolean> => {
@@ -86,13 +199,13 @@ export function makeRegistryClient(registry: string): RegistryClient {
       /Bearer\s+realm="([^"]+)"(?:\s*,\s*service="([^"]*)")?(?:\s*,\s*scope="([^"]*)")?/i.exec(
         challenge,
       );
-    if (!m?.[1]) return false;
+    if (!m?.[1] || !isSafeRealm(m[1])) return false;
     const params = new URLSearchParams();
     if (m[2]) params.set("service", m[2]);
     if (m[3]) params.set("scope", m[3]);
-    const resp = await fetch(`${m[1]}?${params}`);
+    const resp = await boundedFetch(`${m[1]}?${params}`, {}, options);
     if (!resp.ok) return false;
-    const body = (await resp.json()) as {
+    const body = (await readJsonBounded(resp, options)) as {
       token?: string;
       access_token?: string;
     };
@@ -120,13 +233,9 @@ export function makeRegistryClient(registry: string): RegistryClient {
         }
       }
       if (!resp.ok) {
-        const err = new Error(
-          `registry GET ${url} → ${resp.status}`,
-        ) as Error & { status?: number };
-        err.status = resp.status;
-        throw err;
+        throw statusError(`registry GET ${url} → ${resp.status}`, resp.status);
       }
-      return resp.json();
+      return readJsonBounded(resp, options);
     },
   };
 }
@@ -180,8 +289,9 @@ export function stampImageLayerEvidence(
  */
 export async function fetchReferrersBom(
   ref: ParsedImageRef,
+  options?: RegistryFetchOptions,
 ): Promise<{ entries: DiscoveredBomEntry[]; edges: SpdxEdge[] } | null> {
-  const client = makeRegistryClient(ref.registry);
+  const client = makeRegistryClient(ref.registry, options);
   const base = `https://${ref.registry}/v2/${ref.repository}`;
   const index = (await client.getJson(
     `${base}/referrers/${ref.digest}`,
@@ -228,6 +338,7 @@ export async function fetchReferrersBom(
  */
 export async function fetchImageBom(
   repoDigest: string,
+  options?: RegistryFetchOptions,
 ): Promise<ImageBomResult> {
   const ref = parseRepoDigest(repoDigest);
   if (!ref) {
@@ -240,7 +351,7 @@ export async function fetchImageBom(
   }
   const evidenceDetail = `referrers:${ref.repository}@${ref.digest}`;
   try {
-    const bom = await fetchReferrersBom(ref);
+    const bom = await fetchReferrersBom(ref, options);
     if (bom) {
       stampImageLayerEvidence(bom.entries, evidenceDetail);
       return { entries: bom.entries, edges: bom.edges, marker: { status: "OK" } };

@@ -1,15 +1,25 @@
 import {
+  SPDX_EDGE_SUBJECT,
+  buildLibraryAsset,
+  dependsOnRels,
+  fetchImageBom as coreFetchImageBom,
+  indexBomEntries,
   validateDiscoveredAsset,
+  type BomCapabilityMarker,
+  type DiscoveredBomEntry,
+  type SpdxEdge,
   type CredentialTestResult,
   type DiscoveredAsset,
   type Importer,
   type ImporterContext,
 } from "@componode/core";
 import { isClusterRequestError, OpenshiftClient } from "./client.js";
-import { openshiftConfigSchema, type OpenshiftConfig } from "./config.js";
+import { openshiftConfigBase, openshiftConfigSchema, type OpenshiftConfig } from "./config.js";
 import { Discovery, prefetchOrdered, type ApiReader, type K8sObject } from "./discovery.js";
 import { selectProjects } from "./filter.js";
 import { resolveIdentity } from "./identity.js";
+import { collectProjectPodImages, workloadKey, type PodImageOutcome } from "./pod-images.js";
+import { createPodSbomResolver, worstMarker, type FetchImageBom, type PodImageBom } from "./pod-sbom.js";
 import {
   claimAsset,
   clusterAsset,
@@ -45,11 +55,19 @@ function emit(asset: DiscoveredAsset, what: string): DiscoveredAsset {
   return asset;
 }
 
+function outcomeMarker(outcome: PodImageOutcome): BomCapabilityMarker {
+  return { status: outcome.status, ...(outcome.message ? { message: outcome.message } : {}) };
+}
+
 export class OpenshiftImporter implements Importer {
   readonly name = "openshift";
-  readonly version = "1.0.0";
+  readonly version = "1.1.0";
 
-  constructor(private readonly makeApi: ApiFactory = defaultFactory) {}
+  constructor(
+    private readonly makeApi: ApiFactory = defaultFactory,
+    // Registry SBOM resolver (core's hardened OCI-referrers client); injectable for tests.
+    private readonly fetchImageBom: FetchImageBom = (ref, options) => coreFetchImageBom(ref, options),
+  ) {}
 
   async *run(
     config: Record<string, unknown>,
@@ -103,6 +121,19 @@ export class OpenshiftImporter implements Importer {
         selected: selected.length,
       });
 
+      // Spec 098 - pod-image SBOM enrichment. Never constructed when the
+      // opt-in is off, so there is no pod or registry traffic at all.
+      const podSbom = parsed.includePodImageSbom
+        ? createPodSbomResolver({ fetchImageBom: this.fetchImageBom, signal: context.signal })
+        : null;
+      let podMarker: BomCapabilityMarker = { status: "OK" };
+      const podStats = { workloads: 0, degradedProjects: 0 };
+      // Spec 098 / ADR-133 - declared-edge carrier 5. Run-level library maps
+      // are fed per workload and drained after the last Project so each
+      // once-per-identity LIBRARY yield carries the run-wide edge union.
+      const libraryEntries = new Map<string, DiscoveredBomEntry>();
+      const libraryEdges = new Map<string, SpdxEdge>();
+
       const perProject = prefetchOrdered(
         selected,
         async (name) => ({ name, res: await discovery.listProjectResources(name) }),
@@ -114,8 +145,52 @@ export class OpenshiftImporter implements Importer {
         const project = projects.get(name) as K8sObject;
         const labels = project.metadata?.labels;
         yield emit(projectAsset(mapCtx, project), `Project ${name}`);
+
+        let podBoms: Map<string, PodImageBom> | undefined;
+        let degraded: BomCapabilityMarker | undefined;
+        if (podSbom) {
+          context.reportPhase(`Collecting pod image SBOMs in ${name}`);
+          const { images, outcome } = await collectProjectPodImages(api, name, res.workloads, context.signal);
+          if (outcome.status === "OK") {
+            podBoms = await podSbom.resolve(images);
+            for (const bom of podBoms.values()) podMarker = worstMarker(podMarker, bom.marker);
+          } else {
+            degraded = outcomeMarker(outcome);
+            podMarker = worstMarker(podMarker, degraded);
+            podStats.degradedProjects += 1;
+          }
+        }
+
         for (const w of res.workloads) {
-          yield emit(workloadAsset(mapCtx, name, labels, w), `${w.kind} in ${name}`);
+          const found = podBoms?.get(workloadKey(w.kind, w.obj.metadata?.name ?? ""));
+          const bom = found
+            ? { entries: found.entries, marker: found.marker }
+            : degraded
+              ? { marker: degraded }
+              : undefined;
+          if (found?.entries) podStats.workloads += 1;
+          const asset = workloadAsset(mapCtx, name, labels, w, bom);
+          if (parsed.importDeclaredEdges && found?.entries) {
+            // `relationships` is present (possibly []) exactly when
+            // `bomEntries` is: field presence is the edge pass's authority
+            // signal. Source-side SUBJECT is this workload; target-side
+            // SUBJECT was already resolved to docker-image:{digestRef}.
+            asset.relationships = dependsOnRels(
+              (found.edges ?? []).map((e) => ({
+                from: e.from === SPDX_EDGE_SUBJECT ? asset.externalId : e.from,
+                to: e.to,
+              })),
+              asset.externalId,
+            );
+            for (const [purlIdentity, entry] of indexBomEntries(found.entries)) {
+              if (!libraryEntries.has(purlIdentity)) libraryEntries.set(purlIdentity, entry);
+            }
+            for (const e of found.edges ?? []) {
+              const key = `${e.from} ${e.to}`;
+              if (!libraryEdges.has(key)) libraryEdges.set(key, e);
+            }
+          }
+          yield emit(asset, `${w.kind} in ${name}`);
         }
         for (const r of res.routes) {
           yield emit(routeAsset(mapCtx, name, labels, r), `Route in ${name}`);
@@ -126,8 +201,28 @@ export class OpenshiftImporter implements Importer {
       }
 
       if (context.signal.aborted) return;
+      if (parsed.importDeclaredEdges) {
+        const allEdges = [...libraryEdges.values()];
+        for (const [purlIdentity, entry] of libraryEntries) {
+          if (context.signal.aborted) return;
+          yield emit(
+            buildLibraryAsset(purlIdentity, entry, dependsOnRels(allEdges, purlIdentity)),
+            `library ${purlIdentity}`,
+          );
+        }
+      }
+      if (podSbom) {
+        context.logger.info("openshift pod image sbom", {
+          workloadsWithSbom: podStats.workloads,
+          degradedProjects: podStats.degradedProjects,
+          status: podMarker.status,
+        });
+      }
       // Last, so its capability markers cover every list the run attempted.
-      yield emit(clusterAsset(mapCtx, facts, discovery.capabilities), "Cluster");
+      const capabilities = podSbom
+        ? { ...discovery.capabilities, podImageSbom: podMarker }
+        : discovery.capabilities;
+      yield emit(clusterAsset(mapCtx, facts, capabilities), "Cluster");
       context.reportPhase("Completed");
     } finally {
       api.close?.();
@@ -143,7 +238,7 @@ export class OpenshiftImporter implements Importer {
     secrets: Record<string, string>,
     config?: Record<string, unknown>,
   ): Promise<CredentialTestResult> {
-    const parsed = openshiftConfigSchema.partial().safeParse(config ?? {});
+    const parsed = openshiftConfigBase.partial().safeParse(config ?? {});
     if (!parsed.success || !parsed.data.endpoint) {
       return { ok: false, error: "A valid https endpoint is required to test the credential" };
     }

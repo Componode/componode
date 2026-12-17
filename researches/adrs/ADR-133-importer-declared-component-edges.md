@@ -90,7 +90,11 @@ per-importer rollout must be opt-in rather than a contract-wide change.
    `SUBJECT` → package edges to the workload assets; the importer emits
    no image component, so package → `SUBJECT` edges resolve to
    `docker-image:{digestRef}` only to be dropped by same-run target
-   resolution).
+   resolution). Fifth carrier: `importer-openshift` (spec 098 -
+   `importDeclaredEdges`, requires `includePodImageSbom`; same
+   pod-image SBOM shape as Kubernetes, digests taken from running pods
+   mapped to workloads through owner references; see ADR-138
+   Amendment 3).
 8. **Reads carry provenance; suppression is RBAC'd.** The six
    component-edge lanes of `GET /components/{id}/relationships` return
    `edgeProvenance`/`edgeImporterSourceId`/`edgeImporterConfigId`/
@@ -108,3 +112,5 @@ never reappear.
 ---
 
 **Amended by ADR-137**: manifest `declaredEdgesDefault` opens the edge gate by default for Web/API importers.
+
+**Amended by ADR-138**: Amendment 3 adds `importer-openshift` as the fifth declared-edge carrier (spec 098).

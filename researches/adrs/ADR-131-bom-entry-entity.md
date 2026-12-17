@@ -109,3 +109,5 @@ inflate the roll-up nor produce a declared marker; the declared signal
 itself is reachability of the matched Library component through the
 same edge set. Both routes are `verifySession` reads — inventory-only
 posture, no mutation surface.
+
+**Amended by ADR-138**: Amendment 3 applies the evidence-detail and field-presence rules to a third pod-image carrier, `importer-openshift` (spec 098).

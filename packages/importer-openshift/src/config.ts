@@ -23,10 +23,11 @@ function isSafeEndpoint(value: string): boolean {
 
 const projectGlobs = z.array(z.string().trim().min(1).max(253)).max(100);
 
-// Unrefined at object level — `testSecrets` parses `.partial()` configs
-// (docker/github precedent). There is deliberately no TLS-skip field and no
-// target registry key: unknown keys are rejected by `.strict()`.
-export const openshiftConfigSchema = z
+// Unrefined base — `testSecrets` parses `.partial()` configs, which Zod
+// refuses on object schemas carrying refinements (docker/github precedent).
+// There is deliberately no TLS-skip field, no target registry key and no
+// registry-credential field: unknown keys are rejected by `.strict()`.
+export const openshiftConfigBase = z
   .object({
     endpoint: z
       .string()
@@ -71,7 +72,32 @@ export const openshiftConfigSchema = z
       .describe(
         "Automatically maintain ComponentGroups for this source and each Project (default true)",
       ),
+    // Spec 098 / ADR-138 Amendment 3 — pod-image SBOMs. Reads pods (and their
+    // owning controllers) for the resolved image digests, then each image's
+    // SBOM attestation from its registry (anonymous pull only).
+    includePodImageSbom: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus anonymous pull access to the images' registries",
+      ),
+    // Spec 098 / ADR-133 — declared-edge carrier 5. The pod-image SBOM fetch
+    // is the only edge source, so the switch requires includePodImageSbom.
+    importDeclaredEdges: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later.",
+      ),
   })
   .strict();
+
+export const openshiftConfigSchema = openshiftConfigBase.refine(
+  (c) => !c.importDeclaredEdges || c.includePodImageSbom,
+  {
+    message: "Declared-edge import requires the pod-image SBOM inventory",
+    path: ["importDeclaredEdges"],
+  },
+);
 
 export type OpenshiftConfig = z.infer<typeof openshiftConfigSchema>;

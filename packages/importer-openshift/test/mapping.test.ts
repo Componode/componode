@@ -247,3 +247,38 @@ describe("no per-pod instances", () => {
     expect(a.instances).toHaveLength(1);
   });
 });
+
+// Spec 098 — optional pod-image BOM on workload assets.
+describe("workloadAsset bom (spec 098)", () => {
+  const entries: NonNullable<DiscoveredAsset["bomEntries"]> = [
+    {
+      purl: "pkg:npm/express@4.18.2",
+      name: "express",
+      version: "4.18.2",
+      evidenceSource: "IMAGE_LAYER",
+      evidenceDetail: "openshift:pod-spec:image:quay.io/acme/web@sha256:abc",
+    },
+  ];
+
+  it("is identical to the BOM-less asset when bom is omitted", () => {
+    const a = ok(workloadAsset(ctx, "shop", {}, deployment()));
+    expect(a.bomEntries).toBeUndefined();
+    expect(a.relationships).toBeUndefined();
+    expect((a.details as Record<string, unknown>).capabilities).toBeUndefined();
+  });
+
+  it("sets bomEntries and the bomInventory marker when entries resolved", () => {
+    const a = ok(workloadAsset(ctx, "shop", {}, deployment(), { entries, marker: { status: "OK" } }));
+    expect(a.bomEntries).toEqual(entries);
+    expect((a.details as Record<string, unknown>).capabilities).toEqual({ bomInventory: { status: "OK" } });
+    expect(a.relationships).toBeUndefined();
+  });
+
+  it("sets only the marker when no image resolved (field absent keeps prior rows)", () => {
+    const marker = { status: "UNAVAILABLE" as const, message: "no SBOM attestation in registry referrers" };
+    const a = ok(workloadAsset(ctx, "shop", {}, deployment(), { marker }));
+    expect(a.bomEntries).toBeUndefined();
+    expect(a.relationships).toBeUndefined();
+    expect((a.details as Record<string, unknown>).capabilities).toEqual({ bomInventory: marker });
+  });
+});

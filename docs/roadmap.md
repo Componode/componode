@@ -673,6 +673,21 @@ file tracks shipped and upcoming work — update it when a spec completes.
   keeps the Source; a forbidden inventory kind fails the run instead of
   retiring components. ADR-138 (amends ADR-013, ADR-026, ADR-065, ADR-116,
   ADR-119, ADR-120).
+- `098-openshift-sbom-declared-edges` — `importer-openshift` as the fifth
+  declared-edge carrier and the third pod-image SBOM importer: opt-in
+  `includePodImageSbom` reads running pods (mapped to workloads through
+  owner references) for image digests and attaches each image's CycloneDX/
+  SPDX attestation to the workload's bill of materials; opt-in
+  `importDeclaredEdges` (requires it) declares workload→package and
+  package→package `DEPENDS_ON` edges onto `LIBRARY` components. Enrichment
+  never fails a run or retires data (pod or registry failures degrade to
+  capability markers), registries are reached anonymously with no
+  credential read from the cluster, and the shared OCI-referrers resolver
+  gains timeout, size-cap, no-redirect and https-realm hardening for every
+  caller. Adds read-only `pods`, `replicationcontrollers`, `replicasets`
+  and `jobs` to the documented ClusterRole (still nothing on secrets);
+  zero backend/frontend changes. ADR-138 Amendment 3 (refines ADR-057,
+  ADR-131, ADR-133).
 
 ## Next — post-v1.1
 
@@ -690,10 +705,11 @@ Next steps, in order (full gap entries in
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
-3. **OpenShift follow-ups** (from ADR-138) — each its own spec: SBOM and
-   declared dependency edges for OpenShift workloads, observed topology
-   (Route → Service → workload), Route TLS certificate tracking, Operators /
-   ImageStreams / BuildConfigs, and Hub-managed OpenShift targets.
+3. **OpenShift follow-ups** (from ADR-138) — each its own spec: observed
+   topology (Route → Service → workload), Route TLS certificate tracking,
+   Operators / ImageStreams / BuildConfigs, Hub-managed OpenShift targets,
+   and an explicit registry credential for private-registry image SBOMs
+   (ADR-138 Amendment 3).
 
 Further deferred entries — kept here as the standing reference so
 future planning/discussion can surface them directly:

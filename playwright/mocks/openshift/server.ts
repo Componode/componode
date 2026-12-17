@@ -11,7 +11,15 @@ import { startDataServer, startControlServer, makeScenarioStore, RequestLog, jso
 //   routes-absent    — Route API group not served → 404 (authoritatively empty)
 //   unauthorized     — every request answers 401
 //   no-cluster-info  — ClusterVersion/Infrastructure answer 403 (identity fallback)
-const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info'] as const;
+//   sbom             — baseline inventory plus running pods (and their owning
+//                      ReplicaSets / ReplicationControllers / Jobs) whose images
+//                      resolve to the mock-docker-engine OCI registry listener
+//                      (spec 098; that mock serves the attestation only in its
+//                      own `sbom` scenario)
+//   pods-forbidden   — baseline inventory; pod/controller lists answer 403
+//                      (spec 098 enrichment degrades, the run still completes)
+// Pod and controller lists are empty in every other scenario.
+const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 const store = makeScenarioStore<Scenario>([...SCENARIOS], 'baseline');
 const log = new RequestLog();
@@ -50,6 +58,39 @@ const WORKLOADS: Record<string, Record<string, unknown[]>> = {
   },
 };
 
+// Must match the docker-engine mock's SBOM_IMAGE_REF - its registry listener
+// serves a CycloneDX attestation (workload -> packages, express -> accepts,
+// pw-lib -> subject) for this repo + digest when its own scenario is `sbom`.
+const REGISTRY = env('MOCK_REGISTRY', 'mock-docker-engine:5000');
+const SBOM_REF = `${REGISTRY}/pw-web@sha256:${'a'.repeat(64)}`;
+
+const owned = (name: string, kind: string, owner: string) => ({
+  metadata: meta(name, { ownerReferences: [{ apiVersion: 'apps/v1', kind, name: owner, controller: true }] }),
+  spec: { containers: [{ name: 'app', image: `${REGISTRY}/pw-web:1.0` }] },
+  // The importer reads the resolved digest from imageID, not from the tag ref.
+  status: { containerStatuses: [{ name: 'app', imageID: `docker-pullable://${SBOM_REF}` }] },
+});
+const ref = (name: string, kind: string, owner: string) => ({
+  metadata: meta(name, { ownerReferences: [{ apiVersion: 'apps/v1', kind, name: owner, controller: true }] }),
+});
+
+// Running pods and the intermediate controllers that own them, per Project.
+const PODDATA: Record<string, Record<string, unknown[]>> = {
+  'pw-shop': {
+    pods: [owned('web-7d-x1', 'ReplicaSet', 'web-7d'), owned('db-0', 'StatefulSet', 'db'), owned('nightly-28-x', 'Job', 'nightly-28')],
+    replicasets: [ref('web-7d', 'Deployment', 'web')],
+    replicationcontrollers: [],
+    jobs: [ref('nightly-28', 'CronJob', 'nightly')],
+  },
+  'pw-billing': {
+    pods: [owned('api-5c-x1', 'ReplicaSet', 'api-5c'), owned('legacy-1-x', 'ReplicationController', 'legacy-1'), owned('agent-x', 'DaemonSet', 'agent')],
+    replicasets: [ref('api-5c', 'Deployment', 'api')],
+    replicationcontrollers: [ref('legacy-1', 'DeploymentConfig', 'legacy')],
+    jobs: [],
+  },
+};
+const POD_RESOURCES = new Set(['pods', 'replicasets', 'replicationcontrollers', 'jobs']);
+
 const server = startDataServer({
   port: Number(env('MOCK_PORT', '6443')),
   tls: { certPath: env('MOCK_TLS_CERT', '/pw-private/certs/mock-openshift.crt'), keyPath: env('MOCK_TLS_KEY', '/pw-private/certs/mock-openshift.key') },
@@ -82,6 +123,11 @@ const server = startDataServer({
       if (resource === 'routes') {
         if (s === 'routes-forbidden') return json(res, 403, status(403, 'routes is forbidden'));
         if (s === 'routes-absent') return json(res, 404, status(404, 'the server could not find the requested resource'));
+      }
+      if (POD_RESOURCES.has(resource)) {
+        if (s === 'pods-forbidden') return json(res, 403, status(403, `${resource} is forbidden`));
+        if (s === 'sbom') return json(res, 200, list(PODDATA[decodeURIComponent(project)]?.[resource] ?? []));
+        return json(res, 200, list([]));
       }
       return json(res, 200, list(WORKLOADS[decodeURIComponent(project)]?.[resource] ?? []));
     }
