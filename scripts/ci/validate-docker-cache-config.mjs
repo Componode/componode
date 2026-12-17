@@ -60,6 +60,7 @@ const EXPECTED_TARGETS = {
   "mock-alibaba": "componode-pw/mock-alibaba:local",
   "mock-docker-engine": "componode-pw/mock-docker-engine:local",
   "mock-kubernetes": "componode-pw/mock-kubernetes:local",
+  "mock-openshift": "componode-pw/mock-openshift:local",
   "mock-url-importers": "componode-pw/mock-url-importers:local",
   "mock-url-check-target": "componode-pw/mock-url-check-target:local",
   "mock-control": "componode-pw/mock-control:local",
@@ -137,7 +138,7 @@ function validateCompose(yaml) {
   const buildTargets = Object.keys(services).filter((name) => services[name]?.build).sort();
   check(
     JSON.stringify(buildTargets) === JSON.stringify([...TARGETS].sort()),
-    "playwright/compose.test.yml buildable services are exactly the ten expected workload targets",
+    "playwright/compose.test.yml buildable services are exactly the eleven expected workload targets",
   );
 
   for (const target of TARGETS) {
