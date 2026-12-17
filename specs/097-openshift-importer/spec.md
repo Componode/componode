@@ -21,7 +21,7 @@ A catalog owner adds an OpenShift importer configuration for a cluster, supplies
 **Acceptance Scenarios**:
 
 1. **Given** a reachable cluster with included Projects containing workloads, Routes and claims, **When** the importer runs, **Then** the catalog contains one Cluster Component, one Project Component per included Project, and one Component per workload, Route and claim, all with provider OpenShift.
-2. **Given** a workload with all desired replicas ready, **When** the importer runs, **Then** its single Instance is `RUNNING`; scaled to zero it is `STOPPED`; with unavailable replicas or a failed rollout it is `ERROR`.
+2. **Given** a workload with all desired replicas ready, **When** the importer runs, **Then** its single Instance is `RUNNING`; scaled to zero it is `STOPPED`; with no ready replicas, or only some ready while the controller reports it unavailable or its rollout failed, it is `ERROR` (a partially ready workload mid-rollout stays `RUNNING`).
 3. **Given** a DeploymentConfig, **When** the importer runs, **Then** it is imported and flagged as deprecated in its details.
 4. **Given** a Route, **When** the importer runs, **Then** the Component's URL is the Route's host.
 5. **Given** a persistent volume claim, **When** the importer runs, **Then** only metadata is recorded — never volume contents.
@@ -61,7 +61,7 @@ An owner whose cluster API address changes (re-fronted, renamed or moved behind 
 **Acceptance Scenarios**:
 
 1. **Given** a cluster that exposes a unique cluster ID, **When** the importer runs, **Then** the Source identity is that ID and every Component's identity is qualified by it.
-2. **Given** a cluster whose ID cannot be read, **When** the importer runs, **Then** identity falls back to the canonical API address, then to an admin-supplied source key, and fails with a clear message if none is available.
+2. **Given** a cluster whose ID cannot be read, **When** the importer runs, **Then** identity falls back to an admin-supplied source key when set, then to the canonical API address (the endpoint is always configured, so identity is always available).
 3. **Given** two clusters with identically named Projects and workloads, **When** both are imported, **Then** no Components collide.
 
 ---
@@ -133,7 +133,7 @@ A new user can set up, configure, troubleshoot and restrict the importer using o
 - **FR-013**: Instance status MUST be `RUNNING` when all desired replicas are ready, `STOPPED` when scaled to zero, and `ERROR` when replicas are unavailable or a rollout failed.
 - **FR-014**: A Route Component's URL MUST be the Route host when present.
 - **FR-015**: Environment MUST be derived from a configurable label (default `environment`) through a configurable value map, read from the workload then its Project, falling back to `OTHER`; Project names MUST NOT be parsed.
-- **FR-016**: Projects MUST be filterable by include and exclude patterns; `openshift-*`, `kube-*` and `default` MUST be excluded unless platform Projects are explicitly included; the Cluster Component MUST always be emitted.
+- **FR-016**: Projects MUST be filterable by include and exclude patterns; `openshift-*`, `kube-*` and `default` MUST be excluded unless platform Projects are enabled with the `includeSystemProjects` setting (an include pattern alone does not override this); the Cluster Component MUST always be emitted.
 - **FR-017**: With automatic grouping on (default) the importer MUST get one source group per cluster and one application group per included Project, following the existing auto-group rules; turning it off MUST freeze existing groups.
 - **FR-018**: An API group that is not served MUST be treated as empty and reported through capability markers; a forbidden or incompletely listed inventory kind MUST fail the run with a non-secret message and MUST NOT retire existing inventory; enrichment that gates no Component (cluster version, infrastructure facts) MUST degrade through capability markers instead of failing the run.
 - **FR-019**: The Component taxonomy, vocabulary, ADRs and indexes MUST reflect the importer, and the amended ADRs MUST carry back-pointers.

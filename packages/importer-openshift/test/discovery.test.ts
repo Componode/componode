@@ -196,3 +196,13 @@ describe("prefetchOrdered", () => {
     expect(started.length).toBeLessThan(8);
   });
 });
+
+describe("Discovery — 404 only means 'not served' for OpenShift-specific groups", () => {
+  it.each(["/deployments", "/statefulsets", "/daemonsets", "/cronjobs", "/persistentvolumeclaims"])(
+    "a 404 on always-served %s fails the run instead of reading as empty",
+    async (needle) => {
+      const d = new Discovery(stub({ ...allEmpty, [needle]: notFound("x") }));
+      await expect(d.listProjectResources("shop")).rejects.toThrow(/404/);
+    },
+  );
+});

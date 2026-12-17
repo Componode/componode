@@ -66,6 +66,12 @@ interface ListSpec {
   /** Capability key recorded when the API group is not served. */
   key: string;
   group: string; // path prefix up to the namespaces segment
+  /**
+   * Only OpenShift-specific API groups may be absent from a cluster. A 404 on
+   * an always-served group (apps, batch, core) is unexpected and must fail the
+   * run rather than read as "authoritatively empty" and retire inventory.
+   */
+  optionalGroup?: true;
   workload?: { kind: WorkloadKind; apiVersion: string };
 }
 
@@ -73,9 +79,9 @@ const SPECS = {
   deployments: { resource: "deployments", key: "deployments", group: "/apis/apps/v1", workload: { kind: "Deployment", apiVersion: "apps/v1" } },
   statefulsets: { resource: "statefulsets", key: "statefulSets", group: "/apis/apps/v1", workload: { kind: "StatefulSet", apiVersion: "apps/v1" } },
   daemonsets: { resource: "daemonsets", key: "daemonSets", group: "/apis/apps/v1", workload: { kind: "DaemonSet", apiVersion: "apps/v1" } },
-  deploymentconfigs: { resource: "deploymentconfigs", key: "deploymentConfigs", group: "/apis/apps.openshift.io/v1", workload: { kind: "DeploymentConfig", apiVersion: "apps.openshift.io/v1" } },
+  deploymentconfigs: { resource: "deploymentconfigs", key: "deploymentConfigs", group: "/apis/apps.openshift.io/v1", optionalGroup: true, workload: { kind: "DeploymentConfig", apiVersion: "apps.openshift.io/v1" } },
   cronjobs: { resource: "cronjobs", key: "cronJobs", group: "/apis/batch/v1", workload: { kind: "CronJob", apiVersion: "batch/v1" } },
-  routes: { resource: "routes", key: "routes", group: "/apis/route.openshift.io/v1" },
+  routes: { resource: "routes", key: "routes", group: "/apis/route.openshift.io/v1", optionalGroup: true },
   claims: { resource: "persistentvolumeclaims", key: "persistentVolumeClaims", group: "/api/v1" },
 } satisfies Record<string, ListSpec>;
 
@@ -148,7 +154,7 @@ export class Discovery {
     try {
       return (await this.api.list(path, spec.resource)) as K8sObject[];
     } catch (err) {
-      if (isStatus(err, 404)) {
+      if (spec.optionalGroup && isStatus(err, 404)) {
         this.mark(spec.key, "UNAVAILABLE", NOT_SERVED);
         return [];
       }

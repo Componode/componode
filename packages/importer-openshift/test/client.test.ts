@@ -151,3 +151,13 @@ describe("OpenshiftClient", () => {
     expect(String(err.message)).not.toContain(TOKEN);
   });
 });
+
+describe("OpenshiftClient list bounds", () => {
+  it("fails a list that exceeds the object cap instead of accumulating it", async () => {
+    const { MAX_LIST_ITEMS } = await import("../src/client.js");
+    cluster = await startCluster((_req, res) =>
+      json(res, 200, { items: new Array(MAX_LIST_ITEMS + 1).fill({}), metadata: {} }),
+    );
+    await expect(client(cluster).list("/api/v1/namespaces", "namespaces")).rejects.toThrow(/exceeds \d+ objects/);
+  });
+});

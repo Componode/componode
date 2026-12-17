@@ -17,6 +17,8 @@ export const DEFAULT_PAGE_SIZE = 500;
 export const DEFAULT_TIMEOUT_MS = 30_000;
 export const DEFAULT_MAX_BYTES = 8 * 1024 * 1024;
 export const DEFAULT_REQUEST_BUDGET = 20_000;
+/** Hard cap on objects accumulated for one list, so a hostile or huge cluster cannot exhaust memory. */
+export const MAX_LIST_ITEMS = 100_000;
 
 /** HTTP-level failure. Never carries a response body. */
 export class ClusterRequestError extends Error {
@@ -69,7 +71,8 @@ export class OpenshiftClient {
     if (url.protocol !== "https:") {
       throw new Error("endpoint must be an https:// URL");
     }
-    this.host = url.hostname;
+    // URL keeps IPv6 literals bracketed; https.request wants them bare.
+    this.host = url.hostname.replace(/^\[(.*)\]$/, "$1");
     this.port = url.port ? Number(url.port) : 443;
     this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
@@ -117,7 +120,10 @@ export class OpenshiftClient {
       if (!doc || !Array.isArray(doc.items)) {
         throw new Error(`incomplete list for ${kind}`);
       }
-      items.push(...doc.items);
+      if (items.length + doc.items.length > MAX_LIST_ITEMS) {
+        throw new Error(`list for ${kind} exceeds ${MAX_LIST_ITEMS} objects`);
+      }
+      for (const item of doc.items) items.push(item);
       const next = doc.metadata?.continue;
       if (typeof next === "string" && next !== "") cont = next;
       else return items;
