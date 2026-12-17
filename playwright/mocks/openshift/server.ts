@@ -73,6 +73,8 @@ const server = startDataServer({
       return json(res, 200, { metadata: meta('cluster'), status: { infrastructureName: 'pw-ocp-abc12', platform: 'AWS', apiServerURL: 'https://api.pw.example.com:6443' } });
     }
     if (p === '/apis/project.openshift.io/v1/projects') return json(res, 200, list(PROJECTS));
+    // Namespaces are the importer's authoritative Project set; the Projects API only overlays metadata.
+    if (p === '/api/v1/namespaces') return json(res, 200, list(PROJECTS));
 
     const ns = p.match(/^\/(?:api\/v1|apis\/[^/]+\/[^/]+)\/namespaces\/([^/]+)\/([a-z]+)$/);
     if (ns) {
