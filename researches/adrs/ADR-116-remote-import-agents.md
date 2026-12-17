@@ -542,3 +542,12 @@ the agent promptly; saturation refusals need a wire classification.
 
 **Amended by ADR-124 Amendment 1**: the bounds, `SATURATED`→`MISSED`
 mapping, and env tunables are ratified there.
+
+
+---
+
+## Amendment 9 — Agent importer set includes OpenShift (2026-12-17, ADR-138)
+
+The agent's lockstep importer set includes `@componode/importer-openshift` (manifest import only). The handshake requires the same set as the backend.
+
+**Amended by ADR-138**: see Amendment 9.

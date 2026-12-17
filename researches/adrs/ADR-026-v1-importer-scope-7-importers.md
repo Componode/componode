@@ -22,3 +22,12 @@ the importer interface documented and GitHub/AWS as reference templates.
 ones that prove the pattern. The contributor template + "good first issue"
 label closes the gap faster than writing all of them ourselves.
 
+
+
+---
+
+## Amendment 1 — OpenShift importer ships; environment mapping wording (2026-12-17, ADR-138)
+
+OpenShift leaves the contributor-welcome list and ships as an in-tree importer. The "namespace-as-env" wording for Kubernetes-family importers is superseded in practice by label-based environment mapping (`environmentLabel`/`environmentMap`, fallback `OTHER`), as shipped importers already do.
+
+**Amended by ADR-138**: see Amendment 1.

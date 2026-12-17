@@ -142,3 +142,12 @@ numeric id for adopt-on-report.
    qualified rows re-adopt instead of duplicating. The legacy Source's
    UNMONITORED memberships do not block this (they are the same Source
    family by config, not a foreign claimant).
+
+
+---
+
+## Amendment 3 — OpenShift identity key and externalId format (2026-12-17, ADR-138)
+
+Identity key: cluster ID (fallback chain per ADR-138). `externalId` is `{clusterId}::{project}:{kind}/{name}`; cluster-scoped objects omit the project segment.
+
+**Amended by ADR-138**: see Amendment 3.
