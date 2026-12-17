@@ -120,20 +120,36 @@ export class Discovery {
     return facts;
   }
 
-  /** OpenShift Projects, falling back to namespaces on a non-OpenShift cluster. */
+  /**
+   * Every Project on the cluster. The OpenShift Projects API returns only the
+   * Projects the caller can read, which for a list-only ServiceAccount can be a
+   * tiny subset, so namespaces are the authoritative list and Project objects
+   * (richer metadata) replace the matching namespace. A missing Projects API
+   * (404, non-OpenShift cluster) leaves the namespaces alone.
+   */
   async listProjects(): Promise<K8sObject[]> {
+    let projects: K8sObject[] = [];
     try {
-      return (await this.api.list("/apis/project.openshift.io/v1/projects", "projects")) as K8sObject[];
+      projects = (await this.api.list("/apis/project.openshift.io/v1/projects", "projects")) as K8sObject[];
     } catch (err) {
-      if (isStatus(err, 404)) {
-        try {
-          return (await this.api.list("/api/v1/namespaces", "namespaces")) as K8sObject[];
-        } catch (inner) {
-          throw this.inventoryError(inner, "namespaces", "cluster");
-        }
-      }
-      throw this.inventoryError(err, "projects", "cluster");
+      if (!isStatus(err, 404)) throw this.inventoryError(err, "projects", "cluster");
     }
+    let namespaces: K8sObject[];
+    try {
+      namespaces = (await this.api.list("/api/v1/namespaces", "namespaces")) as K8sObject[];
+    } catch (err) {
+      throw this.inventoryError(err, "namespaces", "cluster");
+    }
+    const byName = new Map<string, K8sObject>();
+    for (const ns of namespaces) {
+      const name = ns.metadata?.name;
+      if (name) byName.set(name, ns);
+    }
+    for (const p of projects) {
+      const name = p.metadata?.name;
+      if (name) byName.set(name, p);
+    }
+    return [...byName.values()];
   }
 
   /** Every inventory kind for one Project, listed sequentially. */

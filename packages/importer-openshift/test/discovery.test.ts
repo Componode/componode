@@ -80,11 +80,29 @@ describe("Discovery.readCluster", () => {
 
 describe("Discovery.listProjects", () => {
   it("lists OpenShift projects", async () => {
-    const d = new Discovery(stub({ "/project.openshift.io/v1/projects": [{ metadata: { name: "a" } }] }));
+    const d = new Discovery(
+      stub({
+        "/project.openshift.io/v1/projects": [{ metadata: { name: "a" } }],
+        "/api/v1/namespaces": [{ metadata: { name: "a" } }],
+      }),
+    );
     expect(await d.listProjects()).toEqual([{ metadata: { name: "a" } }]);
   });
 
-  it("falls back to namespaces when the project API is not served", async () => {
+  it("includes namespaces the Projects API hides from a list-only token", async () => {
+    const d = new Discovery(
+      stub({
+        "/project.openshift.io/v1/projects": [{ metadata: { name: "a", labels: { x: "1" } } }],
+        "/api/v1/namespaces": [{ metadata: { name: "a" } }, { metadata: { name: "b" } }, { metadata: { name: "c" } }],
+      }),
+    );
+    const out = await d.listProjects();
+    expect(out.map((p) => p.metadata?.name).sort()).toEqual(["a", "b", "c"]);
+    // The Project object wins over its namespace for the shared name.
+    expect(out.find((p) => p.metadata?.name === "a")?.metadata?.labels).toEqual({ x: "1" });
+  });
+
+  it("uses namespaces alone when the project API is not served", async () => {
     const d = new Discovery(
       stub({
         "/project.openshift.io/v1/projects": notFound("projects"),
@@ -92,6 +110,13 @@ describe("Discovery.listProjects", () => {
       }),
     );
     expect(await d.listProjects()).toEqual([{ metadata: { name: "ns1" } }]);
+  });
+
+  it("fails the run when namespaces are forbidden", async () => {
+    const d = new Discovery(
+      stub({ "/project.openshift.io/v1/projects": [], "/api/v1/namespaces": forbidden("namespaces") }),
+    );
+    await expect(d.listProjects()).rejects.toThrow("forbidden: cannot list namespaces in cluster");
   });
 
   it("fails the run when projects are forbidden", async () => {

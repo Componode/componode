@@ -98,7 +98,12 @@ Route TLS certificate tracking, and Operators / ImageStreams / BuildConfigs.
    ```
 
    There is deliberately **no rule for `secrets` or `configmaps`**.
-   `namespaces` is only used when the `projects` API is unavailable.
+   `namespaces` is **required**: the OpenShift `projects` API returns only the
+   Projects the caller can read, which for a list-only token can be a small
+   subset, so the importer lists every namespace and uses the Project object for
+   the ones it can read. Bind the role with a `ClusterRoleBinding` (not a
+   namespaced `RoleBinding`) whose `subjects[].namespace` matches the
+   ServiceAccount's namespace.
 
 3. **Create a token.** Use a bound, time-limited token and rotate it, or a
    long-lived token Secret if your policy requires one:

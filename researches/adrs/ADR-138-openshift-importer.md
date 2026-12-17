@@ -163,3 +163,24 @@ otherwise.
 
 **Amends**: ADR-056 A1 / ADR-116 A5 usage (importer does not declare
 `targetRefKey`); ADR-138 items 2, 3, 5, 6.
+
+---
+
+## Amendment 2 — Namespaces are the authoritative Project list (2026-12-17, live-cluster finding)
+
+Against a real cluster, the OpenShift `projects` API returned 1 Project to a
+list-only ServiceAccount that could list 87 namespaces and 131 workloads: the
+API returns only the Projects the caller can *read*, not every Project the
+`list` verb covers. Taking the Project set from `projects` silently dropped
+almost the whole inventory.
+
+1. The importer lists `namespaces` as the authoritative set and overlays the
+   OpenShift Project object (richer metadata) wherever it is readable. A 404
+   on the `projects` API still means a non-OpenShift cluster.
+2. `namespaces` `list` is therefore required, not a fallback; a forbidden or
+   incomplete namespace list fails the run (inventory fails closed, Amendment 1).
+3. The documented ClusterRole is unchanged (it already granted `namespaces`
+   `list`); the guide now states it is required and must be bound with a
+   `ClusterRoleBinding`.
+
+**Amends**: ADR-138 item 10 (Project discovery).

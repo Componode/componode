@@ -29,6 +29,8 @@ function fakeCluster(replies: Record<string, Reply>): FakeCluster["reader"] {
         return r;
       }
     }
+    // Namespaces back every Project listing; an unconfigured cluster has none.
+    if (clean.endsWith("/api/v1/namespaces")) return [];
     throw new ClusterRequestError(404, kind);
   };
   return {
