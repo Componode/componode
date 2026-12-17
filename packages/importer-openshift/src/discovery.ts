@@ -15,8 +15,9 @@ export interface ApiReader {
 }
 
 export interface CapabilityMarker {
-  status: "UNAVAILABLE" | "FORBIDDEN";
-  message: string;
+  // `OK`/`ERROR` are used by the pod-image SBOM marker (spec 098).
+  status: "OK" | "UNAVAILABLE" | "FORBIDDEN" | "ERROR";
+  message?: string;
 }
 export type Capabilities = Record<string, CapabilityMarker>;
 

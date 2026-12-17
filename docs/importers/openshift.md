@@ -39,10 +39,63 @@ DeploymentConfig, Route or claim never reads application configuration:
 **Secrets and ConfigMaps are never requested**, and the importer stores only an
 allowlisted, size-bounded subset of labels and annotations.
 
+### Optional: pod-image SBOMs and declared edges
+
+Both switches are **off by default**.
+
+- **`includePodImageSbom`** attaches a bill of materials to each workload: the
+  importer reads the pods (and the ReplicaSets, ReplicationControllers and Jobs
+  that own them) to learn which image digests each workload is actually
+  running, then fetches each image's **SBOM attestation** (CycloneDX or SPDX)
+  from its registry through the OCI referrers API. Packages appear on the
+  workload's Packages tab with evidence `openshift:pod-spec:image:<image>`.
+  Each distinct image is fetched once per run.
+- **`importDeclaredEdges`** (requires `includePodImageSbom`) also turns the
+  SBOM's declared **dependency graph** into catalog edges: each workload
+  carrying a bill of materials gains `DEPENDS_ON` edges to the document's
+  packages, which import as `LIBRARY` components, and those libraries gain
+  `DEPENDS_ON` edges for their own declared dependencies. Imported edges are
+  added to the catalog **without review** and marked **Added by importer** — you
+  can hide any edge later with **Hide edge** on the Relationships tab, and a
+  hidden edge is never recreated. A later completed run that no longer declares
+  a dependency retires only that Source's edge; curated edges are never
+  touched. Turning the switch off later leaves existing edges in place.
+
+What the importer reads and what it never does:
+
+- **Pods are read for digests only.** Only image references and the digests
+  the container runtime reports are used — never environment variables,
+  commands, volumes, pull secrets or any other pod field.
+- **Registries are reached anonymously.** The importer never reads image pull
+  Secrets or any registry credential from the cluster, and there is no field for
+  one. An image in a registry that requires authentication — including the
+  OpenShift internal registry (`image-registry.openshift-image-registry.svc`) in
+  most clusters — or that has no SBOM attestation simply contributes nothing, and
+  a marker says why. Only attestations already published to the registry are
+  read; the importer never generates an SBOM.
+- **ImageStreams are not read.** ImageStream, ImageStreamTag and BuildConfig
+  objects are never requested. An image that came through an ImageStream is
+  handled from the digest its pods report; if that registry is reachable
+  anonymously and serves referrers it resolves, otherwise it degrades like any
+  other registry failure.
+- **The Hub (or Import Agent) must reach the registries** over HTTPS. Redirects
+  are not followed, every request has a timeout and a response size cap, and at
+  most 500 distinct images are read per run.
+
+If pods cannot be read, or a registry fails, **the run still succeeds and
+nothing is removed**: the affected workloads simply carry no new SBOM data this
+run, their existing packages and edges are kept, and the workload's
+`bomInventory` marker (and the Cluster's `podImageSbom` marker) records the
+reason. A workload that is scaled to zero or has no pods behaves the same way.
+If a workload runs several images and one stops resolving while another still
+does, the missing image's packages and edges are retired — the resolved images
+are the complete set.
+
 ### Not imported yet
 
-Follow-up specs cover SBOM and declared dependency edges, observed topology,
-Route TLS certificate tracking, and Operators / ImageStreams / BuildConfigs.
+Follow-up specs cover observed topology, Route TLS certificate tracking,
+Operators / ImageStreams / BuildConfigs, and an explicit registry credential for
+private registries.
 
 ## Set up in OpenShift
 
@@ -70,17 +123,27 @@ Route TLS certificate tracking, and Operators / ImageStreams / BuildConfigs.
      - apiGroups: ["apps"]
        resources: ["deployments", "statefulsets", "daemonsets"]
        verbs: ["list"]
+     # Only needed when includePodImageSbom is on (see below).
+     - apiGroups: ["apps"]
+       resources: ["replicasets"]
+       verbs: ["list"]
      - apiGroups: ["apps.openshift.io"]
        resources: ["deploymentconfigs"]
        verbs: ["list"]
      - apiGroups: ["batch"]
        resources: ["cronjobs"]
        verbs: ["list"]
+     - apiGroups: ["batch"]
+       resources: ["jobs"]
+       verbs: ["list"]
      - apiGroups: ["route.openshift.io"]
        resources: ["routes"]
        verbs: ["list"]
      - apiGroups: [""]
        resources: ["persistentvolumeclaims", "namespaces"]
+       verbs: ["list"]
+     - apiGroups: [""]
+       resources: ["pods", "replicationcontrollers"]
        verbs: ["list"]
    ---
    apiVersion: rbac.authorization.k8s.io/v1
@@ -97,7 +160,11 @@ Route TLS certificate tracking, and Operators / ImageStreams / BuildConfigs.
        namespace: componode
    ```
 
-   There is deliberately **no rule for `secrets` or `configmaps`**.
+   There is deliberately **no rule for `secrets` or `configmaps`** (nor for
+   `serviceaccounts`, `imagestreams` or `buildconfigs`). The `pods`,
+   `replicationcontrollers`, `replicasets` and `jobs` rules are **only used when
+   `includePodImageSbom` is on**; leave them out if you never enable it. Without
+   them an opted-in run still succeeds but no workload gets SBOM data.
    `namespaces` is **required**: the OpenShift `projects` API returns only the
    Projects the caller can read, which for a list-only token can be a small
    subset, so the importer lists every namespace and uses the Project object for
@@ -154,6 +221,8 @@ the configured `endpoint` host — redirects are never followed.
 | `environmentLabel` | string | no | `environment` | Label key read for environment mapping (object labels first, then its Project's labels) |
 | `environmentMap` | record | no | `{}` | Map of label value to environment; unmapped values fall back to OTHER |
 | `autoGroup` | bool | no | — | Automatically maintain ComponentGroups for this source and each Project (default true) |
+| `includePodImageSbom` | bool | no | `false` | Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus anonymous pull access to the images' registries |
+| `importDeclaredEdges` | bool | no | `false` | Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later. |
 <!-- /GENERATED:contract -->
 
 ### Scoping Projects
@@ -209,5 +278,7 @@ reports. Set `autoGroup: false` to freeze them.
 | `TLS verification failed` | Private CA not trusted | Add the CA bundle as `caCert`. |
 | `Authentication failed (401)` | Expired or wrong token | Create a new token and update the credential. |
 | `forbidden: cannot list <kind> in <project>` | Missing ClusterRole rule | Add the rule from the ClusterRole above. |
+| Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
+| `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom` | Turn on `includePodImageSbom` as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |
 | Platform Projects missing | Filtered by default | Set `includeSystemProjects` to `true`. |

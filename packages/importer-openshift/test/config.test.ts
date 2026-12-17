@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { openshiftConfigSchema } from "../src/config.js";
+import { openshiftConfigBase, openshiftConfigSchema } from "../src/config.js";
 import { manifest } from "../src/manifest.js";
 
 const base = { endpoint: "https://api.ocp.example.com:6443" };
@@ -53,15 +53,50 @@ describe("openshiftConfigSchema", () => {
     expect(openshiftConfigSchema.safeParse({ ...base, projectInclude: Array.from({ length: 101 }, (_, i) => `p${i}`) }).success).toBe(false);
   });
 
-  it("supports .partial() for credential tests", () => {
-    expect(() => openshiftConfigSchema.partial()).not.toThrow();
+  it("supports .partial() for credential tests (on the unrefined base)", () => {
+    expect(() => openshiftConfigBase.partial()).not.toThrow();
+  });
+
+  // Spec 098 — pod-image SBOM + declared-edge carrier opt-ins.
+  it("defaults both SBOM opt-ins to false", () => {
+    const parsed = openshiftConfigSchema.parse(base);
+    expect(parsed.includePodImageSbom).toBe(false);
+    expect(parsed.importDeclaredEdges).toBe(false);
+  });
+
+  it("rejects importDeclaredEdges without includePodImageSbom, on the importDeclaredEdges path", () => {
+    const res = openshiftConfigSchema.safeParse({ ...base, importDeclaredEdges: true });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      const issue = res.error.issues.find((i) => i.path.join(".") === "importDeclaredEdges");
+      expect(issue?.message).toBe("Declared-edge import requires the pod-image SBOM inventory");
+    }
+  });
+
+  it("accepts both opt-ins together, or includePodImageSbom alone", () => {
+    expect(openshiftConfigSchema.safeParse({ ...base, includePodImageSbom: true, importDeclaredEdges: true }).success).toBe(true);
+    expect(openshiftConfigSchema.safeParse({ ...base, includePodImageSbom: true }).success).toBe(true);
+  });
+
+  it("describes importDeclaredEdges with the shared review-bypass copy", () => {
+    expect(openshiftConfigBase.shape.importDeclaredEdges.description).toBe(
+      "Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later.",
+    );
+    expect(openshiftConfigBase.shape.includePodImageSbom.description).toMatch(/pods/);
+    expect(openshiftConfigBase.shape.includePodImageSbom.description).toMatch(/anonymous/i);
+  });
+
+  it("still has no registry-credential, TLS-skip or target-registry field", () => {
+    for (const key of ["registryAuth", "registryToken", "pullSecret", "insecureRegistry", "targetId"]) {
+      expect(openshiftConfigSchema.safeParse({ ...base, [key]: "x" }).success).toBe(false);
+    }
   });
 });
 
 describe("manifest", () => {
   it("declares the ADR-138 surface", () => {
     expect(manifest.name).toBe("openshift");
-    expect(manifest.version).toBe("1.0.0");
+    expect(manifest.version).toBe("1.1.0");
     expect(manifest.implPath).toBe("@componode/importer-openshift/importer");
     expect(manifest.reportsSourceIdentity).toBe(true);
     expect(manifest.autoGroups).toBe("source");
@@ -72,11 +107,14 @@ describe("manifest", () => {
     ]);
   });
 
-  it("carries no target registry, edge gate or agent-only flag (ADR-138 A1)", () => {
+  it("carries no target registry or agent-only flag (ADR-138 A1)", () => {
     const m = manifest as Record<string, unknown>;
     expect(m.targetRefKey).toBeUndefined();
     expect(m.targetProfileSchema).toBeUndefined();
-    expect(m.declaredEdgesConfigKey).toBeUndefined();
     expect(m.requiresAgent).toBeUndefined();
+  });
+
+  it("declares the declared-edge gate key (spec 098 / ADR-133)", () => {
+    expect((manifest as Record<string, unknown>).declaredEdgesConfigKey).toBe("importDeclaredEdges");
   });
 });

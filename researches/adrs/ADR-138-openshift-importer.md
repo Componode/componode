@@ -184,3 +184,86 @@ almost the whole inventory.
    `ClusterRoleBinding`.
 
 **Amends**: ADR-138 item 10 (Project discovery).
+
+---
+
+## Amendment 3 - Pod-image SBOM and declared-edge carrier (2026-12-17, spec 098)
+
+Item 12 deferred SBOM and `importDeclaredEdges` to a follow-up that ratifies its
+own surface. This amendment ratifies it. Spec 098 makes `importer-openshift`
+the fifth declared-edge carrier (ADR-133) and the third importer, after Docker
+and Kubernetes, to attach container-image SBOMs to workloads (ADR-131).
+
+1. **Opt-in config.** `includePodImageSbom` (default `false`) and
+   `importDeclaredEdges` (default `false`, requires `includePodImageSbom`).
+   The manifest declares `declaredEdgesConfigKey: "importDeclaredEdges"`; the
+   manifest version moves to `1.1.0`. No new secret, no registry-credential
+   field and no TLS-skip option.
+2. **New read-only permissions, only when `includePodImageSbom` is on.** `list`
+   on `pods` and `replicationcontrollers` (core), `replicasets` (apps) and
+   `jobs` (batch). Nothing on `secrets`, `configmaps`, `serviceaccounts`,
+   `imagestreams` or `buildconfigs`, and no write or `watch` verb. The guide's
+   `ClusterRole` carries them and a unit test checks every request the importer
+   makes against it (re-validation required by this ADR's Consequences).
+3. **Digests come from running pods.** Pods map to the imported workload through
+   `ownerReferences` only (Pod to ReplicaSet to Deployment, Pod to
+   ReplicationController to DeploymentConfig, Pod to Job to CronJob, direct for
+   StatefulSet and DaemonSet), never through names. The pod-reported `imageID`
+   is the resolved digest; a tag-only reference cannot query OCI referrers.
+4. **Failure policy: enrichment is not inventory.** This is a scoped exception to
+   Amendment 1. Amendment 1 fails the run on a forbidden or incomplete
+   *inventory* list because retirement is all-or-nothing and an absent
+   Component is retired. Pods, controllers and registries never gate a
+   Component, so a forbidden, unserved, incomplete or failing pod/controller
+   list or registry fetch **does not fail the run** and does not retire
+   anything: the affected workloads carry a `bomInventory` capability marker
+   (and the Cluster a `podImageSbom` marker) and omit `bomEntries` and
+   `relationships`, which is the established keep-prior-rows signal (ADR-057
+   Amendment 1). 401 and TLS failures still fail the run. When a workload
+   resolves at least one image, the resolved set is authoritative for it (a
+   sibling image that no longer resolves retires its rows and edges), matching
+   specs 073 and 079.
+5. **Registries are reached anonymously.** SBOMs are read through the shared
+   core OCI-referrers resolver with anonymous pull. No credential is ever read
+   from the cluster (pull Secrets, ServiceAccount `imagePullSecrets`) and the
+   ServiceAccount token is never sent to a registry. Private registries,
+   including the OpenShift internal registry in most clusters, degrade with a
+   marker. An explicit, user-supplied registry credential is a recorded
+   follow-up with its own credential schema.
+6. **ImageStreams.** ImageStream, ImageStreamTag and BuildConfig objects remain
+   not imported (item 7 unchanged). Images that came through an ImageStream are
+   in scope only through the digest their pods report.
+7. **Resolver hardening.** Registry hosts and token realms originate from image
+   references a workload author controls, so the shared resolver in
+   `packages/core` gains a per-request timeout (15 s), a response size cap
+   (8 MiB), no redirect following, an `https`-only token realm without userinfo,
+   and bearer tokens sent only to the registry host that issued the challenge.
+   `fetchImageBom` accepts an optional abort signal. The change is additive and
+   applies to the Docker and Kubernetes importers as well. A private-address
+   blocklist is deliberately not added: in-cluster registries live on private
+   addresses, and DNS rebinding/egress remain the deployer-side residual
+   documented in ADR-106.
+8. **Bounds.** At most 500 distinct images per run (first-seen order), fetch
+   concurrency 4, each digest fetched once per run, and the pod-image pass reads
+   only the Projects the workload inventory already selected.
+9. **Emission.** Workload assets carry `bomEntries` (evidence detail
+   `openshift:pod-spec:image:<image>`); with the edge opt-in they carry
+   `relationships[]` present exactly when `bomEntries` is, and the run yields one
+   `LIBRARY` asset per normalized purl with the run-wide `package -> package`
+   edge union. `package -> SUBJECT` edges resolve to `docker-image:{digestRef}`,
+   which no OpenShift run yields, so they drop under same-run resolution.
+
+10. **Accepted risk: registry egress.** Registry hosts come from workload image
+    references and token realms from registry challenges, both
+    workload-author-controlled, and the internal registry
+    (`image-registry.openshift-image-registry.svc`) must stay reachable, so no
+    blanket private-address block is applied. Exposure is bounded instead:
+    opt-in only, anonymous `GET`s, https-only token realms without userinfo,
+    no redirects, a 15 s timeout covering headers and body, an 8 MiB cap, the
+    cluster token never sent, and run-wide image and concurrency limits. An
+    egress allowlist is a possible later hardening.
+
+**Amends**: ADR-138 items 4, 7 and 12 (and Amendment 1 item 2, scoped to
+enrichment). **Refines**: ADR-057 Amendment 1 (field presence used as the
+authority signal for a fifth importer), ADR-131 (evidence-detail naming for a
+third pod-image carrier), ADR-133 (carrier list).

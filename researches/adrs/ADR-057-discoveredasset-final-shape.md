@@ -95,3 +95,5 @@ semantics live in exactly one place (`runImporterEdgePass`).
 ## Amendment — observed component topology (ADR-136)
 
 ADR-136 adds optional presence-sensitive `observedTopology` to `DiscoveredAssetInstance` as factual evidence. It is distinct from component-level `relationships[]` and follows the same completed-run authority discipline as `bomEntries`.
+
+**Amended by ADR-138**: Amendment 3 uses Amendment 1 field presence as the authority signal for a fifth importer, `importer-openshift` (spec 098).
