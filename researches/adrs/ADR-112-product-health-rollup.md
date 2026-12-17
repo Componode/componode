@@ -65,3 +65,7 @@ independently added to Product health.
 
 **Amended by ADR-126**: URL Check outcomes can update the ComponentInstance
 status consumed by this unchanged derived Product health rollup.
+
+---
+
+**Amended by ADR-137**: certificate Components are health-neutral and the dashboard attention contract gains `CERTIFICATE_CHANGED`.

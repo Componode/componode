@@ -3,7 +3,12 @@ import {
   PRODUCT_TYPES,
   INSTANCE_STATUS,
   COMPONENT_LIFECYCLE,
+  CERTIFICATE_CATEGORY,
+  CERTIFICATE_CHANGE_LABELS,
+  CERTIFICATE_RESOURCE_TYPE,
+  isCertificateChangePending,
   type CatalogCoverage,
+  type CertificateChangeClassification,
 } from "@componode/core";
 import { computeHealthForProducts } from "./product-health-service.js";
 import {
@@ -27,6 +32,7 @@ export interface AttentionItem {
     | "SUNSET_OVERDUE_PRODUCT"
     | "SUNSET_OVERDUE_COMPONENT"
     | "CREDENTIAL_EXPIRING"
+    | "CERTIFICATE_CHANGED"
     | "OFFLINE_AGENT";
   label: string;
   // One-line context (spec 040): why the row needs action. Null when the
@@ -236,6 +242,31 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     .limit(ATTENTION_LIMIT)
     .execute();
 
+  // Spec 096 / ADR-137: a certificate change needs attention until a user
+  // acknowledges it (`changedAt > acknowledgedAt`). Kysely JSON accessors with
+  // bound parameters only (ADR-084); the ack comparison is on ISO strings.
+  const changedCertificates = (
+    await db
+      .selectFrom("components")
+      .select(["id", "name", "slug", "details"])
+      .where("category", "=", CERTIFICATE_CATEGORY)
+      .where("resourceType", "=", CERTIFICATE_RESOURCE_TYPE)
+      .where("lifecycle", "=", "ACTIVE")
+      .where((eb) => eb(eb.ref("details", "->>").key("changedAt"), "is not", null))
+      .execute()
+  )
+    .map((c) => {
+      const d = (c.details ?? {}) as {
+        changedAt?: string;
+        acknowledgedAt?: string;
+        previous?: { classification?: string };
+      };
+      return { ...c, d };
+    })
+    .filter(({ d }) => isCertificateChangePending(d))
+    .sort((a, b) => b.d.changedAt!.localeCompare(a.d.changedAt!))
+    .slice(0, ATTENTION_LIMIT);
+
   const [sunsetProducts, sunsetComponents] = await Promise.all([
     db
       .selectFrom("digital_products")
@@ -324,6 +355,24 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       detail: expiryDistance(c.expiresAt!),
       href: `/credentials/${c.id}`,
       at: c.expiresAt!.toString(),
+    })),
+    // Spec 096 / ADR-137: unacknowledged certificate changes rank with the
+    // other actionable warnings, newest change first, above display-only sunsets.
+    ...changedCertificates.map((c) => ({
+      kind: "CERTIFICATE_CHANGED" as const,
+      label: `${c.name} changed`,
+      detail:
+        [
+          c.d.previous?.classification
+            ? (CERTIFICATE_CHANGE_LABELS[c.d.previous.classification as CertificateChangeClassification] ??
+              c.d.previous.classification)
+            : undefined,
+          relAgo(c.d.changedAt!),
+        ]
+          .filter(Boolean)
+          .join(" · ") || null,
+      href: `/components/${c.slug}`,
+      at: c.d.changedAt!,
     })),
     // Spec 023 FR-007/FR-008: overdue sunsets rank below every operational
     // kind — display-only (ADR-111: passing sunsetAt changes nothing).

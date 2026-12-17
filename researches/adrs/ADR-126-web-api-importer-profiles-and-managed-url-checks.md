@@ -220,3 +220,7 @@ remain distinct and do not manufacture an endpoint failure.
 - **Retain manual URL Check authoring** — rejected for this product flow;
   existing records are disabled/read-only, and new definitions come through
   the Importer UI.
+
+---
+
+**Amended by ADR-137**: instance config gains `trackTlsCertificate`; Web/API importers also yield certificate assets.

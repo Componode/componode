@@ -106,3 +106,45 @@ describe("collection-scope-builder", () => {
     expect(c.components[0]!.componentKey).not.toBe(c.sourceKey);
   });
 });
+
+describe("collection-scope-builder — TLS certificate tracking (ADR-137)", () => {
+  const withTrack = (value: boolean | null | undefined, url = "https://example.com") => {
+    const d = draft();
+    d.components[0]!.instances[0]!.url = url;
+    d.components[0]!.instances[0]!.trackTlsCertificate = value;
+    return d;
+  };
+
+  it("omits trackTlsCertificate when the user left the default", () => {
+    for (const v of [undefined, null]) {
+      const { scope } = scopeFromDraft(withTrack(v), false);
+      expect(scope?.components[0]?.instances[0]).not.toHaveProperty("trackTlsCertificate");
+    }
+  });
+
+  it("serializes an explicit opt-out", () => {
+    const { scope } = scopeFromDraft(withTrack(false), false);
+    expect(scope?.components[0]?.instances[0]?.trackTlsCertificate).toBe(false);
+  });
+
+  it("does not serialize the flag for http:// URLs", () => {
+    const { scope } = scopeFromDraft(withTrack(false, "http://example.com"), false);
+    expect(scope?.components[0]?.instances[0]).not.toHaveProperty("trackTlsCertificate");
+  });
+
+  it("round-trips a stored opt-out and preserves importDeclaredEdges", () => {
+    const { scope } = scopeFromDraft(withTrack(false), false);
+    const stored = { ...scope!, importDeclaredEdges: false };
+    const back = draftFromScope(stored)!;
+    expect(back.components[0]!.instances[0]!.trackTlsCertificate).toBe(false);
+    const again = scopeFromDraft(back, false).scope as unknown as Record<string, unknown>;
+    expect(again.importDeclaredEdges).toBe(false);
+  });
+
+  it("leaves legacy stored scopes (no flag) at the default", () => {
+    const { scope } = scopeFromDraft(draft(), false);
+    const back = draftFromScope(scope)!;
+    expect(back.components[0]!.instances[0]!.trackTlsCertificate ?? null).toBeNull();
+    expect(scopeFromDraft(back, false).scope).not.toHaveProperty("importDeclaredEdges");
+  });
+});

@@ -107,8 +107,10 @@ of consecutive non-success observations:
   Disabled), stops accruing observations, and records the transition in
   the activity feed. Re-enabling is manual — toggle the check back on to
   reset the streak and resume probing.
-- No notifications are sent on failure or auto-disable; alerting is a
-  separate, future capability.
+- No notifications are sent on failure or auto-disable; notification
+  delivery is a separate, future capability. (Certificate changes on
+  checked endpoints appear in **Needs attention** — see
+  [TLS certificate tracking](./importers/web-url.md#tls-certificate-tracking).)
 
 For endpoints with no catalog entry yet, the create flow (Components →
 _New component_) creates the Component and its first Component Instance

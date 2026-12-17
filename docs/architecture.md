@@ -235,7 +235,8 @@ flowchart TD
   below.
 - `DiscoveredAsset.relationships` is the opt-in v2 contract (ADR-133): an
   importer whose config enables its `declaredEdgesConfigKey` scope flag
-  may declare **component** edges (`DEPENDS_ON`/`SOURCES_FROM`/`EXPOSES`)
+  (default-on when the manifest sets `declaredEdgesDefault`, e.g. Web/API URL;
+  an explicit `false` opts out — ADR-137) may declare **component** edges (`DEPENDS_ON`/`SOURCES_FROM`/`EXPOSES`)
   resolved against assets the same run yields. Product hierarchy edges
   remain human-curated — no importer declares them.
 

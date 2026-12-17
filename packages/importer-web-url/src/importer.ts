@@ -1,4 +1,4 @@
-import { probeEndpoint, validateDiscoveredAsset, type DiscoveredAsset, type DiscoveredAssetInstance, type Importer, type ImporterContext } from "@componode/core";
+import { buildCertificateAsset, certificateExternalId, fetchCertificate, isCertificateTracked, probeEndpoint, validateDiscoveredAsset, type DiscoveredAsset, type DiscoveredAssetInstance, type Importer, type ImporterContext } from "@componode/core";
 import { webUrlConfigSchema, type WebUrlConfig } from "./config.js";
 
 // One one-shot discovery request per configured instance (spec 058): the
@@ -74,6 +74,26 @@ export class WebUrlImporter implements Importer {
       for (const instance of profile.instances) {
         instances.push(await probeInstance(instance, context.signal));
       }
+      // ADR-137: one CERTIFICATE asset per tracked https instance. The
+      // observation is reported as-is; core decides whether anything
+      // changed. The profile asset declares DEPENDS_ON each certificate
+      // (ADR-133 edge gate, default-on for this importer).
+      const certificateAssets: DiscoveredAsset[] = [];
+      for (const instance of profile.instances) {
+        if (!isCertificateTracked(instance)) continue;
+        context.reportPhase(`Reading certificate for ${profile.name}`);
+        const observation = await fetchCertificate(instance.url, context.signal);
+        certificateAssets.push(
+          buildCertificateAsset({
+            provider: "WEB_URL",
+            profileName: profile.name,
+            environment: instance.environment,
+            instanceKey: instance.instanceKey,
+            url: instance.url,
+            observation,
+          }),
+        );
+      }
       const asset: DiscoveredAsset = {
         category: "WEB_ENDPOINT",
         provider: "WEB_URL",
@@ -85,11 +105,27 @@ export class WebUrlImporter implements Importer {
           instanceCount: instances.length,
         },
         instances,
+        ...(certificateAssets.length > 0
+          ? {
+              relationships: profile.instances
+                .filter((i) => isCertificateTracked(i))
+                .map((i) => ({
+                  type: "DEPENDS_ON" as const,
+                  targetExternalId: certificateExternalId(i.instanceKey),
+                })),
+            }
+          : {}),
       };
       if (!validateDiscoveredAsset(asset)) {
         throw new Error(`Invalid discovered asset for ${profile.name}`);
       }
       yield asset;
+      for (const certificateAsset of certificateAssets) {
+        if (!validateDiscoveredAsset(certificateAsset)) {
+          throw new Error(`Invalid certificate asset for ${profile.name}`);
+        }
+        yield certificateAsset;
+      }
     }
 
     context.reportPhase("Completed");

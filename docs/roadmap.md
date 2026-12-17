@@ -651,6 +651,16 @@ file tracks shipped and upcoming work — update it when a spec completes.
   portaled user-menu destinations — and closing through any path restores
   focus to the hamburger trigger instead of dropping it to `body`. ADR-108
   Amendment 1 records the trigger-outside-root correction.
+- `096-tls-certificate-tracking` — the Web URL and API URL importers read
+  each `https://` endpoint's TLS certificate (untrusted ones included, with
+  the trust result recorded) into one `CERTIFICATE` Component per instance
+  that the endpoint depends on. Every run compares the leaf fingerprint:
+  unchanged leaves the record untouched; a change updates it, writes a
+  classified history entry (`RENEWED`, `ISSUER_CHANGED`, `IDENTITY_CHANGED`,
+  `TLS_REMOVED`) and adds a **Certificate changed** Needs-attention item
+  until a user acknowledges it. Per-instance `trackTlsCertificate` opt-out;
+  ADR-137 (amends ADR-126, ADR-133, ADR-112). Expiry warnings and
+  notification delivery remain future work.
 
 ## Next — post-v1.1
 

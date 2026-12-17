@@ -104,3 +104,7 @@ provenance and a human veto"; product hierarchy remains human-only.
 Suppressions accumulate as small durable rows per hidden pair. Stale
 importer edges self-correct on the next completed run; suppressed ones
 never reappear.
+
+---
+
+**Amended by ADR-137**: manifest `declaredEdgesDefault` opens the edge gate by default for Web/API importers.

@@ -31,8 +31,11 @@ changed since your last visit and what needs a decision:
 
 - **Catalog totals** — products, components, instances, and active
   importers, with this-week deltas.
-- **Needs attention** — a worklist of failures, expiring secrets, `GONE`
-  instances, and overdue sunsets.
+- **Needs attention** — a worklist of failures, expiring secrets, changed
+  TLS certificates, `GONE` instances, and overdue sunsets. A changed
+  certificate stays listed until you open its Certificate Component and
+  choose **Acknowledge** (see the
+  [Web URL importer](./importers/web-url.md#tls-certificate-tracking)).
 - **Instance health** — RUNNING/STOPPED/ERROR/GONE counts as reported by
   the latest import of each source.
 - **Recent activity** and **catalog completeness** — the audit tail plus

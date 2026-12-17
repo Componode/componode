@@ -102,6 +102,10 @@ export const CERT_PLAN: Record<string, { cn: string; sans: string[]; client?: bo
     ],
   },
   'mock-github': { cn: 'mock-github', sans: ['mock-github'] },
+  // Spec 096: two distinct leaves for the HTTPS fixture so a scenario can rotate
+  // the served certificate (different fingerprint, same subject and names).
+  'tls-fixture-a': { cn: 'tls-fixture.mock.test', sans: ['tls-fixture.mock.test'] },
+  'tls-fixture-b': { cn: 'tls-fixture.mock.test', sans: ['tls-fixture.mock.test'] },
   'docker-engine': { cn: 'mock-docker-engine', sans: ['mock-docker-engine'] },
   'docker-client': { cn: 'componode-pw-docker-client', sans: ['componode-pw-docker-client'], client: true },
 };

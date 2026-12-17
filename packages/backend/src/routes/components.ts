@@ -9,6 +9,7 @@ import { getObservedTopology } from "../services/observed-topology-service.js";
 import { updateComponent, createComponent } from "../services/component-group-service.js";
 import { createComponentInstance } from "../services/component-instance-service.js";
 import { toActor } from "../services/actor.js";
+import { acknowledgeCertificate } from "../services/certificate-service.js";
 import {
   listPlatformCandidates,
   listComponentDependents,
@@ -20,6 +21,8 @@ import { exportBom } from "../services/bom-export.js";
 import { suppressComponentEdge } from "../services/component-edge-store.js";
 
 const componentIdParam = z.object({ id: z.string().uuid() });
+// ADR-137: acknowledge takes no input; reject unknown fields (ADR-095).
+const acknowledgeCertificateBody = z.object({}).strict();
 
 // Spec 076 / UX-EDGE-02 — Hide edge request body (strict, ADR-095).
 const suppressEdgeSchema = z
@@ -237,6 +240,28 @@ export async function componentRoutes(app: FastifyInstance): Promise<void> {
     try {
       const result = await updateComponent(params.data.id, parsed.data, toActor(req));
       return reply.status(200).send({ component: result });
+    } catch (err) {
+      const error = err as { statusCode?: number; code?: string; message?: string };
+      if (error.statusCode === 404) {
+        return reply.status(404).send({ code: error.code ?? "NOT_FOUND", message: error.message ?? "Not found" });
+      }
+      throw err;
+    }
+  });
+
+  // ADR-137 / spec 096: acknowledge a certificate change so its Needs-attention
+  // entry clears. Idempotent; 404 unless the target is a Certificate Component.
+  app.post("/components/:id/certificate/acknowledge", {
+    preHandler: [app.verifySession, requireRole("component:update")],
+  }, async (req: AuthenticatedRequest, reply: FastifyReply) => {
+    const params = componentIdParam.safeParse(req.params);
+    if (!params.success) return validationFailed(reply, params.error.issues);
+    const body = acknowledgeCertificateBody.safeParse(req.body ?? {});
+    if (!body.success) return validationFailed(reply, body.error.issues);
+
+    try {
+      const component = await acknowledgeCertificate(params.data.id, toActor(req));
+      return reply.status(200).send({ component });
     } catch (err) {
       const error = err as { statusCode?: number; code?: string; message?: string };
       if (error.statusCode === 404) {
