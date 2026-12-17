@@ -91,4 +91,27 @@ describe("documented ClusterRole (docs/importers/openshift.md)", () => {
       expect(granted(rules, req), `${req.verb} ${req.group || "core"}/${req.resource} must be granted`).toBe(true);
     }
   });
+  it("covers every request a topology-enabled run makes, including Services (spec 099)", async () => {
+    const { reader } = await runDetailed(
+      baseReplies({
+        "/namespaces/shop/routes": [{ metadata: { name: "web" }, spec: { host: "web.apps.example.com", to: { kind: "Service", name: "web" } } }],
+        "/api/v1/namespaces/shop/services": [{ metadata: { name: "web" }, spec: { selector: { app: "web" } } }],
+      }),
+      { importObservedTopology: true },
+      {},
+    );
+    const rules = documentedRules();
+    const requests = reader.paths.map(classify);
+    const resources = new Set(requests.map((r) => r.resource));
+    for (const r of ["services", "pods", "replicasets", "replicationcontrollers", "jobs"]) expect(resources.has(r)).toBe(true);
+    for (const req of requests) {
+      expect(SENSITIVE).not.toContain(req.resource);
+      expect(granted(rules, req), `${req.verb} ${req.group || "core"}/${req.resource} must be granted`).toBe(true);
+    }
+  });
+
+  it("makes no Services request unless topology is on (spec 099)", async () => {
+    const { reader } = await runDetailed(baseReplies(), { includePodImageSbom: true }, {});
+    expect(reader.paths.map(classify).some((r) => r.resource === "services")).toBe(false);
+  });
 });

@@ -96,7 +96,7 @@ describe("openshiftConfigSchema", () => {
 describe("manifest", () => {
   it("declares the ADR-138 surface", () => {
     expect(manifest.name).toBe("openshift");
-    expect(manifest.version).toBe("1.1.0");
+    expect(manifest.version).toBe("1.2.0");
     expect(manifest.implPath).toBe("@componode/importer-openshift/importer");
     expect(manifest.reportsSourceIdentity).toBe(true);
     expect(manifest.autoGroups).toBe("source");
@@ -116,5 +116,39 @@ describe("manifest", () => {
 
   it("declares the declared-edge gate key (spec 098 / ADR-133)", () => {
     expect((manifest as Record<string, unknown>).declaredEdgesConfigKey).toBe("importDeclaredEdges");
+  });
+});
+
+describe("importObservedTopology (spec 099)", () => {
+  it("defaults to false and is independent of the SBOM switches", () => {
+    expect(openshiftConfigSchema.parse(base).importObservedTopology).toBe(false);
+    expect(openshiftConfigSchema.parse({ ...base, importObservedTopology: true }).importObservedTopology).toBe(true);
+    expect(
+      openshiftConfigSchema.safeParse({ ...base, importObservedTopology: true, includePodImageSbom: false }).success,
+    ).toBe(true);
+  });
+
+  it("rejects non-boolean values and still rejects unknown keys", () => {
+    for (const bad of ["yes", 1, null, {}]) {
+      expect(openshiftConfigSchema.safeParse({ ...base, importObservedTopology: bad }).success).toBe(false);
+    }
+    expect(openshiftConfigSchema.safeParse({ ...base, importObservedTopologyx: true }).success).toBe(false);
+  });
+
+  it("keeps an existing spec 098 config valid and the partial form parseable", () => {
+    expect(
+      openshiftConfigSchema.safeParse({ ...base, includePodImageSbom: true, importDeclaredEdges: true }).success,
+    ).toBe(true);
+    expect(openshiftConfigBase.partial().safeParse({ importObservedTopology: true }).success).toBe(true);
+  });
+
+  it("adds no secret, TLS-skip, registry or target field", () => {
+    const keys = Object.keys(openshiftConfigBase.shape);
+    for (const k of keys) expect(k).not.toMatch(/insecure|skipVerify|registry|target|password|secret/i);
+  });
+
+  it("is exposed by the manifest schema as a boolean defaulting to false", () => {
+    const shape = (manifest.configSchema as typeof openshiftConfigSchema).parse(base);
+    expect(shape.importObservedTopology).toBe(false);
   });
 });

@@ -65,6 +65,35 @@ introduced. Copy remains factual placement/attachment/mount language, empty
 means no visible reported rows rather than proven external absence, and
 gone-subject inclusion is explicit and surface-wide.
 
+## Amendment 3 — OpenShift carrier (spec 099)
+
+`importer-openshift` becomes the second production carrier after Docker, behind
+the per-configuration `importObservedTopology` opt-in (default `false`, the
+same scope key the backend already reads for write gating and visibility).
+The relation set is unchanged — still exactly `RUNS_ON`, `ATTACHED_TO`, and
+`MOUNTS`.
+
+**`ATTACHED_TO` may target a `NETWORK` Route component.** For an OpenShift
+workload aggregate instance (subject), a claim to a Route component (target)
+means the workload is *currently reached through that Route* as the cluster
+itself defines it: Route backend → Service label selector → running pod →
+owning workload (owner references). It is provider-reported placement-style
+evidence, not a dependency, exposure policy, impact claim, Product
+composition, or Product health input, and it reuses the existing Component
+Topology tab and Product Supporting-infrastructure disclosure unchanged (the
+Route's reverse read lists the workloads behind it). No new relation kind,
+table, read endpoint, or UI surface is introduced.
+
+Admission stays fail-closed: weight-zero backends, selector-less or
+`ExternalName` Services, finished or terminating pods, and pods that do not
+resolve to an imported workload contribute nothing; a Project whose Services,
+pods, or controllers cannot be read completely emits no authoritative set, so
+prior claims are preserved. A workload no Route reaches (including one scaled
+to zero) reports an authoritative empty set. Details and the failure policy
+are ratified in ADR-138 Amendment 4.
+
+**Amended by**: ADR-138 Amendment 4.
+
 ## Amendments to earlier ADRs
 
 - **ADR-048** — observed topology uses typed per-relation claim tables consistent with the typed-persistence doctrine; it is not a polymorphic edge graph.

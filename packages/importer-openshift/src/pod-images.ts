@@ -88,14 +88,14 @@ function digestFor(container: ContainerLike, statuses: StatusLike[]): string | n
 }
 
 /** Auth and TLS failures are not enrichment problems — they fail the run as they would anyway. */
-function mustPropagate(err: unknown, signal: AbortSignal): boolean {
+export function mustPropagate(err: unknown, signal: AbortSignal): boolean {
   if (signal.aborted) return true;
   if (isClusterRequestError(err) && err.status === 401) return true;
   return err instanceof Error && /^TLS verification failed/.test(err.message);
 }
 
 /** Messages are built from the kind and a status class only — never a body, path query or token. */
-function outcomeFor(err: unknown, project: string): PodImageOutcome {
+export function outcomeFor(err: unknown, project: string): PodImageOutcome {
   if (isClusterRequestError(err)) {
     if (err.status === 403) {
       return { status: "FORBIDDEN", message: `forbidden: cannot list ${err.kind} in ${project}` };
@@ -108,18 +108,47 @@ function outcomeFor(err: unknown, project: string): PodImageOutcome {
   return { status: "ERROR", message: `could not complete the pod read for ${project}` };
 }
 
+/** One pod of a Project, resolved to the imported workload that owns it (spec 099). */
+export interface ProjectPod {
+  name: string;
+  /** `{Kind}/{name}` of the imported workload that owns the pod, or null. */
+  workloadKey: string | null;
+  labels: Record<string, string>;
+  /** False once the pod finished (`Succeeded`/`Failed`) or is being deleted. */
+  live: boolean;
+  raw: K8sObject;
+}
+
+function podLabels(pod: K8sObject): Record<string, string> {
+  const out: Record<string, string> = {};
+  const labels = pod.metadata?.labels;
+  if (labels && typeof labels === "object") {
+    for (const [k, v] of Object.entries(labels)) if (typeof v === "string") out[k] = v;
+  }
+  return out;
+}
+
+function isLive(pod: K8sObject): boolean {
+  const phase = (pod.status as Record<string, unknown> | undefined)?.phase;
+  if (phase === "Succeeded" || phase === "Failed") return false;
+  return pod.metadata?.deletionTimestamp === undefined || pod.metadata?.deletionTimestamp === null;
+}
+
 /**
- * Resolves, for one Project, which images each imported workload's running
- * pods use. `workloads` are the Project's already-discovered workloads; pods
- * whose owner chain does not end at one of them are ignored.
+ * Reads, once per Project, the pods plus the intermediate controllers
+ * (ReplicaSets, ReplicationControllers, Jobs) and resolves every pod to the
+ * imported workload that owns it through owner references only — never names.
+ * Shared by the pod-image SBOM pass (spec 098) and the observed-topology pass
+ * (spec 099) so a Project is read once when both are on. Enrichment, not
+ * inventory: a failed or partial read returns an outcome, never a throw
+ * (except abort / auth / TLS), and never a partial pod set.
  */
-export async function collectProjectPodImages(
+export async function readProjectPods(
   api: ApiReader,
   project: string,
   workloads: readonly TaggedWorkload[],
   signal: AbortSignal,
-): Promise<{ images: WorkloadImages; outcome: PodImageOutcome }> {
-  const images: WorkloadImages = new Map();
+): Promise<{ pods: ProjectPod[]; outcome: PodImageOutcome }> {
   const enc = encodeURIComponent(project);
   const wanted = new Set<string>();
   for (const w of workloads) {
@@ -133,15 +162,15 @@ export async function collectProjectPodImages(
   let jobs: Map<string, Owner>;
   try {
     pods = (await api.list(`/api/v1/namespaces/${enc}/pods`, "pods")) as K8sObject[];
-    if (pods.length === 0) return { images, outcome: { status: "OK" } };
+    if (pods.length === 0) return { pods: [], outcome: { status: "OK" } };
     replicaSets = indexOwners(await api.list(`/apis/apps/v1/namespaces/${enc}/replicasets`, "replicasets"));
     controllers = indexOwners(await api.list(`/api/v1/namespaces/${enc}/replicationcontrollers`, "replicationcontrollers"));
     jobs = indexOwners(await api.list(`/apis/batch/v1/namespaces/${enc}/jobs`, "jobs"));
   } catch (err) {
     if (mustPropagate(err, signal)) throw err;
-    // Any partial read leaves the Project's digests unknown — never a
+    // Any partial read leaves the Project's pods unknown — never a
     // partially authoritative set.
-    return { images: new Map(), outcome: outcomeFor(err, project) };
+    return { pods: [], outcome: outcomeFor(err, project) };
   }
 
   // A Map: owner kinds are cluster-supplied, so never index a plain object by them.
@@ -167,8 +196,22 @@ export async function collectProjectPodImages(
     return wanted.has(key) ? key : null;
   };
 
-  for (const pod of pods) {
-    const key = resolveKey(pod);
+  return {
+    pods: pods.map((raw) => ({
+      name: raw.metadata?.name ?? "",
+      workloadKey: resolveKey(raw),
+      labels: podLabels(raw),
+      live: isLive(raw),
+      raw,
+    })),
+    outcome: { status: "OK" },
+  };
+}
+
+/** Image digests per workload from already-read pods (spec 098 semantics). */
+export function imagesFromPods(pods: readonly ProjectPod[]): WorkloadImages {
+  const images: WorkloadImages = new Map();
+  for (const { workloadKey: key, raw: pod } of pods) {
     if (!key) continue;
     const spec = (pod.spec ?? {}) as Record<string, unknown>;
     const status = (pod.status ?? {}) as Record<string, unknown>;
@@ -189,5 +232,20 @@ export async function collectProjectPodImages(
       }
     }
   }
-  return { images, outcome: { status: "OK" } };
+  return images;
+}
+
+/**
+ * Resolves, for one Project, which images each imported workload's running
+ * pods use. `workloads` are the Project's already-discovered workloads; pods
+ * whose owner chain does not end at one of them are ignored.
+ */
+export async function collectProjectPodImages(
+  api: ApiReader,
+  project: string,
+  workloads: readonly TaggedWorkload[],
+  signal: AbortSignal,
+): Promise<{ images: WorkloadImages; outcome: PodImageOutcome }> {
+  const { pods, outcome } = await readProjectPods(api, project, workloads, signal);
+  return { images: imagesFromPods(pods), outcome };
 }

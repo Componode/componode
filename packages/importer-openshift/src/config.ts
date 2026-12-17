@@ -89,6 +89,14 @@ export const openshiftConfigBase = z
       .describe(
         "Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later.",
       ),
+    // Spec 099 / ADR-136 + ADR-138 Amendment 4 — observed topology carrier 2.
+    // The key name is read generically by the backend (write gate + visibility).
+    importObservedTopology: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Report which Routes currently reach each workload as observed topology. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps.",
+      ),
   })
   .strict();
 

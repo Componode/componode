@@ -18,8 +18,15 @@ import { startDataServer, startControlServer, makeScenarioStore, RequestLog, jso
 //                      own `sbom` scenario)
 //   pods-forbidden   — baseline inventory; pod/controller lists answer 403
 //                      (spec 098 enrichment degrades, the run still completes)
-// Pod and controller lists are empty in every other scenario.
-const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden'] as const;
+//   topology         — baseline inventory plus labelled running pods, their owning
+//                      controllers and Services whose selectors reach them
+//                      (spec 099: Route `web` -> Service `web` -> pods of the
+//                      `web` Deployment; the `db` StatefulSet has a Service but
+//                      no Route)
+//   services-forbidden — like `topology`, but Service lists answer 403 (spec 099
+//                      enrichment degrades, the run still completes)
+// Pod, controller and Service lists are empty in every other scenario.
+const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 const store = makeScenarioStore<Scenario>([...SCENARIOS], 'baseline');
 const log = new RequestLog();
@@ -64,8 +71,8 @@ const WORKLOADS: Record<string, Record<string, unknown[]>> = {
 const REGISTRY = env('MOCK_REGISTRY', 'mock-docker-engine:5000');
 const SBOM_REF = `${REGISTRY}/pw-web@sha256:${'a'.repeat(64)}`;
 
-const owned = (name: string, kind: string, owner: string) => ({
-  metadata: meta(name, { ownerReferences: [{ apiVersion: 'apps/v1', kind, name: owner, controller: true }] }),
+const owned = (name: string, kind: string, owner: string, app: string) => ({
+  metadata: meta(name, { labels: { app }, ownerReferences: [{ apiVersion: 'apps/v1', kind, name: owner, controller: true }] }),
   spec: { containers: [{ name: 'app', image: `${REGISTRY}/pw-web:1.0` }] },
   // The importer reads the resolved digest from imageID, not from the tag ref.
   status: { containerStatuses: [{ name: 'app', imageID: `docker-pullable://${SBOM_REF}` }] },
@@ -77,19 +84,27 @@ const ref = (name: string, kind: string, owner: string) => ({
 // Running pods and the intermediate controllers that own them, per Project.
 const PODDATA: Record<string, Record<string, unknown[]>> = {
   'pw-shop': {
-    pods: [owned('web-7d-x1', 'ReplicaSet', 'web-7d'), owned('db-0', 'StatefulSet', 'db'), owned('nightly-28-x', 'Job', 'nightly-28')],
+    pods: [owned('web-7d-x1', 'ReplicaSet', 'web-7d', 'web'), owned('db-0', 'StatefulSet', 'db', 'db'), owned('nightly-28-x', 'Job', 'nightly-28', 'nightly')],
     replicasets: [ref('web-7d', 'Deployment', 'web')],
     replicationcontrollers: [],
     jobs: [ref('nightly-28', 'CronJob', 'nightly')],
   },
   'pw-billing': {
-    pods: [owned('api-5c-x1', 'ReplicaSet', 'api-5c'), owned('legacy-1-x', 'ReplicationController', 'legacy-1'), owned('agent-x', 'DaemonSet', 'agent')],
+    pods: [owned('api-5c-x1', 'ReplicaSet', 'api-5c', 'api'), owned('legacy-1-x', 'ReplicationController', 'legacy-1', 'legacy'), owned('agent-x', 'DaemonSet', 'agent', 'agent')],
     replicasets: [ref('api-5c', 'Deployment', 'api')],
     replicationcontrollers: [ref('legacy-1', 'DeploymentConfig', 'legacy')],
     jobs: [],
   },
 };
 const POD_RESOURCES = new Set(['pods', 'replicasets', 'replicationcontrollers', 'jobs']);
+// Services per Project (spec 099): selectors match the pod labels above.
+const SERVICES: Record<string, unknown[]> = {
+  'pw-shop': [
+    { metadata: meta('web'), spec: { selector: { app: 'web' } } },
+    { metadata: meta('db'), spec: { selector: { app: 'db' } } },
+  ],
+  'pw-billing': [{ metadata: meta('api'), spec: { selector: { app: 'api' } } }],
+};
 
 const server = startDataServer({
   port: Number(env('MOCK_PORT', '6443')),
@@ -126,7 +141,14 @@ const server = startDataServer({
       }
       if (POD_RESOURCES.has(resource)) {
         if (s === 'pods-forbidden') return json(res, 403, status(403, `${resource} is forbidden`));
-        if (s === 'sbom') return json(res, 200, list(PODDATA[decodeURIComponent(project)]?.[resource] ?? []));
+        if (s === 'sbom' || s === 'topology' || s === 'services-forbidden') {
+          return json(res, 200, list(PODDATA[decodeURIComponent(project)]?.[resource] ?? []));
+        }
+        return json(res, 200, list([]));
+      }
+      if (resource === 'services') {
+        if (s === 'services-forbidden') return json(res, 403, status(403, 'services is forbidden'));
+        if (s === 'topology') return json(res, 200, list(SERVICES[decodeURIComponent(project)] ?? []));
         return json(res, 200, list([]));
       }
       return json(res, 200, list(WORKLOADS[decodeURIComponent(project)]?.[resource] ?? []));

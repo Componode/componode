@@ -161,12 +161,24 @@ export interface WorkloadBom {
   marker: BomCapabilityMarker;
 }
 
+/**
+ * Observed topology for one workload (spec 099, ADR-136). `entries` present
+ * (including `[]`) is authoritative for the instance; a marker-only value
+ * means the chain could not be read, so the field stays absent and prior
+ * claims are preserved.
+ */
+export interface WorkloadTopology {
+  entries?: { type: "ATTACHED_TO"; targetExternalId: string }[];
+  marker?: BomCapabilityMarker;
+}
+
 export function workloadAsset(
   ctx: MapContext,
   project: string,
   projectLabels: Labels,
   w: TaggedWorkload,
   bom?: WorkloadBom,
+  topology?: WorkloadTopology,
 ): DiscoveredAsset {
   const name = nameOf(w.obj);
   const local = `${project}:${w.kind}/${name}`;
@@ -200,11 +212,19 @@ export function workloadAsset(
     details: {
       ...commonDetails(project, w.kind, w.apiVersion, w.obj),
       ...(w.kind === "DeploymentConfig" ? { deprecated: true } : {}),
-      ...(bom ? { capabilities: { bomInventory: bom.marker } } : {}),
+      ...(bom || topology?.marker
+        ? {
+            capabilities: {
+              ...(bom ? { bomInventory: bom.marker } : {}),
+              ...(topology?.marker ? { observedTopology: topology.marker } : {}),
+            },
+          }
+        : {}),
     },
     instances: [instance],
   };
   if (bom?.entries) asset.bomEntries = bom.entries;
+  if (topology?.entries) instance.observedTopology = topology.entries;
   return asset;
 }
 

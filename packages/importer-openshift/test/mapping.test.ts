@@ -282,3 +282,40 @@ describe("workloadAsset bom (spec 098)", () => {
     expect((a.details as Record<string, unknown>).capabilities).toEqual({ bomInventory: marker });
   });
 });
+
+// Spec 099 — optional observed topology on the workload's aggregate instance.
+describe("workloadAsset topology (spec 099)", () => {
+  const route = "cluster-1::shop:Route/web";
+
+  it("is identical to the topology-less asset when topology is omitted", () => {
+    const a = ok(workloadAsset(ctx, "shop", {}, deployment()));
+    expect(a.instances[0]).not.toHaveProperty("observedTopology");
+    expect((a.details as Record<string, unknown>).capabilities).toBeUndefined();
+  });
+
+  it("sets observedTopology on the single instance, including an empty set", () => {
+    const a = ok(
+      workloadAsset(ctx, "shop", {}, deployment(), undefined, {
+        entries: [{ type: "ATTACHED_TO", targetExternalId: route }],
+      }),
+    );
+    expect(a.instances).toHaveLength(1);
+    expect(a.instances[0]?.observedTopology).toEqual([{ type: "ATTACHED_TO", targetExternalId: route }]);
+    expect((a.details as Record<string, unknown>).capabilities).toBeUndefined();
+
+    const empty = ok(workloadAsset(ctx, "shop", {}, deployment(), undefined, { entries: [] }));
+    expect(empty.instances[0]?.observedTopology).toEqual([]);
+  });
+
+  it("omits the field and records the marker when the chain was unreadable, keeping bomInventory", () => {
+    const marker = { status: "FORBIDDEN" as const, message: "forbidden: cannot list services in shop" };
+    const a = ok(
+      workloadAsset(ctx, "shop", {}, deployment(), { marker: { status: "OK" } }, { marker }),
+    );
+    expect(a.instances[0]).not.toHaveProperty("observedTopology");
+    expect((a.details as Record<string, unknown>).capabilities).toEqual({
+      bomInventory: { status: "OK" },
+      observedTopology: marker,
+    });
+  });
+});

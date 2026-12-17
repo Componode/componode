@@ -267,3 +267,60 @@ and Kubernetes, to attach container-image SBOMs to workloads (ADR-131).
 enrichment). **Refines**: ADR-057 Amendment 1 (field presence used as the
 authority signal for a fifth importer), ADR-131 (evidence-detail naming for a
 third pod-image carrier), ADR-133 (carrier list).
+
+---
+
+## Amendment 4 - Observed-topology carrier (2026-12-17, spec 099)
+
+Item 12 deferred observed topology (ADR-136) to a follow-up that ratifies its
+own surface. This amendment ratifies it. Spec 099 makes `importer-openshift`
+the second observed-topology carrier, after Docker.
+
+1. **Opt-in config.** `importObservedTopology` (default `false`, independent of
+   `includePodImageSbom` and `importDeclaredEdges`). The key name is the one the
+   backend already reads for topology write gating and visibility, so no
+   backend or frontend change is needed. Manifest and importer version move to
+   `1.2.0`. No new secret.
+2. **Relation and direction.** Only `ATTACHED_TO`, from a workload's aggregate
+   instance to the Route component that currently reaches it (ADR-136
+   Amendment 3). No `RUNS_ON` or `MOUNTS` is emitted; storage-mount and
+   placement topology remain follow-ups.
+3. **Evidence basis: live pods.** The importer matches each backend Service's
+   label selector against the labels of **running pods** and maps pods to
+   workloads through owner references (the spec 098 mapping, shared). It does
+   not match the selector against declared pod-template labels, which miss
+   labels the cluster injects at runtime (for example DeploymentConfig pod
+   labels) and would silently drop real attachments. Consequence: a workload
+   scaled to zero reports an authoritative empty set.
+4. **Resolution rules.** Route backends are `spec.to` plus
+   `spec.alternateBackends`; backend `kind` must be `Service` or absent; weight
+   `0` is excluded. A Service qualifies only with a non-empty all-string
+   selector and a type other than `ExternalName`. Pods that are `Succeeded`,
+   `Failed`, or being deleted do not count; readiness does not gate the fact.
+   Targets are limited to Routes yielded in the same run. Nothing is inferred
+   from names, hosts, annotations, ports, or traffic.
+5. **Services are read, not imported.** They never become components,
+   instances, memberships, or group members; item 7's "Not imported: Services"
+   stands. Service addresses, endpoints, and selectors are never stored,
+   emitted, or logged.
+6. **New read-only permission.** `list` on `services` (core group), requested
+   only when `importObservedTopology` is on. Pods, ReplicaSets,
+   ReplicationControllers, and Jobs (Amendment 3 item 2) are now used when
+   either `includePodImageSbom` or `importObservedTopology` is on and are read
+   **once per Project** when both are. Nothing on `secrets` or `configmaps`; no
+   write or `watch` verb. The guide's `ClusterRole` carries the rule and the
+   coverage test checks every request against it.
+7. **Failure policy: enrichment is not inventory** (scoped extension of
+   Amendment 3 item 4). A forbidden, unserved, incomplete, or failing Services
+   or shared pod read does not fail the run or retire anything: that Project's
+   workloads omit `observedTopology` (ADR-136 presence semantics preserve prior
+   claims) and carry `details.capabilities.observedTopology`; the Cluster
+   carries the worst marker. 401, TLS, and abort still fail the run, and
+   Route/inventory lists keep Amendment 1 behavior.
+8. **Opt-off is inert.** With the option off no Services request is made and
+   output is identical to spec 098.
+
+**Amends**: ADR-138 items 7 and 12 (Services remain unimported; topology
+carrier delivered) and Amendment 3 item 2 (shared pod read). **Refines**:
+ADR-136 (carrier list and the meaning of `ATTACHED_TO` to a Route; see
+ADR-136 Amendment 3).

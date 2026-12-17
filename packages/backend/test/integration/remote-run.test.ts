@@ -532,4 +532,57 @@ describe("remote run execution", () => {
     ws.close();
   });
 
+  it("OpenShift-shaped workload-to-Route topology applies on the remote completion path (spec 099)", async () => {
+    const { agent, enrollment } = await createAgent("openshift-topology-agent");
+    const ws = await connectAgent(enrollment.token);
+    const cred = await createAgentManagedCredential();
+    const configId = await bindConfig(agent.id, cred.id);
+    await testDb!.db
+      .updateTable("importer_configs")
+      .set({ scope: { org: "acme", importObservedTopology: true } })
+      .where("id", "=", configId)
+      .execute();
+
+    const runId = await trigger(configId);
+    await onFrame(ws, "job.assign");
+    sendFrame(ws, "job.ack", runId, { accepted: true });
+    sendFrame(ws, "source.identity", runId, { externalIdentity: "cid-remote-1" });
+
+    const route = {
+      category: "NETWORK",
+      provider: "OPENSHIFT",
+      resourceType: "Route",
+      name: "shop/web",
+      externalId: "cid-remote-1::shop:Route/web",
+      instances: [{ environment: "PRODUCTION", externalId: "shop:Route/web:0", status: "RUNNING" }],
+    };
+    const workload = {
+      category: "CONTAINER",
+      provider: "OPENSHIFT",
+      resourceType: "Deployment",
+      name: "shop/web",
+      externalId: "cid-remote-1::shop:Deployment/web",
+      instances: [{
+        environment: "PRODUCTION",
+        externalId: "shop:Deployment/web:0",
+        status: "RUNNING",
+        observedTopology: [{ type: "ATTACHED_TO", targetExternalId: route.externalId }],
+      }],
+    };
+    sendFrame(ws, "asset.batch", runId, { assets: [route, workload] });
+    sendFrame(ws, "run.complete", runId, { result: "COMPLETED" });
+    await waitForRunStatus(configId, runId, "COMPLETED");
+
+    let rows: Array<Record<string, unknown>> = [];
+    for (let i = 0; i < 50; i++) {
+      rows = (await testDb!.db.selectFrom("observed_attached_to_claims").selectAll().execute()) as Array<Record<string, unknown>>;
+      if (rows.length === 1) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(rows).toHaveLength(1);
+    expect((await testDb!.db.selectFrom("observed_runs_on_claims").selectAll().execute())).toHaveLength(0);
+    expect((await testDb!.db.selectFrom("observed_mounts_claims").selectAll().execute())).toHaveLength(0);
+    ws.close();
+  });
+
 });
