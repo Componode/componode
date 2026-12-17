@@ -585,4 +585,61 @@ describe("remote run execution", () => {
     ws.close();
   });
 
+  it("report-only Route certificate assets create nothing without a row and classify with one on the remote path (spec 100)", async () => {
+    const { agent, enrollment } = await createAgent("openshift-route-cert-agent");
+    const ws = await connectAgent(enrollment.token);
+    const cred = await createAgentManagedCredential();
+    const configId = await bindConfig(agent.id, cred.id);
+
+    const certAsset = (routeName: string, observation: Record<string, unknown>) => ({
+      category: "CERTIFICATE",
+      provider: "OPENSHIFT",
+      resourceType: "tls:certificate",
+      name: `shop/${routeName} certificate`,
+      externalId: `cid-remote-2::shop:Route/${routeName}:tls`,
+      instances: [],
+      reportOnly: true,
+      details: { endpoint: { instanceKey: `shop:Route/${routeName}`, url: "https://x.example.com" }, observation },
+    });
+    const summary = {
+      fingerprintSha256: "AA", subject: "CN=x.example.com", issuer: "CN=Good CA", sans: ["x.example.com"],
+      serialNumber: "01", notBefore: "2026-01-01T00:00:00.000Z", notAfter: "2026-04-01T00:00:00.000Z",
+      keyType: "ec", keyBits: 256, signatureAlgorithm: "ecdsa-with-SHA256", trusted: null,
+      authorizationError: "NOT_ASSESSED", issuerChain: [],
+    };
+
+    // Run 1: web declares a certificate, api declares none (never had one).
+    let runId = await trigger(configId);
+    await onFrame(ws, "job.assign");
+    sendFrame(ws, "job.ack", runId, { accepted: true });
+    sendFrame(ws, "source.identity", runId, { externalIdentity: "cid-remote-2" });
+    sendFrame(ws, "asset.batch", runId, {
+      assets: [certAsset("web", { state: "OBSERVED", certificate: summary }), certAsset("api", { state: "NOT_DECLARED" })],
+    });
+    sendFrame(ws, "run.complete", runId, { result: "COMPLETED" });
+    await waitForRunStatus(configId, runId, "COMPLETED");
+    const certs = () => testDb!.db.selectFrom("components").selectAll().where("category", "=", "CERTIFICATE").execute();
+    let rows = await certs();
+    expect(rows.map((r) => r.externalId)).toEqual(["cid-remote-2::shop:Route/web:tls"]);
+
+    // Run 2: web no longer declares a certificate -> classified, Component kept.
+    runId = await trigger(configId);
+    await onFrame(ws, "job.assign");
+    sendFrame(ws, "job.ack", runId, { accepted: true });
+    sendFrame(ws, "source.identity", runId, { externalIdentity: "cid-remote-2" });
+    sendFrame(ws, "asset.batch", runId, {
+      assets: [certAsset("web", { state: "NOT_DECLARED" }), certAsset("api", { state: "NOT_DECLARED" })],
+    });
+    sendFrame(ws, "run.complete", runId, { result: "COMPLETED" });
+    await waitForRunStatus(configId, runId, "COMPLETED");
+    rows = await certs();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.lifecycle).toBe("ACTIVE");
+    const changes = await testDb!.db.selectFrom("entity_changes").selectAll()
+      .where("entityId", "=", rows[0]!.id).where("action", "=", "certificate.changed").execute();
+    expect(changes).toHaveLength(1);
+    expect((changes[0]!.changes as any).classification).toBe("CERTIFICATE_NOT_DECLARED");
+    ws.close();
+  });
+
 });

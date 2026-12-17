@@ -3,6 +3,7 @@
 > **Status:** Ratified (2026-12-17)
 > **Spec:** `specs/096-tls-certificate-tracking`
 > **Amends:** ADR-126, ADR-133, ADR-112 (dashboard attention contract)
+> **Amended by:** ADR-137 Amendment 1 (provider-declared certificates, spec 100); ADR-138 Amendment 5
 
 ## Context
 
@@ -72,3 +73,43 @@ derived queries with no acknowledgement state.
 - Fingerprint-keyed Components — rejected: every renewal would retire/create assets.
 - Alert/notification delivery — rejected: no backend exists (G15).
 - Typed `certificate_observations` table — rejected: nothing queries history.
+
+---
+
+## Amendment 1 — Provider-declared certificates (2026-12-18, spec 100)
+
+Spec 100 makes `importer-openshift` the first provider whose certificate
+evidence is a **declaration** rather than a live handshake: the public
+certificate in an OpenShift Route's `tls.certificate`. This amendment extends
+the shared model without changing Web/API behaviour.
+
+1. **Declared evidence, parsed offline.** Core gains
+   `summarizeDeclaredCertificate(pem)`: first `CERTIFICATE` block is the leaf,
+   later blocks are the issuer chain (subject + fingerprint only,
+   de-duplicated), input capped at 64 KiB, fixed error codes `CERT_UNREADABLE` /
+   `CERT_TOO_LARGE`. No connection is made; only `CERTIFICATE` blocks are ever
+   parsed.
+2. **Trust may be unassessed.** `CertificateSummary.trusted` becomes
+   `boolean | null`; `null` carries `authorizationError: "NOT_ASSESSED"` and the
+   UI renders "Trust not assessed". Web/API values are unchanged.
+3. **New observation and classification.** Observation state `NOT_DECLARED`
+   (the provider's resource no longer declares a certificate) yields the new
+   classification `CERTIFICATE_NOT_DECLARED` ("Certificate no longer declared"),
+   distinct from `TLS_REMOVED` (the endpoint stopped serving TLS). It reuses the
+   record, history, `CERTIFICATE_CHANGED` Needs-attention item and acknowledge
+   verb unchanged; `tlsAbsent` is reused as "no certificate currently
+   observed/declared".
+4. **Report-only assets.** `DiscoveredAsset.reportOnly` (optional boolean,
+   CERTIFICATE category only) marks an asset that only reports an observation.
+   With no stored Certificate Component and nothing to baseline (not declared,
+   or unreadable), the core creates nothing and counts nothing; with a stored
+   Component the observation is merged like any other. This keeps Routes that
+   never declared a certificate out of the catalog while still detecting the
+   moment one stops declaring it, statelessly.
+5. **Unchanged.** Capture helper and SSRF guard for Web/API, fingerprint
+   comparison, first-sighting baseline, acknowledge endpoint, attention kind,
+   and the out-of-scope items (expiry thresholds, notifications, full chain).
+
+**Amends**: ADR-137 decision items 3 (capture), 4 (change detection) and the
+out-of-scope list; **refines** ADR-133 for the OpenShift carrier (see ADR-138
+Amendment 5).

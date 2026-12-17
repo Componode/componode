@@ -30,7 +30,8 @@ interface CertificateFacts {
   keyType?: string
   keyBits?: number
   signatureAlgorithm?: string
-  trusted?: boolean
+  /** `null` = trust was not assessed (a provider-declared certificate). */
+  trusted?: boolean | null
   authorizationError?: string
 }
 
@@ -65,7 +66,7 @@ export function certificateFactsOf(details: unknown): CertificateDetailFacts | n
         keyType: str(c.keyType),
         keyBits: num(c.keyBits),
         signatureAlgorithm: str(c.signatureAlgorithm),
-        trusted: bool(c.trusted),
+        trusted: c.trusted === null ? null : bool(c.trusted),
         authorizationError: str(c.authorizationError),
       }
     : null
@@ -110,7 +111,9 @@ export function CertificateDetailsSection({ component }: { component: Component 
             <AlertDescription className="flex flex-col gap-3">
               <span>
                 {facts.tlsAbsent
-                  ? "This endpoint no longer serves TLS."
+                  ? classification === "CERTIFICATE_NOT_DECLARED"
+                    ? "This Route no longer declares its own certificate."
+                    : "This endpoint no longer serves TLS."
                   : "The endpoint is serving a different certificate than before."}
                 {facts.previous?.issuer ? (
                   <>
@@ -165,9 +168,9 @@ export function CertificateDetailsSection({ component }: { component: Component 
                 value: (
                   <span className="flex flex-wrap items-center gap-2">
                     <Badge variant={cert.trusted ? "secondary" : "outline"}>
-                      {cert.trusted ? "Trusted" : "Untrusted"}
+                      {cert.trusted === null ? "Trust not assessed" : cert.trusted ? "Trusted" : "Untrusted"}
                     </Badge>
-                    {!cert.trusted && cert.authorizationError ? (
+                    {cert.trusted !== null && !cert.trusted && cert.authorizationError ? (
                       <span className="font-mono text-xs text-muted-foreground">
                         {cert.authorizationError}
                       </span>

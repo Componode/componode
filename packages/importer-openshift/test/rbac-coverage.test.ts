@@ -114,4 +114,21 @@ describe("documented ClusterRole (docs/importers/openshift.md)", () => {
     const { reader } = await runDetailed(baseReplies(), { includePodImageSbom: true }, {});
     expect(reader.paths.map(classify).some((r) => r.resource === "services")).toBe(false);
   });
+
+  it("covers every request a Route-certificate run makes with no new permission (spec 100)", async () => {
+    const withCerts = {
+      "/namespaces/shop/routes": [
+        { metadata: { name: "web" }, spec: { host: "web.apps.example.com", tls: { termination: "edge", certificate: "x", key: "k" } } },
+      ],
+    };
+    const off = await runDetailed(baseReplies(withCerts), {}, {});
+    const on = await runDetailed(baseReplies(withCerts), { trackRouteCertificates: true }, {});
+    expect(on.reader.paths).toEqual(off.reader.paths);
+    const rules = documentedRules();
+    for (const req of on.reader.paths.map(classify)) {
+      expect(SENSITIVE).not.toContain(req.resource);
+      expect(granted(rules, req), `${req.verb} ${req.group || "core"}/${req.resource} must be granted`).toBe(true);
+    }
+  });
+
 });

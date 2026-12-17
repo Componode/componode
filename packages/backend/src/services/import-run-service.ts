@@ -325,6 +325,8 @@ export async function processAsset(
     subjectInstanceId: string;
     entries: DiscoveredObservedTopology[];
   }[];
+  /** Spec 100: a report-only asset that created nothing (no stored row to merge against). */
+  skipped?: true;
 }> {
   const { sourceId, sourceIdentity } = source;
   const now = new Date().toISOString();
@@ -475,6 +477,26 @@ export async function processAsset(
       reported.observation,
       now,
     );
+  }
+  // Spec 100 / ADR-137 Amendment: a report-only certificate asset only
+  // reports an observation about a provider's declaration. With no stored
+  // Certificate Component and nothing to baseline (a Route that declares no
+  // certificate, or whose certificate is unreadable) it creates nothing.
+  if (
+    asset.reportOnly === true &&
+    certPlan !== null &&
+    !component &&
+    certPlan.details.certificate === null
+  ) {
+    return {
+      componentId: "",
+      created: false,
+      instancesOrphaned: 0,
+      packages: { created: 0, updated: 0, unchanged: 0 },
+      bomScopes: [],
+      topologyDeclarations: [],
+      skipped: true,
+    };
   }
   const resolvedDetails = certPlan ? (certPlan.details as unknown as Record<string, unknown>) : (asset.details ?? null);
 
@@ -1367,6 +1389,14 @@ async function worker(runId: string): Promise<void> {
       const result = await traceDbQuery("processAsset", () =>
         db.transaction().execute(async (trx) => processAsset(trx, runId, importerName!, asset, run.triggeredBy, { sourceId: reportedSourceId, sourceIdentity: reportedSourceIdentity, configId: run.configId }, managedCheckDefs)),
       );
+
+      if (result.skipped) {
+        // Report-only asset with nothing to record (spec 100): counted as
+        // processed, never as yielded, created or updated.
+        assetsProcessed++;
+        await updateRun(runId, { assetsProcessed });
+        continue;
+      }
 
       yieldedComponentIds.add(result.componentId);
       externalIdToComponentId.set(asset.externalId, result.componentId);

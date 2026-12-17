@@ -154,3 +154,26 @@ describe("validateDiscoveredAsset observedTopology", () => {
     }
   });
 });
+
+describe("validateDiscoveredAsset reportOnly (spec 100)", () => {
+  const cert = {
+    category: "CERTIFICATE" as const,
+    provider: "OPENSHIFT" as const,
+    resourceType: "tls:certificate",
+    name: "shop/web certificate",
+    externalId: "route:web:tls",
+    instances: [],
+    details: { endpoint: { instanceKey: "k", url: "https://x" }, observation: { state: "NOT_DECLARED" } },
+  };
+
+  it("accepts an optional boolean reportOnly flag", () => {
+    expect(validateDiscoveredAsset({ ...cert, reportOnly: true })).toBe(true);
+    expect(validateDiscoveredAsset({ ...cert, reportOnly: false })).toBe(true);
+    expect(validateDiscoveredAsset(cert)).toBe(true);
+  });
+
+  it("rejects a non-boolean reportOnly", () => {
+    expect(validateDiscoveredAsset({ ...cert, reportOnly: "yes" })).toBe(false);
+    expect(validateDiscoveredAsset({ ...cert, reportOnly: 1 })).toBe(false);
+  });
+});

@@ -25,8 +25,14 @@ import { startDataServer, startControlServer, makeScenarioStore, RequestLog, jso
 //                      no Route)
 //   services-forbidden — like `topology`, but Service lists answer 403 (spec 099
 //                      enrichment degrades, the run still completes)
+//   route-certs      - baseline inventory; the pw-shop Project's Routes declare
+//                      public certificates (valid, expired), one edge Route with
+//                      none, one passthrough Route, and one with unreadable text;
+//                      every Route also carries a private-key sentinel (spec 100)
+//   route-certs-renewed  - like `route-certs` but Route `web` declares a different certificate
+//   route-certs-removed  - like `route-certs` but Route `web` no longer declares one
 // Pod, controller and Service lists are empty in every other scenario.
-const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden'] as const;
+const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden', 'route-certs', 'route-certs-renewed', 'route-certs-removed'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 const store = makeScenarioStore<Scenario>([...SCENARIOS], 'baseline');
 const log = new RequestLog();
@@ -43,6 +49,63 @@ const PROJECTS = [
   { metadata: meta('pw-billing', { labels: { environment: 'staging' } }) },
   { metadata: meta('openshift-monitoring') },
 ];
+
+// Spec 100 - throwaway PUBLIC test certificates (no keys) declared on Routes in
+// the `route-certs*` scenarios. The `key` field carries a sentinel string so
+// the e2e can prove private-key text never reaches the catalog.
+const CERT_A = `-----BEGIN CERTIFICATE-----
+MIIBzTCCAXOgAwIBAgIUKPghmPk356iVrOJv6/Suq4w0XBUwCgYIKoZIzj0EAwIw
+LTESMBAGA1UEAwwJbG9jYWxob3N0MRcwFQYDVQQKDA5Db21wb25vZGUgVGVzdDAg
+Fw0yNjEyMTcwMDQ3NThaGA8yMTI2MTEyMzAwNDc1OFowLTESMBAGA1UEAwwJbG9j
+YWxob3N0MRcwFQYDVQQKDA5Db21wb25vZGUgVGVzdDBZMBMGByqGSM49AgEGCCqG
+SM49AwEHA0IABNcavOLbgPB6kpAs5q2fKMoFeiITEJp4s+POM/F2x8PE3rpXfcNP
+h4d5EPkaSQfQj2D6uREnu6TrmzLMxIj2fuWjbzBtMB0GA1UdDgQWBBTeWTaXcT16
+dN8UrEwSN12Iv+1qbDAfBgNVHSMEGDAWgBTeWTaXcT16dN8UrEwSN12Iv+1qbDAP
+BgNVHRMBAf8EBTADAQH/MBoGA1UdEQQTMBGCCWxvY2FsaG9zdIcEfwAAATAKBggq
+hkjOPQQDAgNIADBFAiEAq8Qma/kTsgBGPXDg6swNOKRxvp7qtTD8HIj+SzeSxbgC
+IFdLLJo4TpnAntm/W1Iiy4oOcwa2wqZUlXldlwh4O1Eq
+-----END CERTIFICATE-----`;
+const CERT_B = `-----BEGIN CERTIFICATE-----
+MIIBzTCCAXOgAwIBAgIUXWSLbDw+j4r3SAFyLKe9VXK1b9kwCgYIKoZIzj0EAwIw
+LTESMBAGA1UEAwwJbG9jYWxob3N0MRcwFQYDVQQKDA5Db21wb25vZGUgVGVzdDAg
+Fw0yNjEyMTcwMDQ3NThaGA8yMTI2MTEyMzAwNDc1OFowLTESMBAGA1UEAwwJbG9j
+YWxob3N0MRcwFQYDVQQKDA5Db21wb25vZGUgVGVzdDBZMBMGByqGSM49AgEGCCqG
+SM49AwEHA0IABKqyR1xCBQJplDp5IKE5l+AREufT5/YQyidxEVmLcBQGAGDKnlZx
+tk2G8r6YISDvdTzH4ZwEyn0WrQC55ii5qpSjbzBtMB0GA1UdDgQWBBTQqt4uhtyT
+KUDHWaRDaQRqQy7wZjAfBgNVHSMEGDAWgBTQqt4uhtyTKUDHWaRDaQRqQy7wZjAP
+BgNVHRMBAf8EBTADAQH/MBoGA1UdEQQTMBGCCWxvY2FsaG9zdIcEfwAAATAKBggq
+hkjOPQQDAgNIADBFAiBE2b2iJEVsy194DKU4pfqYtNjE1NJcuyh0ZB4AaeA1vAIh
+AIkKOLy+14bjcvOKvubErm3KJphgXCgXKVrvFMtoB0uy
+-----END CERTIFICATE-----`;
+const CERT_EXPIRED = `-----BEGIN CERTIFICATE-----
+MIIBczCCARigAwIBAgIUf6D91voQZ1HAYOpZW6WjW2TVLq8wCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTIwMDEwMTAwMDAwMFoXDTIwMDEwMjAw
+MDAwMFowFDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0D
+AQcDQgAEmo/xQam16FfO7j6cw+AgL8AIfPuw690DyP3PJVKi3rF0IK/oLnnl5lEy
+RwOyRYOemKeUcyJoAHFrlWM8wnDh1qNIMEYwGgYDVR0RBBMwEYIJbG9jYWxob3N0
+hwR/AAABMAkGA1UdEwQCMAAwHQYDVR0OBBYEFAIngQD1I3ALmUvVkDTP+LhfoK83
+MAoGCCqGSM49BAMCA0kAMEYCIQDqbnjZbg1+c3ZqgOAeOCCcEd7ksgUx6ZIx+cSW
+snkPYAIhAIHU4PiOjkZbp6DoXQF7GPrtaaRpcT4LW2EbPQGRhikX
+-----END CERTIFICATE-----`;
+const KEY_SENTINEL = '-----BEGIN PRIVATE KEY-----\nSENTINEL-PRIVATE-KEY-BODY\n-----END PRIVATE KEY-----';
+const routeAt = (name: string, tls: Record<string, unknown>) => ({
+  metadata: meta(name),
+  spec: { host: `${name}.apps.pw.example.com`, to: { kind: 'Service', name }, tls },
+  status: { ingress: [{ host: `${name}.apps.pw.example.com`, conditions: [{ type: 'Admitted', status: 'True' }] }] },
+});
+function certRoutes(s: string): unknown[] {
+  const web =
+    s === 'route-certs-removed'
+      ? { termination: 'edge', key: KEY_SENTINEL }
+      : { termination: 'edge', certificate: s === 'route-certs-renewed' ? CERT_B : CERT_A, key: KEY_SENTINEL };
+  return [
+    routeAt('web', web),
+    routeAt('expired', { termination: 'edge', certificate: CERT_EXPIRED, key: KEY_SENTINEL }),
+    routeAt('default', { termination: 'edge', key: KEY_SENTINEL }),
+    routeAt('pass', { termination: 'passthrough' }),
+    routeAt('broken', { termination: 'edge', certificate: 'not a certificate', key: KEY_SENTINEL }),
+  ];
+}
 
 const WORKLOADS: Record<string, Record<string, unknown[]>> = {
   'pw-shop': {
@@ -136,6 +199,7 @@ const server = startDataServer({
     if (ns) {
       const [, project, resource] = ns as unknown as [string, string, string];
       if (resource === 'routes') {
+        if (s.startsWith('route-certs') && decodeURIComponent(project) === 'pw-shop') return json(res, 200, list(certRoutes(s)));
         if (s === 'routes-forbidden') return json(res, 403, status(403, 'routes is forbidden'));
         if (s === 'routes-absent') return json(res, 404, status(404, 'the server could not find the requested resource'));
       }

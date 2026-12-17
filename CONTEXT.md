@@ -111,14 +111,17 @@ external system matters (say "the Source" or "ImporterSource")
 
 **Certificate Component**:
 A `CERTIFICATE` Component, one per tracked endpoint ComponentInstance of a
-Web/API importer (ADR-137). Identity is the endpoint, not the certificate
-fingerprint: a renewal updates the same Component in place.
+Web/API importer, or one per OpenShift Route that declares its own certificate
+(ADR-137). Identity is the endpoint or Route, not the certificate fingerprint:
+a renewal updates the same Component in place. A Route's certificate is the
+public one declared in the Route itself; its trust is "not assessed".
 _Avoid_: TLS asset, cert record
 
 **Certificate change**:
 A different leaf-certificate fingerprint observed on a tracked endpoint,
 classified `RENEWED`, `ISSUER_CHANGED`, `IDENTITY_CHANGED`, or
-`TLS_REMOVED`. It surfaces as a **Needs attention** entry until a user
+`TLS_REMOVED`; for a Route, a certificate that is no longer declared is
+`CERTIFICATE_NOT_DECLARED`. It surfaces as a **Needs attention** entry until a user
 acknowledges it; the first sighting is a silent baseline.
 _Avoid_: alert, certificate alert, notification
 

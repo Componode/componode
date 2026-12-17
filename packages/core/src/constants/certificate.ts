@@ -7,6 +7,10 @@ export const CERTIFICATE_CHANGE_CLASSIFICATIONS = [
   "ISSUER_CHANGED",
   "IDENTITY_CHANGED",
   "TLS_REMOVED",
+  // Spec 100 / ADR-137 Amendment — a provider-declared certificate (OpenShift
+  // Route) that is no longer declared. Distinct from TLS_REMOVED, which means
+  // the endpoint stopped serving TLS.
+  "CERTIFICATE_NOT_DECLARED",
 ] as const;
 
 /** One-line, human-readable description per classification (FR-013). */
@@ -18,6 +22,7 @@ export const CERTIFICATE_CHANGE_LABELS: Record<
   ISSUER_CHANGED: "Issuer changed",
   IDENTITY_CHANGED: "Identity changed",
   TLS_REMOVED: "TLS removed",
+  CERTIFICATE_NOT_DECLARED: "Certificate no longer declared",
 };
 
 export const CERTIFICATE_CATEGORY = "CERTIFICATE";

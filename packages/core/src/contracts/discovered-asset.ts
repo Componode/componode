@@ -96,6 +96,11 @@ export interface DiscoveredAsset {
   // assets only. Product edges (COMPOSES, CONSUMES_FROM) remain
   // human-curated and are NOT declarable here (ADR-019/ADR-109).
   relationships?: DiscoveredAssetRelationship[];
+  // Spec 100 / ADR-137 Amendment — a CERTIFICATE asset that only reports an
+  // observation about a provider's declaration. When no Certificate
+  // Component exists yet, the core creates nothing; when one exists, the
+  // observation is merged like any other. Ignored for other categories.
+  reportOnly?: boolean;
 }
 
 // Backward-compatible alias for consumers still referencing the old name

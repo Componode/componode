@@ -324,3 +324,44 @@ the second observed-topology carrier, after Docker.
 carrier delivered) and Amendment 3 item 2 (shared pod read). **Refines**:
 ADR-136 (carrier list and the meaning of `ATTACHED_TO` to a Route; see
 ADR-136 Amendment 3).
+
+---
+
+## Amendment 5 - Route TLS certificate carrier (2026-12-18, spec 100)
+
+Item 12 listed Route TLS tracking (ADR-137) as a follow-up. This amendment
+ratifies it for `importer-openshift`.
+
+1. **Opt-in config.** `trackRouteCertificates` (default `false`). Manifest and
+   importer version move to `1.3.0`; existing scopes parse unchanged.
+2. **Evidence and limits.** Only the public certificate declared in the Route
+   resource the importer already lists (`tls.certificate`). The importer never
+   reads `tls.key`, any Secret or ConfigMap, the Route's CA certificates, and
+   never connects to the Route's host. Routes using the router's default
+   certificate, passthrough termination, or a Secret-held certificate have none
+   to track and are reported as having none; they are never guessed.
+3. **No new RBAC.** The documented ClusterRole is unchanged; a Route-certificate
+   run makes no request beyond a plain run (asserted in `rbac-coverage`).
+4. **One Certificate Component per declaring Route**, identity `<route
+   externalId>:tls`, provider `OPENSHIFT`, resource type `tls:certificate`,
+   health-neutral. Assets are `reportOnly` (ADR-137 Amendment 1) so Routes that
+   never declared a certificate create nothing.
+5. **Degradation.** An unreadable certificate never fails or retires anything:
+   the Route is imported, the prior certificate record is left untouched, the
+   Route's dependency edge is kept (still declared; see item 6), and `details.capabilities.routeCertificates`
+   records `UNAVAILABLE` on the Route and the Cluster with a fixed, content-free
+   message. Failures that already fail a run (401, TLS to the cluster, abort,
+   Route/inventory 403) are unchanged.
+6. **Declared-edge gate.** The Route's `DEPENDS_ON` edge to its certificate uses
+   the existing `importDeclaredEdges` key (ADR-133). Its validity refine becomes
+   "requires `includePodImageSbom` or `trackRouteCertificates`". `relationships`
+   is present for every inspected Route: the dependency while a certificate is
+   declared or unreadable, an empty set when not declared. An unreadable
+   certificate keeps declaring the edge because the edge pass is run-wide; the
+   target resolves only when the Certificate Component already exists.
+7. **Surfaces.** The Certificate Component, change history, Needs-attention item
+   and acknowledge flow are the ADR-137 ones; no backend endpoint, OpenAPI or
+   schema change.
+
+**Amends**: ADR-138 item 12 (Route TLS tracking delivered) and Amendment 3
+(`importDeclaredEdges` validity). **Refines**: ADR-137 (see its Amendment 1).

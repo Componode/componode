@@ -88,6 +88,8 @@ const discoveredAssetSchema = z.object({
   bomEntries: z.array(discoveredBomEntrySchema).optional(),
   sourceDetails: z.record(z.string(), z.unknown()).nullable().optional(),
   relationships: z.array(discoveredAssetRelationshipSchema).optional(),
+  // Spec 100 / ADR-137 Amendment — report-only CERTIFICATE assets.
+  reportOnly: z.boolean().optional(),
 });
 
 export interface ValidationResult {

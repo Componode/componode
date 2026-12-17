@@ -94,7 +94,7 @@ function dn(x: string): string {
 function summarize(
   leaf: X509Certificate,
   chain: X509Certificate[],
-  trusted: boolean,
+  trusted: boolean | null,
   authorizationError: string | null,
 ): CertificateSummary {
   const key = leaf.publicKey;
@@ -258,4 +258,75 @@ export async function fetchCertificate(
     signal,
     options,
   );
+}
+
+/** Largest declared certificate text accepted (FR-016 / spec 100 R3). */
+const MAX_DECLARED_PEM_BYTES = 64 * 1024;
+const MAX_DECLARED_BLOCKS = 10;
+
+export type DeclaredCertificateErrorCode = "CERT_UNREADABLE" | "CERT_TOO_LARGE";
+
+/**
+ * Raised when a provider-declared certificate cannot be summarised. The
+ * message is a fixed string per code — never the input or the parser's text —
+ * so it is safe to log or surface in a capability marker.
+ */
+export class DeclaredCertificateError extends Error {
+  constructor(readonly code: DeclaredCertificateErrorCode) {
+    super(code === "CERT_TOO_LARGE" ? "Declared certificate is too large" : "Declared certificate could not be read");
+    this.name = "DeclaredCertificateError";
+  }
+}
+
+const PEM_BEGIN = "-----BEGIN CERTIFICATE-----";
+const PEM_END = "-----END CERTIFICATE-----";
+
+/** Linear scan for CERTIFICATE blocks only (no backtracking on hostile input). */
+function certificateBlocks(text: string): string[] {
+  const blocks: string[] = [];
+  let from = 0;
+  while (blocks.length < MAX_DECLARED_BLOCKS) {
+    const begin = text.indexOf(PEM_BEGIN, from);
+    if (begin === -1) break;
+    const end = text.indexOf(PEM_END, begin + PEM_BEGIN.length);
+    if (end === -1) break;
+    blocks.push(text.slice(begin, end + PEM_END.length));
+    from = end + PEM_END.length;
+  }
+  return blocks;
+}
+
+/**
+ * Summarises a certificate a provider's resource DECLARES (OpenShift Route
+ * `spec.tls.certificate`), entirely offline (spec 100, ADR-137 Amendment).
+ * The first CERTIFICATE block is the leaf; later blocks form the issuer chain
+ * (subject + fingerprint only, de-duplicated). Only `CERTIFICATE` blocks are
+ * ever read: any other block, such as a private key, is ignored and never
+ * parsed. No connection is made, so trust is not assessed
+ * (`trusted: null`, `authorizationError: "NOT_ASSESSED"`).
+ */
+export function summarizeDeclaredCertificate(text: string): CertificateSummary {
+  if (typeof text !== "string" || text.length === 0) throw new DeclaredCertificateError("CERT_UNREADABLE");
+  if (Buffer.byteLength(text, "utf8") > MAX_DECLARED_PEM_BYTES) throw new DeclaredCertificateError("CERT_TOO_LARGE");
+  const blocks = certificateBlocks(text);
+  if (blocks.length === 0) throw new DeclaredCertificateError("CERT_UNREADABLE");
+  let leaf: X509Certificate;
+  try {
+    leaf = new X509Certificate(blocks[0]!);
+  } catch {
+    throw new DeclaredCertificateError("CERT_UNREADABLE");
+  }
+  const seen = new Set<string>([leaf.fingerprint256]);
+  const chain: X509Certificate[] = [];
+  for (const block of blocks.slice(1)) {
+    try {
+      const c = new X509Certificate(block);
+      if (seen.has(c.fingerprint256)) continue;
+      seen.add(c.fingerprint256);
+      chain.push(c);
+    } catch {
+      // An unreadable chain block is skipped; the leaf is what is tracked.
+    }
+  }
+  return summarize(leaf, chain, null, "NOT_ASSESSED");
 }

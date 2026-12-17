@@ -25,6 +25,7 @@ only claims what Red Hat currently supports.
 | DeploymentConfig | `CONTAINER` | Flagged `deprecated` — Red Hat deprecated it in OpenShift 4.14. |
 | Route | `NETWORK` | Host, target Service and TLS termination mode. |
 | PersistentVolumeClaim | `STORAGE` | **Metadata only** — storage class, requested size, phase. |
+| Route certificate | `CERTIFICATE` | Optional ([`trackRouteCertificates`](#optional-route-tls-certificates)): the public certificate a Route declares, one per Route. |
 
 Each workload gets **one aggregate Instance** — pods are never imported as
 Instances. Its operational status comes from replica availability:
@@ -131,9 +132,67 @@ Pods and controllers are read **once per Project** even when
 `includePodImageSbom` is also on. Turning the option off later stops new writes
 and hides existing rows; it does not delete them.
 
+### Optional: Route TLS certificates
+
+**`trackRouteCertificates`** is **off by default**. When on, each **Route that
+declares its own certificate** becomes a **Certificate Component** (category
+`CERTIFICATE`, provider `OPENSHIFT`), one per Route, so you can see which
+certificates your public routes depend on and be told when one changes. It uses
+the same record, change detection and **Needs attention** flow as
+[Web URL certificate tracking](web-url.md#tls-certificate-tracking).
+
+**Where the certificate comes from.** Only the **public certificate declared in
+the Route itself** (the Route's `tls.certificate`). The importer already reads
+the Route resource, so tracking needs **no extra permission**. It never reads
+the Route's private key, any Secret or ConfigMap, or the CA certificates on the
+Route, and it **never connects to the Route's host**.
+
+What that means in practice:
+
+- **Routes with no certificate in the Route have none to track.** A Route that
+  uses the cluster router's **default certificate** (edge or re-encrypt without
+  a certificate) or **passthrough** termination (the workload serves its own
+  certificate) is shown as having no tracked certificate. The catalog does not
+  guess. Certificates held in a Secret are likewise not read.
+- **Trust is not assessed.** Without a connection the catalog cannot tell whether
+  the certificate is trusted, so the record says **Trust not assessed** rather
+  than Trusted or Untrusted. Expired and self-signed certificates are still
+  recorded, with their validity dates.
+- **What is stored.** Subject, issuer, alternative names, serial number, validity
+  dates, key type and size, signature algorithm and SHA-256 fingerprint, plus
+  the subject and fingerprint of any further certificates in the declared chain.
+- **Identity is the Route, not the certificate.** A replacement updates the same
+  Certificate Component in place; two Routes with the same certificate get two
+  Components.
+
+**Change detection** runs on every run. An unchanged certificate changes
+nothing (not even the Component's `updated` time); the first time a certificate
+is seen it is a quiet baseline. A different fingerprint records the change, keeps
+a summary of the previous certificate and adds a **Certificate changed** item to
+**Needs attention**, classified as `RENEWED`, `ISSUER_CHANGED` or
+`IDENTITY_CHANGED` (same meanings as for Web URL).
+`CERTIFICATE_NOT_DECLARED` ("Certificate no longer declared") means the Route
+stopped declaring a certificate and now relies on the router default — TLS is
+usually still served, just with a certificate the catalog cannot see, so this is
+deliberately **not** "TLS removed". The Component is kept. Open the Certificate
+Component and choose **Acknowledge** (Editor and above) to clear the item; a
+later change raises it again.
+
+**The dependency from the Route to its certificate** uses the existing
+**`importDeclaredEdges`** switch (added by importer, hideable like other
+imported dependencies). That switch is allowed with `trackRouteCertificates`
+alone; with it off, certificates are still tracked without the dependency.
+
+If a Route's certificate text cannot be read, **the run still succeeds and
+nothing is changed**: that Route is imported as usual, its previous certificate
+record is left untouched, and the Route's (and the Cluster's)
+`routeCertificates` marker reports it. Turning the option off later follows
+normal reconciliation for the Certificate Components. Notifications and expiry
+warnings are not part of this option — **Needs attention** is the only surface.
+
 ### Not imported yet
 
-Follow-up specs cover Route TLS certificate tracking, Operators / ImageStreams /
+Follow-up specs cover Operators / ImageStreams /
 BuildConfigs, storage-mount and placement topology, and an explicit registry
 credential for private registries.
 
@@ -209,7 +268,7 @@ credential for private registries.
    `replicationcontrollers`, `replicasets` and `jobs` rules are **only used when
    `includePodImageSbom` or `importObservedTopology` is on**; leave them out if
    you enable neither. The `services` rule is **only used when
-   `importObservedTopology` is on**. Without these rules an opted-in run still
+   `importObservedTopology` is on**. `trackRouteCertificates` needs **no additional rule**: it only reads the Routes already listed. Without these rules an opted-in run still
    succeeds, but no workload gets SBOM or topology data.
    `namespaces` is **required**: the OpenShift `projects` API returns only the
    Projects the caller can read, which for a list-only token can be a small
@@ -270,6 +329,7 @@ the configured `endpoint` host — redirects are never followed.
 | `includePodImageSbom` | bool | no | `false` | Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus anonymous pull access to the images' registries |
 | `importDeclaredEdges` | bool | no | `false` | Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later. |
 | `importObservedTopology` | bool | no | `false` | Report which Routes currently reach each workload as observed topology. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps. |
+| `trackRouteCertificates` | bool | no | `false` | Record the public certificate each Route declares as a Certificate Component and flag when it changes. Reads only the Route resources already listed: it never reads private keys or Secrets and never connects to the Route's host. Routes that use the router's default certificate or passthrough have none to track. |
 <!-- /GENERATED:contract -->
 
 ### Scoping Projects
@@ -327,6 +387,7 @@ reports. Set `autoGroup: false` to freeze them.
 | `forbidden: cannot list <kind> in <project>` | Missing ClusterRole rule | Add the rule from the ClusterRole above. |
 | Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
 | Workloads show no Routes although `importObservedTopology` is on | `observedTopology` marker says `FORBIDDEN` or `UNAVAILABLE` for services, pods or a controller, or no live pod matches a Route's Service selector | Grant `list` on `services` (plus the pod and controller rules above); check that the Route's backend Service has a selector matching running pods in the same Project. A workload scaled to zero reports no attachment. |
-| `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom` | Turn on `includePodImageSbom` as well. |
+| A Route shows no certificate although `trackRouteCertificates` is on | The Route uses the router's default certificate or passthrough, or declares none; or its `routeCertificates` marker says `UNAVAILABLE` because the declared text could not be read | Nothing to fix for default/passthrough Routes. For an unreadable certificate, correct the PEM in the Route's `tls.certificate`. |
+| `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom` or `trackRouteCertificates` | Turn on one of them as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |
 | Platform Projects missing | Filtered by default | Set `includeSystemProjects` to `true`. |
