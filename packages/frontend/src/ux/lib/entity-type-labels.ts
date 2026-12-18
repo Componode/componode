@@ -14,6 +14,7 @@ export const ENTITY_TYPE_LABELS: Record<string, string> = {
   line_of_business: "Line of business",
   import_agent: "Import agent",
   docker_target: "Docker target",
+  openshift_target: "OpenShift target",
   importer_source: "Importer source",
   importer_config: "Importer config",
   credential: "Credential",

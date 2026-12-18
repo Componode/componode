@@ -232,8 +232,9 @@ accounts with roles; see [Credentials & access](./credentials-and-access).
 
 Management screens live under **Administration** — most are admin-only:
 **Users** (people, roles, activation), **Credentials** (the
-[encrypted secret store](./credentials-and-access)), **Docker targets**
-(managed connection profiles for hub-side Docker imports), **Activity**,
+[encrypted secret store](./credentials-and-access)), **Targets**
+(Hub-managed Docker connection profiles and OpenShift cluster API addresses,
+listed together and filterable by kind), **Activity**,
 and **Settings** (workspace, authentication, session policy, appearance,
 notifications). **Sessions** lists your own sign-ins and lets you revoke
 them.

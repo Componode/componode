@@ -1,0 +1,118 @@
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, cleanup, screen, fireEvent } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { TooltipProvider } from "@/ux/components/ui/tooltip";
+import { ImporterForm } from "@/ux/components/importers/importer-form";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const createMutate = vi.fn();
+vi.mock("@/api/hooks/importers", () => ({
+  useCreateImporterConfig: () => ({ mutate: createMutate, isPending: false }),
+  useUpdateImporterConfig: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+// Spec 104: OpenShift manifest — target reference is an optional alternative to `endpoint`.
+const OPENSHIFT = {
+  name: "openshift",
+  label: "OpenShift",
+  description: "Import OpenShift clusters",
+  targetRefKey: "targetId",
+  targetKind: "OPENSHIFT",
+  targetRefOptional: true,
+  secrets: [{ key: "token", label: "ServiceAccount token", required: true }],
+  configSchema: {
+    type: "object",
+    properties: {
+      endpoint: { type: "string", description: "OpenShift API server URL" },
+      targetId: { type: "string", minLength: 1 },
+    },
+  },
+};
+
+const TARGETS = [
+  { id: "t1", targetId: "prod", label: "Prod cluster", enabled: true, profile: { endpoint: "https://api.prod.example.com:6443" } },
+  { id: "t2", targetId: "old", label: "Retired cluster", enabled: false, profile: { endpoint: "https://api.old.example.com:6443" } },
+];
+
+const renderForm = (props: Record<string, unknown> = {}) =>
+  render(
+    <MemoryRouter>
+      <TooltipProvider>
+        <ImporterForm
+          manifests={[OPENSHIFT] as never}
+          credentials={[]}
+          agents={[]}
+          openshiftTargets={TARGETS as never}
+          {...props}
+        />
+      </TooltipProvider>
+    </MemoryRouter>,
+  );
+
+describe("ImporterForm — OpenShift Hub target (spec 104)", () => {
+  afterEach(() => {
+    cleanup();
+    createMutate.mockClear();
+  });
+
+  it("offers the Hub-managed target picker by default when targets exist, hiding the typed address", () => {
+    renderForm();
+    expect(document.getElementById("i-connection")).toBeTruthy();
+    expect(document.getElementById("i-target")).toBeTruthy();
+    expect(document.getElementById("i-scope-endpoint")).toBeNull();
+    expect(screen.getAllByText(/OpenShift target/).length).toBeGreaterThan(0);
+  });
+
+  it("lists only enabled OpenShift targets", () => {
+    renderForm();
+    fireEvent.keyDown(document.getElementById("i-target")!, { key: "ArrowDown" });
+    const labels = Array.from(document.querySelectorAll('[data-slot="select-item"]')).map((i) => i.textContent);
+    expect(labels.some((l) => l?.includes("Prod cluster"))).toBe(true);
+    expect(labels.some((l) => l?.includes("Retired cluster"))).toBe(false);
+  });
+
+  it("falls back to the typed address with guidance when no target is available", () => {
+    renderForm({ openshiftTargets: [] });
+    expect(document.getElementById("i-target")).toBeNull();
+    expect(document.getElementById("i-scope-endpoint")).toBeTruthy();
+    expect(document.getElementById("i-scope-targetId")).toBeNull();
+  });
+
+  it("requires a target selection on submit", () => {
+    renderForm();
+    fireEvent.change(document.getElementById("i-label")!, { target: { value: "cfg" } });
+    fireEvent.click(screen.getByRole("button", { name: /create importer/i }));
+    expect(createMutate).not.toHaveBeenCalled();
+    expect(screen.getByText(/OpenShift target is required/i)).toBeTruthy();
+  });
+
+  it("requires the address in address mode and sends exactly one connection source", () => {
+    renderForm({ openshiftTargets: [] });
+    fireEvent.change(document.getElementById("i-label")!, { target: { value: "cfg" } });
+    fireEvent.click(screen.getByRole("button", { name: /create importer/i }));
+    expect(createMutate).not.toHaveBeenCalled();
+    fireEvent.change(document.getElementById("i-scope-endpoint")!, { target: { value: "https://api.c.example:6443" } });
+    fireEvent.click(screen.getByRole("button", { name: /create importer/i }));
+    expect(createMutate).toHaveBeenCalledTimes(1);
+    const scope = createMutate.mock.calls[0]![0].scope as Record<string, unknown>;
+    expect(scope.endpoint).toBe("https://api.c.example:6443");
+    expect("targetId" in scope).toBe(false);
+  });
+
+  it("edits a stored target selection without exposing the address field", () => {
+    renderForm({
+      config: { id: "c1", importerName: "openshift", label: "cfg", scope: { targetId: "prod" }, credentialIds: [], agentId: null, schedule: null, enabled: true },
+    });
+    expect(document.getElementById("i-target")).toBeTruthy();
+    expect(document.getElementById("i-scope-endpoint")).toBeNull();
+  });
+
+  it("edits a stored address configuration in address mode", () => {
+    renderForm({
+      config: { id: "c2", importerName: "openshift", label: "cfg", scope: { endpoint: "https://api.c.example:6443" }, credentialIds: [], agentId: null, schedule: null, enabled: true },
+    });
+    expect(document.getElementById("i-target")).toBeNull();
+    expect((document.getElementById("i-scope-endpoint") as HTMLInputElement).value).toBe("https://api.c.example:6443");
+  });
+});

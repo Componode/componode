@@ -98,7 +98,7 @@ describe("openshiftConfigSchema", () => {
 describe("manifest", () => {
   it("declares the ADR-138 surface", () => {
     expect(manifest.name).toBe("openshift");
-    expect(manifest.version).toBe("1.6.0");
+    expect(manifest.version).toBe("1.7.0");
     expect(manifest.implPath).toBe("@componode/importer-openshift/importer");
     expect(manifest.reportsSourceIdentity).toBe(true);
     expect(manifest.autoGroups).toBe("source");
@@ -111,10 +111,10 @@ describe("manifest", () => {
     ]);
   });
 
-  it("carries no target registry or agent-only flag (ADR-138 A1)", () => {
+  it("carries an optional Hub target but no agent-only flag (ADR-138 A1, A9)", () => {
     const m = manifest as Record<string, unknown>;
-    expect(m.targetRefKey).toBeUndefined();
-    expect(m.targetProfileSchema).toBeUndefined();
+    expect(m.targetRefKey).toBe("targetId");
+    expect(m.targetRefOptional).toBe(true);
     expect(m.requiresAgent).toBeUndefined();
   });
 
@@ -147,7 +147,7 @@ describe("importObservedTopology (spec 099)", () => {
   });
 
   it("adds no secret, TLS-skip or target field (the only registry key is the spec 103 host list)", () => {
-    const keys = Object.keys(openshiftConfigBase.shape).filter((k) => k !== "registryCredentialHosts");
+    const keys = Object.keys(openshiftConfigBase.shape).filter((k) => k !== "registryCredentialHosts" && k !== "targetId");
     for (const k of keys) expect(k).not.toMatch(/insecure|skipVerify|registry|target|password|secret/i);
   });
 

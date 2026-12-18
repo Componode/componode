@@ -80,3 +80,7 @@ Import Agent.
 ---
 
 **Amended by ADR-122**: `resolveTarget` is no longer Agent-only — the Hub supplies the same preflight-resolved profile; `ImporterManifest` gains optional `targetProfileSchema` (spec 049).
+
+---
+
+**Amended by ADR-122 Amendment 2 / ADR-138 Amendment 9**: `ImporterManifest` gains optional `targetKind` (`DOCKER`|`OPENSHIFT`, default `DOCKER`) and `targetRefOptional` (default `false`); an optional `targetRefKey` may be absent on the Hub and is never required on an Agent (spec 104).

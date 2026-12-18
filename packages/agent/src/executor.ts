@@ -6,6 +6,7 @@ import {
   type ImporterRegistry,
   type JobAssignPayload,
   type Logger,
+  agentTargetRefKey,
 } from "@componode/core";
 import {
   maskSecretValues,
@@ -134,7 +135,8 @@ export class JobExecutor {
     } catch {
       manifest = null;
     }
-    job.targetRefKey = manifest?.targetRefKey ?? null;
+    // Spec 104: an optional target reference is Hub-registry only (ADR-138 A9).
+    job.targetRefKey = agentTargetRefKey(manifest);
     job.reportsSourceIdentity = manifest?.reportsSourceIdentity === true;
     if (job.targetRefKey) {
       const targetId = payload.scope?.[job.targetRefKey];

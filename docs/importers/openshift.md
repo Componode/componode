@@ -314,10 +314,6 @@ This option needs three **extra read-only rules** in the ClusterRole below
 (`operators.coreos.com`, `image.openshift.io`, `build.openshift.io`) plus the
 pod and controller rules.
 
-### Not imported yet
-
-A follow-up spec covers Hub-managed OpenShift targets.
-
 ## Set up in OpenShift
 
 1. **Create a ServiceAccount** in a project of your choice:
@@ -433,6 +429,54 @@ A follow-up spec covers Hub-managed OpenShift targets.
    jsonpath='{.data.ca\.crt}'`). The importer **always verifies TLS** — there
    is no skip-verify option.
 
+## Using a Hub-managed target (optional)
+
+By default each configuration carries its own cluster API address
+(`endpoint`). An administrator can instead register the cluster once as an
+**OpenShift target** under **Administration → OpenShift targets**, and
+importer configurations then *select* it. Targets are an allowlist: the Hub
+connects only to the address an administrator registered, and a user who can
+edit importer configurations never types or changes it.
+
+**Register a target** (Administration → Targets → New OpenShift target; the
+Targets page lists Docker and OpenShift targets together and can be filtered
+by kind):
+
+| Field | Meaning |
+| --- | --- |
+| Target ID | Immutable selector that configurations reference (1–200 characters, unique across all target kinds, including Docker targets). |
+| Label / Description | Display metadata; the only fields you can edit later. |
+| Cluster API address | `https://` address of the cluster API, for example `https://api.cluster.example.com:6443`. No user name, password, query or fragment. Immutable — register a new target to change it. |
+
+A target holds **no secret values**. The ServiceAccount token and the optional
+CA certificate stay in a stored credential (see [Credentials](#credentials))
+that you link on the importer configuration, exactly as for a typed address.
+
+**Use it:** in the importer form choose **Connection → Hub-managed target**
+and pick the cluster (only enabled targets are offered). A configuration has
+exactly one connection source — a `targetId` *or* an `endpoint`, never both.
+The linked credentials must include `token`. Pointing a configuration at a
+target for the same cluster keeps its Source, Components and history, because
+identity comes from the cluster ID, not from how the address was entered.
+
+**Operate it** from the target's detail page:
+
+- **Test connection** sends one authenticated `GET /version` using the token
+  of a Hub-bound configuration that selects the target (it reads no inventory).
+- **Disable** blocks new selections, tests and runs for the target and asks
+  active Hub runs that use it to cancel; they show as *cancelled — target
+  disabled*, not as failures. **Enable** restores normal runs.
+- **Delete** is refused while any importer configuration references the
+  target.
+- Create, edit, enable, disable, test and delete appear in **Activity** with
+  the target label; entries never contain secret values.
+
+Existing configurations that carry their own `endpoint` keep working with no
+migration. **Agent-run configurations** do not use the Hub registry — they keep
+their own `endpoint`; selecting a target on an agent-bound configuration is
+rejected, and switching a configuration between Hub and Agent clears its target
+and credential selection.
+
 ## Credentials
 
 Create a credential (Settings → Credentials) with:
@@ -454,12 +498,13 @@ the configured `endpoint` host — redirects are never followed.
 
 <!-- GENERATED:contract -->
 **Secrets:** `token` (required), `caCert`, `registryUsername`, `registryPassword`
-**Execution:** hub or Import Agent
+**Execution:** hub or Import Agent · target profiles
 **Source identity:** `context.reportSourceIdentity()`
 
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `endpoint` | URL | yes | — | OpenShift API server URL (https only), e.g. https://api.cluster.example.com:6443 |
+| `endpoint` | URL | no | — | OpenShift API server URL (https only), e.g. https://api.cluster.example.com:6443. Leave empty when selecting a Hub-managed target |
+| `targetId` | string | no | — | Hub-managed OpenShift target to connect through instead of typing an API address |
 | `sourceKey` | string | no | — | Optional identity pin used when the cluster ID cannot be read; takes precedence over the endpoint |
 | `projectInclude` | string[] | no | `[]` | Project name globs (`*`, `?`) to import; empty imports all Projects |
 | `projectExclude` | string[] | no | `[]` | Project name globs to skip; exclusion wins over inclusion |
@@ -535,4 +580,9 @@ reports. Set `autoGroup: false` to freeze them.
 | Private-registry images have no packages although a registry credential is set | `podImageSbom` says `registry credential configuration is incomplete` (one secret missing, or secrets without `registryCredentialHosts`, or hosts without secrets) or `registry authentication failed for <host>` (wrong credential, or the registry host is not listed exactly as the pod's image names it) | Set both secrets and list the exact `host[:port]` from the image reference; for the internal registry use a ServiceAccount token with `system:image-puller`. |
 | `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom`, `trackRouteCertificates` or `importPlatformObjects` | Turn on one of them as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |
+| Saving a configuration fails with `TARGET_NOT_FOUND` or `TARGET_DISABLED` | The selected target does not exist, is disabled, or is a Docker target | Pick an enabled OpenShift target, or ask an administrator to enable or register one. |
+| Saving fails with `CREDENTIAL_MISSING_KEY` after choosing a target | The linked stored credential has no `token` key | Link a credential that contains `token` (and `caCert` for a private CA). |
+| A run fails with `TARGET_DISABLED` | The target was disabled after the configuration was saved | Re-enable the target, or move the configuration to another target. |
+| Deleting a target is refused (`TARGET_IN_USE`) | An importer configuration still selects it | Move or delete those configurations first; the target's detail page lists them. |
+| No target picker appears in the importer form | The list is empty, or your role cannot list targets | Choose **Type the API address**, or ask an administrator to register a target. |
 | Platform Projects missing | Filtered by default | Set `includeSystemProjects` to `true`. |

@@ -64,6 +64,10 @@ token or an Alibaba AccessKey pair).
 | `STORED` | Encrypted in the hub database | The hub runs the import and reaches the source itself |
 | `AGENT_MANAGED` | On the agent host — the hub stores *reference names* only (`{env: "…"}`, `{file: "…"}`) | An [Import Agent](./import-agents) runs the import; secret material never crosses the wire |
 
+## Hub-managed targets
+
+Administrators (the `importer:target:*` permissions are ADMIN-only) can register connection targets under **Administration → Targets** (one list for Docker and OpenShift targets, filterable by kind). A target stores only a non-secret route (a Docker transport profile, or an OpenShift `https` API address); tokens, certificates and keys always stay in the credential store and are selected on the importer configuration. See the [OpenShift importer guide](./importers/openshift#using-a-hub-managed-target-optional).
+
 ## Rules of thumb
 
 - Use one credential per external account/token, then reuse it across

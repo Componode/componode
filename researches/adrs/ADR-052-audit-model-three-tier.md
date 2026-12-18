@@ -53,3 +53,7 @@ asymmetry. Rejected connection attempts write no audit rows.
 ---
 
 **Amended by ADR-122**: audit gains the `docker_target` entity type — `created`/`updated`/`enabled`/`disabled`/`deleted`/`tested` with non-secret route snapshots (spec 049).
+
+---
+
+**Amended by ADR-122 Amendment 2**: audit gains the `openshift_target` entity type with the same six actions and non-secret route snapshots (spec 104).

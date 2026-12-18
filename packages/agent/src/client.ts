@@ -14,6 +14,7 @@ import {
   type JobAssignPayload,
   type UrlCheckProbeCancelPayload,
   type UrlCheckProbePayload,
+  agentTargetRefKey,
 } from "@componode/core";
 import { JobExecutor } from "./executor.js";
 import { createProbeRunner } from "./probe.js";
@@ -155,12 +156,13 @@ export async function handleCredentialTest(
     // unprovisioned profiles fail the test with a non-secret reason.
     let resolvedTarget: unknown;
     const manifest = await deps.registry.getManifest(payload.importerName);
-    if (manifest?.targetRefKey) {
-      const targetId = payload.scope?.[manifest.targetRefKey];
+    const targetRefKey = agentTargetRefKey(manifest);
+    if (targetRefKey) {
+      const targetId = payload.scope?.[targetRefKey];
       if (typeof targetId !== "string" || targetId.length === 0) {
         return reply(
           false,
-          `TARGET_RESOLUTION_FAILED: scope key "${manifest.targetRefKey}" must carry a targetId`,
+          `TARGET_RESOLUTION_FAILED: scope key "${targetRefKey}" must carry a targetId`,
         );
       }
       try {

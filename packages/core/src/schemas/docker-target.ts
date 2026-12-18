@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { listParamsBaseSchema } from "./list-params.js";
 
-export const dockerTargetIdSchema = z.string().trim().min(1).max(200);
+export const hubTargetIdSchema = z.string().trim().min(1).max(200);
+/** @deprecated use `hubTargetIdSchema` (the selector namespace is shared by every target kind). */
+export const dockerTargetIdSchema = hubTargetIdSchema;
 
 export const createDockerTargetSchema = z.object({
   targetId: dockerTargetIdSchema,
@@ -64,6 +66,8 @@ export type ListDockerTargetsQuery = z.infer<typeof listDockerTargetsQuerySchema
 
 export interface DockerTarget {
   id: string;
+  /** Spec 104: registry discriminator; always `DOCKER` on this API. */
+  kind: "DOCKER";
   targetId: string;
   label: string;
   description: string | null;

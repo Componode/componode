@@ -56,6 +56,7 @@ async function namesFor(
       return fetchNames("line_of_businesses", ids);
     case "import_agent":
       return fetchNames("import_agents", ids);
+    case "openshift_target": // spec 104: same registry table, kind OPENSHIFT
     case "docker_target":
       return fetchNames("docker_targets", ids, "label");
     case "importer_source": {

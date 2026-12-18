@@ -140,3 +140,47 @@ a sanitized result. It persists nothing and writes no audit event —
 probe attempts are ephemeral by design. Items 1–10 above are unchanged;
 the governed target lifecycle, credential contracts, and executor split
 are untouched.
+
+## Amendment 2 — OpenShift targets: a `kind` discriminator on the registry (spec 104)
+
+Hub-managed targets were Docker-only (item 2). Spec 104 extends the same
+registry to OpenShift cluster API addresses without a second table.
+
+1. **`docker_targets.kind`.** New column `kind text NOT NULL DEFAULT 'DOCKER'`,
+   CHECK-constrained from core `HUB_TARGET_KINDS` (`DOCKER`, `OPENSHIFT`;
+   migration 041; index on `kind`). Existing rows backfill to `DOCKER`. The
+   table keeps its historical name; renaming it is not worth the blast radius.
+   `targetId` stays globally unique across kinds (one selector namespace). Kind
+   and route fields are immutable.
+2. **Per-kind API, Docker unchanged.** `/api/v1/openshift-targets` mirrors
+   item 4 (`GET/POST` collection, `GET/PATCH/DELETE` member, `enable`,
+   `disable`, `test`) with the same `importer:target:*` permissions
+   (ADMIN-only). It has no `probe`. A target of the other kind answers
+   `404 TARGET_NOT_FOUND` on either API. `/docker-targets` behavior is
+   unchanged; its payload gains an additive `kind: "DOCKER"`. `GET
+   /openshift-targets/{id}` also returns `usage.configCount`.
+3. **OpenShift profile.** Strictly `{ endpoint }` — an `https` cluster API
+   address without userinfo, query or fragment — validated by the importer's
+   `targetProfileSchema` (item 3). No `*Key` indirection: the ServiceAccount
+   `token` and optional `caCert` stay stored credentials on the importer
+   config. `test` runs the importer's single `GET /version` probe and requires
+   a Hub-bound config that selects the target (it supplies the credentials).
+4. **Shared lifecycle.** Items 2 (`enabled`), 5 (errors), 8 (`cancelReason`)
+   and 9 apply unchanged: disabling cancels active Hub OpenShift runs and
+   tests with `TARGET_DISABLED`; delete is `409 TARGET_IN_USE` while an
+   `openshift` config references the selector; no new error codes.
+5. **Audit.** New entity type `openshift_target` with the six existing
+   actions and the same non-secret `{ targetId, label, profile }` snapshot.
+6. **Combined list.** `GET /api/v1/hub-targets` (`importer:target:read`) is a
+   read-only, paginated list over every kind with a `kind` filter and
+   `sort=kind`; each item carries its `kind`. Management stays on the per-kind
+   endpoints.
+7. **Manifest.** `ImporterManifest` gains `targetKind` (default `DOCKER`) and
+   `targetRefOptional` (default `false`); see ADR-138 Amendment 9.
+
+**Amends**: ADR-052 (audit entity type), ADR-056 (manifest fields), ADR-077
+(schema inventory: `docker_targets.kind`), ADR-122 items 2 and 4.
+
+---
+
+**Amended by ADR-138 Amendment 9**: OpenShift configurations may select an `OPENSHIFT` target (spec 104).

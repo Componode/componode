@@ -1,6 +1,6 @@
 import { uuidv7 } from "uuidv7";
 import { sql, type Selectable } from "kysely";
-import { slugify } from "@componode/core";
+import { slugify, isOptionalTargetRefAbsent, manifestTargetKind } from "@componode/core";
 import type {
   CreateCredentialInput,
   Credential,
@@ -507,10 +507,14 @@ export async function testCredential(
   let resolvedTarget: unknown;
   if (testManifest?.targetRefKey) {
     const targetId = input.scope?.[testManifest.targetRefKey];
-    if (typeof targetId !== "string" || !targetId) {
-      throw codedError(400, "TARGET_RESOLUTION_FAILED", `scope key "${testManifest.targetRefKey}" must carry a targetId`);
+    // Spec 104: an optional target reference may be absent (address-carrying config).
+    const skip = isOptionalTargetRefAbsent(testManifest, targetId);
+    if (!skip) {
+      if (typeof targetId !== "string" || !targetId) {
+        throw codedError(400, "TARGET_RESOLUTION_FAILED", `scope key "${testManifest.targetRefKey}" must carry a targetId`);
+      }
+      resolvedTarget = (await resolveHubTargetProfile(targetId, undefined, manifestTargetKind(testManifest))).profile;
     }
-    resolvedTarget = (await resolveHubTargetProfile(targetId)).profile;
   }
   const result = await importer.testSecrets(secrets, input.scope, resolvedTarget);
 

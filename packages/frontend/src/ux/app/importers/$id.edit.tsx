@@ -4,6 +4,7 @@ import { useAllAgents } from "@/api/hooks/agents";
 import { useCredentials } from "@/api/hooks/credentials";
 import { useImporterConfig, useImporters } from "@/api/hooks/importers";
 import { useAllDockerTargets } from "@/api/hooks/docker-targets";
+import { useAllOpenshiftTargets } from "@/api/hooks/openshift-targets";
 import { ImporterForm } from "@/ux/components/importers/importer-form";
 import { PageContainer } from "@/ux/components/patterns/page-header";
 import { ErrorState, ForbiddenState, NotFoundState, TableSkeleton } from "@/ux/components/patterns/states";
@@ -19,6 +20,9 @@ export function UxImporterEditPage() {
   const credentials = useCredentials();
   const agents = useAllAgents();
   const dockerTargets = useAllDockerTargets();
+  // Spec 104: viewers who cannot list targets still get the address option, so a
+  // failed/pending target list never blocks the form.
+  const openshiftTargets = useAllOpenshiftTargets();
 
   if (config.isPending || manifests.isPending || credentials.isPending || agents.isPending || dockerTargets.isPending) {
     return (
@@ -65,6 +69,7 @@ export function UxImporterEditPage() {
       credentials={credentials.data?.credentials ?? []}
       agents={agents.data ?? []}
       dockerTargets={dockerTargets.data ?? []}
+      openshiftTargets={openshiftTargets.data ?? []}
     />
   );
 }

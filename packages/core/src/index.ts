@@ -93,6 +93,24 @@ export {
 export type { CredentialKind } from "./constants/credential-kind.js";
 export { IMPORT_RUN_CANCEL_REASONS } from "./constants/import-run-cancel-reason.js";
 export type { ImportRunCancelReason } from "./constants/import-run-cancel-reason.js";
+export { HUB_TARGET_KINDS } from "./constants/hub-target-kind.js";
+export { HUB_TARGET_KIND_LABEL, manifestTargetKind, isOptionalTargetRefAbsent, agentTargetRefKey } from "./importer-target-ref.js";
+export type { HubTargetKind } from "./constants/hub-target-kind.js";
+export {
+  createOpenshiftTargetSchema,
+  updateOpenshiftTargetSchema,
+  testOpenshiftTargetSchema,
+  listOpenshiftTargetsQuerySchema,
+} from "./schemas/openshift-target.js";
+export type {
+  CreateOpenshiftTargetInput,
+  UpdateOpenshiftTargetInput,
+  TestOpenshiftTargetInput,
+  ListOpenshiftTargetsQuery,
+  OpenshiftTarget,
+} from "./schemas/openshift-target.js";
+export { listHubTargetsQuerySchema } from "./schemas/hub-target.js";
+export type { ListHubTargetsQuery, HubTarget } from "./schemas/hub-target.js";
 export { ERROR_CODES } from "./constants/error-codes.js";
 export type { ErrorCode } from "./constants/error-codes.js";
 export {

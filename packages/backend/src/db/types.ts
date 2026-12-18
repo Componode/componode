@@ -295,6 +295,8 @@ export interface ImportRunRow {
 
 export interface DockerTargetRow {
   id: string;
+  /** Spec 104: registry discriminator (HUB_TARGET_KINDS); defaults to DOCKER. */
+  kind: Generated<"DOCKER" | "OPENSHIFT">;
   targetId: string;
   label: string;
   description: string | null;
