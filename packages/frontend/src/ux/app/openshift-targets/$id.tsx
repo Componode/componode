@@ -66,7 +66,7 @@ export function UxOpenshiftTargetDetailPage() {
               onClick={() =>
                 testConfigId &&
                 test.mutate(testConfigId, {
-                  onSuccess: (r) => (r.ok ? toast.success("OpenShift cluster is reachable") : toast.error(`Test failed: ${r.error}`)),
+                  onSuccess: (r) => (r.ok ? toast.success("OpenShift cluster is reachable") : toast.error(`Test failed: ${r.message ?? r.error}`)),
                   onError: (e) => toast.error(errorMessage(e)),
                 })
               }

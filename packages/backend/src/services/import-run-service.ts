@@ -20,6 +20,9 @@ import {
   type Logger,
   type ManagedCheckDefinition,
   type Paginated,
+  HUB_TARGET_KIND_LABEL,
+  isOptionalTargetRefAbsent,
+  manifestTargetKind,
 } from "@componode/core";
 import { db } from "../db/connection.js";
 import { logger as appLogger } from "../plugins/logging.js";
@@ -1258,12 +1261,12 @@ async function worker(runId: string): Promise<void> {
       const targetId = (config.scope as Record<string, unknown> | null)?.[targetRefKey];
       // Spec 104: an optional reference (OpenShift) is an alternative to a
       // config-carried connection — absent means "no target", not an error.
-      const skip = manifest.targetRefOptional === true && (targetId === undefined || targetId === null);
+      const skip = isOptionalTargetRefAbsent(manifest, targetId);
       if (!skip) {
         if (typeof targetId !== "string" || !targetId) {
           throw Object.assign(new Error(`scope key "${targetRefKey}" must carry a targetId`), { code: "TARGET_RESOLUTION_FAILED" });
         }
-        resolvedTarget = (await resolveHubTargetProfile(targetId, undefined, manifest.targetKind ?? "DOCKER")).profile;
+        resolvedTarget = (await resolveHubTargetProfile(targetId, undefined, manifestTargetKind(manifest))).profile;
       }
     }
 
@@ -1687,12 +1690,13 @@ export async function startRun(
   const gateManifest = !agentId && config ? await getManifest(config.importerName) : null;
   const gateKey = gateManifest?.targetRefKey;
   const gateTargetId = gateKey ? (config?.scope as Record<string, unknown> | null)?.[gateKey] : undefined;
-  if (gateManifest && gateKey && !(gateManifest.targetRefOptional === true && (gateTargetId === undefined || gateTargetId === null))) {
+  if (gateManifest && gateKey && !isOptionalTargetRefAbsent(gateManifest, gateTargetId)) {
     const targetId = gateTargetId;
-    const kindLabel = (gateManifest.targetKind ?? "DOCKER") === "OPENSHIFT" ? "OpenShift" : "Docker";
+    const gateKind = manifestTargetKind(gateManifest);
+    const kindLabel = HUB_TARGET_KIND_LABEL[gateKind];
     try {
       if (typeof targetId !== "string") throw Object.assign(new Error(`${kindLabel} targetId is required`), { code: "TARGET_RESOLUTION_FAILED" });
-      await resolveHubTargetProfile(targetId, undefined, gateManifest.targetKind ?? "DOCKER");
+      await resolveHubTargetProfile(targetId, undefined, gateKind);
     } catch (e) {
       const code = (e as { code?: string }).code ?? "TARGET_RESOLUTION_FAILED";
       await updateRun(runId, { status: "FAILED", completedAt: new Date().toISOString(), currentPhase: "Failed", errorType: code, errorMessage: (e as Error).message });

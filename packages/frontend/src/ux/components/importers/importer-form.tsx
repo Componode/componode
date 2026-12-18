@@ -168,6 +168,7 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
   const targetOptional = Boolean(manifest?.targetRefOptional)
   const alternativeKey = targetOptional ? TARGET_ALTERNATIVE_KEY[importerName] : undefined
   const targetKind = manifest?.targetKind ?? "DOCKER"
+  const targetLabel = targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"
   const kindTargets = targetKind === "OPENSHIFT" ? openshiftTargets : dockerTargets
   const connectionMode: ConnectionMode =
     boundToAgent || !targetOptional
@@ -468,7 +469,7 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
       }
     } else {
       if (hubTargetPicker && !scopeValues[targetRefKey!]) {
-        fieldErrs[targetRefKey!] = `${targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"} target is required.`
+        fieldErrs[targetRefKey!] = `${targetLabel} target is required.`
       }
       if (targetOptional && !hubTargetPicker && alternativeKey) {
         const v = scopeValues[alternativeKey]
@@ -812,13 +813,13 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
               )}
               {hubTargetPicker && (
                 <Field data-invalid={scopeFieldErrors[targetRefKey!] ? true : undefined}>
-                  <FieldLabel htmlFor="i-target">{targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"} target <span className="text-destructive"> *</span></FieldLabel>
+                  <FieldLabel htmlFor="i-target">{targetLabel} target <span className="text-destructive"> *</span></FieldLabel>
                   <Select
                     value={typeof scopeValues[targetRefKey!] === "string" ? String(scopeValues[targetRefKey!]) : ""}
                     onValueChange={(v) => setScopeValue(targetRefKey!, v)}
                   >
                     <SelectTrigger id="i-target" className="w-full" aria-invalid={scopeFieldErrors[targetRefKey!] ? true : undefined}>
-                      <SelectValue placeholder={`Select ${targetKind === "OPENSHIFT" ? "an OpenShift" : "a Docker"} target`} />
+                      <SelectValue placeholder={`Select ${targetKind === "OPENSHIFT" ? "an" : "a"} ${targetLabel} target`} />
                     </SelectTrigger>
                     <SelectContent>
                       {kindTargets
@@ -831,7 +832,7 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
                     </SelectContent>
                   </Select>
                   <FieldDescription>
-                    Hub-managed access route. Manage targets under Administration → {targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"} targets.
+                    Hub-managed access route. Manage targets under Administration → {targetLabel} targets.
                   </FieldDescription>
                   {scopeFieldErrors[targetRefKey!] && <FieldError>{scopeFieldErrors[targetRefKey!]}</FieldError>}
                 </Field>

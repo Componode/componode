@@ -18,6 +18,7 @@ import {
   type SecretRefMap,
   type SourceIdentityPayload,
   isDeclaredEdgesEnabled,
+  agentTargetRefKey,
 } from "@componode/core";
 import { db } from "../db/connection.js";
 import { toJsonb } from "../db/json.js";
@@ -1154,7 +1155,7 @@ export function createDbRemoteRunStore(): RemoteRunStore {
         .map((d) => d.key);
       // Spec 104: an OPTIONAL target reference is a Hub-registry alternative;
       // an Agent never uses the Hub registry, so it declares no target need.
-      const targetRefKey = manifest.targetRefOptional ? null : (manifest.targetRefKey ?? null);
+      const targetRefKey = agentTargetRefKey(manifest);
       const missingTarget =
         targetRefKey !== null &&
         (typeof config.scope[targetRefKey] !== "string" ||

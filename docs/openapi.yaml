@@ -3971,6 +3971,7 @@ paths:
                 properties:
                   ok: { type: boolean }
                   error: { type: string }
+                  message: { type: string, description: "Plain-language hint, for example that a Hub configuration selecting the target is needed" }
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }

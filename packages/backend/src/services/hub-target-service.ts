@@ -23,11 +23,13 @@ interface KindSpec {
   label: string;
   importerName: string;
   entityType: string;
+  /** The test needs a Hub config that selects the target (it supplies the credentials). */
+  testRequiresConfig: boolean;
 }
 
 export const KINDS: Record<HubTargetKind, KindSpec> = {
-  DOCKER: { label: "Docker", importerName: "docker", entityType: "docker_target" },
-  OPENSHIFT: { label: "OpenShift", importerName: "openshift", entityType: "openshift_target" },
+  DOCKER: { label: "Docker", importerName: "docker", entityType: "docker_target", testRequiresConfig: false },
+  OPENSHIFT: { label: "OpenShift", importerName: "openshift", entityType: "openshift_target", testRequiresConfig: true },
 };
 
 export interface ListQuery {
@@ -82,12 +84,15 @@ export async function resolveHubTargetProfile(
   executor: Executor = db,
 ) {
   const label = KINDS[kind].label;
-  const row = await executor
+  let query = executor
     .selectFrom("docker_targets")
     .selectAll()
     .where("targetId", "=", targetId)
-    .where("kind", "=", kind)
-    .executeTakeFirst();
+    .where("kind", "=", kind);
+  // Inside a save transaction, share-lock the target so a concurrent delete
+  // waits for the saving config and then sees it as a reference (SC-007).
+  if (executor !== db) query = query.forShare();
+  const row = await query.executeTakeFirst();
   if (!row) throw err(404, "TARGET_NOT_FOUND", `${label} target not found: ${targetId}`);
   if (!row.enabled) throw err(409, "TARGET_DISABLED", `${label} target "${row.label}" is disabled`);
   try {
@@ -228,8 +233,8 @@ export async function setTargetEnabled(kind: HubTargetKind, id: string, enabled:
 }
 
 /** Number of importer configurations that select this target. */
-export async function countTargetUsage(kind: HubTargetKind, targetId: string): Promise<number> {
-  const row = await db
+export async function countTargetUsage(kind: HubTargetKind, targetId: string, executor: Executor = db): Promise<number> {
+  const row = await executor
     .selectFrom("importer_configs")
     .select((eb) => eb.fn.countAll<string>().as("n"))
     .where("importerName", "=", KINDS[kind].importerName)
@@ -242,10 +247,13 @@ export async function deleteTarget(kind: HubTargetKind, id: string, actor: Actor
   const spec = KINDS[kind];
   const existing = await getTarget(kind, id);
   if (!existing) return null;
-  if ((await countTargetUsage(kind, existing.targetId)) > 0) {
-    throw err(409, "TARGET_IN_USE", `${spec.label} target "${existing.targetId}" is referenced by an importer config`);
-  }
   await db.transaction().execute(async (trx) => {
+    // Lock the row, then count references: a config being saved holds a share
+    // lock on it, so the count cannot miss an in-flight reference (SC-007).
+    await trx.selectFrom("docker_targets").select("id").where("id", "=", id).forUpdate().executeTakeFirst();
+    if ((await countTargetUsage(kind, existing.targetId, trx)) > 0) {
+      throw err(409, "TARGET_IN_USE", `${spec.label} target "${existing.targetId}" is referenced by an importer config`);
+    }
     await trx.deleteFrom("docker_targets").where("id", "=", id).execute();
     await writeEntityChange(
       {
@@ -270,24 +278,25 @@ export async function testTarget(kind: HubTargetKind, id: string, input: { confi
     .where("kind", "=", kind)
     .executeTakeFirst();
   if (!row) throw err(404, "TARGET_NOT_FOUND", `${spec.label} target not found`);
-  const finish = async (ok: boolean, error?: string) => {
+  const finish = async (ok: boolean, error?: string, message?: string) => {
     await writeEntityChange(
       { entityType: spec.entityType, entityId: id, action: "tested", changes: { targetId: row.targetId, label: row.label, ok, ...(error ? { error } : {}) }, actor },
     );
-    return { ok, ...(error ? { error } : {}) };
+    return { ok, ...(error ? { error } : {}), ...(message ? { message } : {}) };
   };
   if (!row.enabled) return finish(false, "TARGET_DISABLED");
   const profile = await validateProfile(kind, row.profile);
   const keys = profileSecretKeys(profile);
-  // OpenShift always needs a config: its ServiceAccount token is a config credential.
-  const needsConfig = kind === "OPENSHIFT" || keys.length > 0;
+  // Some kinds always need a config: the OpenShift ServiceAccount token is a config credential.
+  const needsConfig = spec.testRequiresConfig || keys.length > 0;
+  const configHint = `Pick a Hub importer configuration that selects this ${spec.label} target — it supplies the credentials for the test.`;
   let scope: Profile = { targetId: row.targetId };
   let credentialIds: string[] = [];
   if (needsConfig) {
-    if (!input.configId) return finish(false, kind === "OPENSHIFT" ? "TARGET_RESOLUTION_FAILED" : "CREDENTIAL_MISSING_KEY");
+    if (!input.configId) return finish(false, spec.testRequiresConfig ? "TARGET_RESOLUTION_FAILED" : "CREDENTIAL_MISSING_KEY", configHint);
     const cfg = await db.selectFrom("importer_configs").selectAll().where("id", "=", input.configId).executeTakeFirst();
     if (!cfg || cfg.importerName !== spec.importerName || cfg.agentId !== null || cfg.scope?.targetId !== row.targetId) {
-      return finish(false, "TARGET_RESOLUTION_FAILED");
+      return finish(false, "TARGET_RESOLUTION_FAILED", configHint);
     }
     scope = cfg.scope;
     credentialIds = (await db.selectFrom("importer_config_credentials").select("credentialId").where("configId", "=", cfg.id).execute()).map((r) => r.credentialId);

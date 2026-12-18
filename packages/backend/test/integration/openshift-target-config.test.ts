@@ -169,6 +169,22 @@ describe("OpenShift configs selecting a Hub target (spec 104)", () => {
     });
   });
 
+  describe("delete versus save race (SC-007)", () => {
+    it("never leaves a configuration pointing at a deleted target", async () => {
+      for (let i = 0; i < 3; i++) {
+        const t = await createTarget({ targetId: `race-${i}` });
+        const credentialIds = [await createCredential()];
+        const [del, cfg] = await Promise.all([
+          app.inject({ method: "DELETE", url: `/api/v1/openshift-targets/${t.id}`, ...authed() }),
+          createConfig({ targetId: `race-${i}` }, { credentialIds }),
+        ]);
+        // Exactly one side wins: a saved config blocks the delete, or the delete makes the save fail.
+        expect(del.statusCode === 204 && cfg.statusCode < 300).toBe(false);
+        if (cfg.statusCode < 300) expect(del.statusCode).toBe(409);
+      }
+    });
+  });
+
   describe("regression: kinds stay separate (US5)", () => {
     it("a Docker config cannot select an OpenShift target", async () => {
       await createTarget({ targetId: "os-only" });
@@ -261,7 +277,7 @@ describe("OpenShift configs selecting a Hub target (spec 104)", () => {
       const t = await createTarget();
       const other = (await createConfig({ endpoint: EP }, { credentialIds: [await createCredential()] })).json().config;
       expect((await post(`/api/v1/openshift-targets/${t.id}/test`, { configId: other.id })).json())
-        .toMatchObject({ ok: false, error: "TARGET_RESOLUTION_FAILED" });
+        .toMatchObject({ ok: false, error: "TARGET_RESOLUTION_FAILED", message: expect.stringContaining("configuration that selects this OpenShift target") });
       expect((await post(`/api/v1/openshift-targets/${t.id}/test`, {})).statusCode).toBe(400);
       await post(`/api/v1/openshift-targets/${t.id}/disable`);
       const cfgId = other.id;

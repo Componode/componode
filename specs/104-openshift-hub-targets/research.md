@@ -47,6 +47,5 @@ Ratified in: ADR-122 (Docker Hub targets), ADR-138 Amendment 1 (config-carried c
 
 ## R11 — Code-review round 1 dispositions
 - FR-006 "narrow by kind": satisfied by per-kind endpoints (`/docker-targets`, `/openshift-targets`) plus a kind switch between the two list screens; no combined list or `kind` query parameter is shipped (a combined view can be added later without contract changes).
-- Test on a target no configuration references: the API requires `configId`; the UI disables Test with an explanatory placeholder; a non-matching `configId` yields `TARGET_RESOLUTION_FAILED`.
-- SC-007 race (config saved concurrently with a delete): matches the Docker precedent; run-time dispatch fails with `TARGET_NOT_FOUND` rather than connecting.
-- Duplicated-helper and facade smells (route/schema near-copies, repeated optional-reference guard) are accepted judgement calls; consolidating them is a follow-up refactor, not part of this spec.
+- Fixed after review: the test result now carries a plain-language `message` when a Hub configuration is needed (`TARGET_RESOLUTION_FAILED`/`CREDENTIAL_MISSING_KEY` keep their codes); SC-007 race closed — config saves share-lock the target row, delete locks it and counts references inside the same transaction (regression test added); optional-reference guards consolidated into core helpers (`manifestTargetKind`, `isOptionalTargetRefAbsent`, `agentTargetRefKey`, `HUB_TARGET_KIND_LABEL`); `KindSpec.testRequiresConfig` replaces the inline kind branch; neutral `hubTargetIdSchema` (the Docker name remains as an alias).
+- Accepted: route/schema/page near-copies per kind and the `resolveHubTargetProfile` argument order in the Docker facade (kept so existing module mocks keep working) — consolidating them is a follow-up refactor.

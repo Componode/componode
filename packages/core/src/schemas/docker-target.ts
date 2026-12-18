@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { listParamsBaseSchema } from "./list-params.js";
 
-export const dockerTargetIdSchema = z.string().trim().min(1).max(200);
+export const hubTargetIdSchema = z.string().trim().min(1).max(200);
+/** @deprecated use `hubTargetIdSchema` (the selector namespace is shared by every target kind). */
+export const dockerTargetIdSchema = hubTargetIdSchema;
 
 export const createDockerTargetSchema = z.object({
   targetId: dockerTargetIdSchema,

@@ -95,7 +95,7 @@ export function useTestOpenshiftTarget(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (configId: string) =>
-      api<{ ok: boolean; error?: string }>(`/openshift-targets/${id}/test`, { method: "POST", body: JSON.stringify({ configId }) }),
+      api<{ ok: boolean; error?: string; message?: string }>(`/openshift-targets/${id}/test`, { method: "POST", body: JSON.stringify({ configId }) }),
     onSuccess: () => invalidate(qc),
   });
 }

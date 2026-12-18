@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { listParamsBaseSchema } from "./list-params.js";
-import { dockerTargetIdSchema } from "./docker-target.js";
+import { hubTargetIdSchema } from "./docker-target.js";
 
 // Spec 104 / ADR-122 Amendment 2: OpenShift Hub-managed targets. The profile
 // is validated by the importer's `targetProfileSchema` (strict `{ endpoint }`);
 // the envelope is deliberately loose here, exactly like Docker.
 export const createOpenshiftTargetSchema = z
   .object({
-    targetId: dockerTargetIdSchema,
+    targetId: hubTargetIdSchema,
     label: z.string().trim().min(1).max(100),
     description: z.string().trim().max(1000).optional(),
     profile: z.record(z.string(), z.unknown()),
