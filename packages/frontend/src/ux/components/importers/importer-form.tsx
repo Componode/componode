@@ -7,7 +7,7 @@ import {
 } from "@/api/hooks/importers"
 import { apiFetch, fieldErrors, type ApiError } from "@/api/client"
 import type { Credential, DockerTarget, ImporterConfig, ImporterManifest, OpenshiftTarget } from "@/api/types"
-import type { ImportAgent } from "@componode/core"
+import { OPENSHIFT_IMPORTER_NAME, typedOpenshiftEndpoint, type ImportAgent } from "@componode/core"
 import { FormPage, FormSection } from "@/ux/components/forms/form-shell"
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header"
 import { Alert, AlertDescription, AlertTitle } from "@/ux/components/ui/alert"
@@ -175,10 +175,12 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
   // Spec 105: with the workspace policy on, a Hub-run OpenShift config may only
   // select a target. A config that already carries a typed address is
   // grandfathered: it keeps the address option so unrelated edits still save.
-  const policyActive = requireOpenshiftTarget && importerName === "openshift" && targetOptional && !boundToAgent
-  const hasTypedAddress = Boolean(
-    config && config.importerName === "openshift" && config.agentId == null && (config.scope as Record<string, unknown> | null)?.endpoint,
-  )
+  const policyActive = requireOpenshiftTarget && importerName === OPENSHIFT_IMPORTER_NAME && targetOptional && !boundToAgent
+  const hasTypedAddress =
+    config !== undefined &&
+    config.importerName === OPENSHIFT_IMPORTER_NAME &&
+    config.agentId == null &&
+    typedOpenshiftEndpoint(config.scope as Record<string, unknown> | null) !== null
   const targetOnly = policyActive && !hasTypedAddress
   const connectionMode: ConnectionMode =
     boundToAgent || !targetOptional
@@ -186,13 +188,13 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
       : targetOnly
         ? "target"
         : (connectionChoice ??
-        (config
-          ? config.scope && (config.scope as Record<string, unknown>).targetId
-            ? "target"
-            : "address"
-          : kindTargets.some((t) => t.enabled)
-            ? "target"
-            : "address"))
+          (config
+            ? config.scope && (config.scope as Record<string, unknown>).targetId
+              ? "target"
+              : "address"
+            : kindTargets.some((t) => t.enabled)
+              ? "target"
+              : "address"))
   const hubTargetPicker = Boolean(targetRefKey) && !boundToAgent && (!targetOptional || connectionMode === "target")
   const renderedScopeFields = scopeFields.filter(
     (f) =>

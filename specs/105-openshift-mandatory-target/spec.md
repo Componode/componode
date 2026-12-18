@@ -158,7 +158,7 @@ entries and no change to existing configurations.
 
 **Documentation and contract**
 
-- **FR-015**: The API contract, the OpenShift importer guide (including the migration path from typed addresses to targets), the credentials/deployment guidance, ADR-138 and ADR-122 amendments with back-pointers, and the roadmap MUST be updated in the same change.
+- **FR-015**: The API contract, the OpenShift importer guide (including the migration path from typed addresses to targets), the credentials/deployment guidance, ADR-138 Amendment 10 with back-pointers (ADR-071, ADR-138 Amendment 9), and the roadmap MUST be updated in the same change.
 
 ### Key Entities
 

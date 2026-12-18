@@ -38,7 +38,7 @@ import {
 } from "./url-check-service.js";
 import { assertHubDockerConfig } from "./docker-target-service.js";
 import { assertHubOpenshiftConfig } from "./openshift-target-service.js";
-import { assertOpenshiftTargetPolicy } from "./openshift-policy-service.js";
+import { assertOpenshiftTargetPolicy, toOpenshiftConnection } from "./openshift-policy-service.js";
 
 function assertValidSchedule(schedule: string | null | undefined): void {
   if (!schedule) return;
@@ -448,7 +448,7 @@ export async function createImporterConfig(
     }
     // Spec 105: workspace policy — a new Hub-run OpenShift config must select a target.
     await assertOpenshiftTargetPolicy(
-      { importerName: input.importerName, after: { agentId: input.agentId ?? null, scope: input.scope } },
+      { importerName: input.importerName, after: toOpenshiftConnection(input) },
       trx,
     );
 
@@ -590,11 +590,8 @@ export async function updateImporterConfig(
     await assertOpenshiftTargetPolicy(
       {
         importerName,
-        before:
-          existing.importerName === "openshift"
-            ? { agentId: existing.agentId ?? null, scope: existing.scope as Record<string, unknown> | null }
-            : null,
-        after: { agentId: effectiveAgentId, scope: scope as Record<string, unknown> | null },
+        before: existing.importerName === "openshift" ? toOpenshiftConnection(existing) : null,
+        after: toOpenshiftConnection({ agentId: effectiveAgentId, scope }),
       },
       trx,
     );

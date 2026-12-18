@@ -1,3 +1,4 @@
+import { typedOpenshiftEndpoint } from "@componode/core";
 import type { ImporterConfig } from "@/ux/lib/view-types";
 
 /**
@@ -10,8 +11,7 @@ export function isNonCompliantOpenshift(
   requireOpenshiftTarget: boolean,
 ): boolean {
   if (!requireOpenshiftTarget || importer.importerName !== "OPENSHIFT" || importer.agent) return false;
-  const endpoint = (importer.scope as Record<string, unknown> | null)?.endpoint;
-  return typeof endpoint === "string" && endpoint !== "";
+  return typedOpenshiftEndpoint(importer.scope) !== null;
 }
 
 export const NON_COMPLIANT_LABEL = "Typed address — not allowed by workspace policy";

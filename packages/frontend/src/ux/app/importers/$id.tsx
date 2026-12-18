@@ -13,6 +13,8 @@ import { mapImporterConfig, mapImportRun } from "@/api/mappers/operations";
 import { useLeafCrumb } from "@/ux/components/app/app-header";
 import { ImporterDetail } from "@/ux/components/importers/importer-detail";
 import { useImporterPolicy } from "@/api/hooks/settings";
+import { useSession } from "@/api/hooks/auth";
+import { canAccess } from "@/ux/lib/nav";
 import { isNonCompliantOpenshift } from "@/ux/lib/importer-policy";
 import { PageContainer } from "@/ux/components/patterns/page-header";
 import { ErrorState, ForbiddenState, NotFoundState, TableSkeleton } from "@/ux/components/patterns/states";
@@ -31,7 +33,9 @@ const RUNS_FILTERS: { [K in ImporterRunsFilterKey]: ListFilterConfig } = {
 };
 
 export function UxImporterDetailPage() {
-  const policy = useImporterPolicy();
+  const session = useSession();
+  // Spec 105: the policy read is admin-only; other roles skip it (no 403 toast).
+  const policy = useImporterPolicy(canAccess(session.data?.role ?? "VIEWER", "ADMIN"));
   const { id } = useParams<{ id: string }>();
   const config = useImporterConfig(id ?? null);
   // Server-paginated run history — state lives in the URL (spec 068).

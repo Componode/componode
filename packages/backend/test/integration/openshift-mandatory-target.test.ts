@@ -200,6 +200,61 @@ describe("mandatory Hub-managed OpenShift target setting (spec 105)", () => {
     expect(toHub.json().code).toBe("TARGET_REQUIRED");
   });
 
+  it("accepts an Agent to Hub switch that selects a target", async () => {
+    const agentId = await insertAgent();
+    await createTarget();
+    await enable();
+    const amCred = await post("/api/v1/credentials", { kind: "AGENT_MANAGED", label: "am2", secretRefMap: { token: { env: "OS_TOKEN" } } });
+    const agentCfg = await createConfig({ endpoint: EP }, { agentId, credentialIds: [amCred.json().credential.id] });
+    expect(agentCfg.statusCode, JSON.stringify(agentCfg.json())).toBe(201);
+    const cred = await createCredential();
+    const toHub = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/importer-configs/${agentCfg.json().config.id}`,
+      ...authed({ agentId: null, scope: { targetId: "prod" }, secretRefs: [], credentialIds: [cred] }),
+    });
+    expect(toHub.statusCode, JSON.stringify(toHub.json())).toBe(200);
+  });
+
+  it("keeps an update that omits scope working for a grandfathered config", async () => {
+    const cred = await createCredential();
+    const cfg = (await createConfig({ endpoint: EP }, { credentialIds: [cred] })).json().config;
+    await enable();
+    const noScope = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ schedule: "0 */6 * * *" }) });
+    expect(noScope.statusCode, JSON.stringify(noScope.json())).toBe(200);
+  });
+
+  it("treats a trailing-slash variant of the stored address as a changed connection", async () => {
+    const cred = await createCredential();
+    const cfg = (await createConfig({ endpoint: EP }, { credentialIds: [cred] })).json().config;
+    await enable();
+    const variant = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ scope: { endpoint: `${EP}/` } }) });
+    expect(variant.statusCode).toBe(400);
+    expect(variant.json().code).toBe("TARGET_REQUIRED");
+  });
+
+  it("evaluates a save against the committed setting under concurrent toggles", async () => {
+    const cred = await createCredential();
+    await createTarget();
+    // Toggle the setting repeatedly while saves race: every save must either
+    // succeed (policy off at its commit point) or be refused with TARGET_REQUIRED,
+    // never fail with another error, and every audit row must be coherent.
+    const toggles = Array.from({ length: 6 }, (_, i) => patchSettings({ requireOpenshiftTarget: i % 2 === 0 }));
+    const saves = Array.from({ length: 6 }, () => createConfig({ endpoint: EP }, { credentialIds: [cred] }));
+    const results = await Promise.all([...toggles, ...saves]);
+    for (const r of results.slice(6)) {
+      const body = r.json();
+      expect([201, 400], JSON.stringify(body)).toContain(r.statusCode);
+      if (r.statusCode === 400) expect(body.code).toBe("TARGET_REQUIRED");
+    }
+    for (const r of results.slice(0, 6)) expect(r.statusCode).toBe(200);
+    const rows = await testDb!.db.selectFrom("entity_changes").select("changes").where("entityType", "=", "settings").execute();
+    for (const row of rows) {
+      const c = row.changes as Record<string, unknown>;
+      if ("requireOpenshiftTarget" in c) expect(typeof c.requireOpenshiftTargetPrevious).toBe("boolean");
+    }
+  });
+
   it("does not affect other importers", async () => {
     await enable();
     const res = await post("/api/v1/importer-configs", { importerName: "docker", label: "d", scope: {} });

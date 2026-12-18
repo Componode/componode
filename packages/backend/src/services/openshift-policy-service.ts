@@ -1,4 +1,5 @@
 import { sql, type Kysely, type Transaction } from "kysely";
+import { OPENSHIFT_IMPORTER_NAME, typedOpenshiftEndpoint } from "@componode/core";
 import { db } from "../db/connection.js";
 import type { DB } from "../db/types.js";
 
@@ -26,7 +27,7 @@ export async function countNonCompliantOpenshiftConfigs(executor: Executor = db)
   const row = await executor
     .selectFrom("importer_configs")
     .select((eb) => eb.fn.countAll<string>().as("n"))
-    .where("importerName", "=", "openshift")
+    .where("importerName", "=", OPENSHIFT_IMPORTER_NAME)
     .where("agentId", "is", null)
     .where(sql`"importer_configs"."scope" ->> 'endpoint'`, "is not", null)
     .where(sql`"importer_configs"."scope" ->> 'endpoint'`, "<>", "")
@@ -39,6 +40,11 @@ export interface OpenshiftConnection {
   scope: Record<string, unknown> | null | undefined;
 }
 
+/** Normalises a config row (or create input) into the connection the policy inspects. */
+export function toOpenshiftConnection(row: { agentId?: string | null; scope?: unknown }): OpenshiftConnection {
+  return { agentId: row.agentId ?? null, scope: (row.scope ?? null) as Record<string, unknown> | null };
+}
+
 /**
  * Save-time policy check (contracts/importer-config-enforcement.md). Applies
  * to Hub-run OpenShift configs only. With the setting on, a typed endpoint is
@@ -49,12 +55,12 @@ export async function assertOpenshiftTargetPolicy(
   input: { importerName: string; before?: OpenshiftConnection | null; after: OpenshiftConnection },
   executor: Executor = db,
 ): Promise<void> {
-  if (input.importerName !== "openshift" || input.after.agentId) return;
-  const endpoint = input.after.scope?.endpoint;
-  if (typeof endpoint !== "string" || endpoint === "") return; // a target (or nothing) is compliant
+  if (input.importerName !== OPENSHIFT_IMPORTER_NAME || input.after.agentId) return;
+  const endpoint = typedOpenshiftEndpoint(input.after.scope);
+  if (endpoint === null) return; // a target (or nothing) is compliant
   if (!(await getRequireOpenshiftTarget(executor))) return;
   const before = input.before;
-  const unchanged = Boolean(before && !before.agentId && before.scope?.endpoint === endpoint);
+  const unchanged = Boolean(before && !before.agentId && typedOpenshiftEndpoint(before.scope) === endpoint);
   if (unchanged) return;
   throw Object.assign(
     new Error("This workspace requires a registered Hub-managed OpenShift target; select a target instead of typing the cluster address"),

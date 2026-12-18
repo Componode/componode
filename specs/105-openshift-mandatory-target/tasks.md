@@ -78,3 +78,13 @@ MVP = Phases 1–3 (setting + enforcement + policy read). Then US2 (form), US3 (
 - [x] T026 code-review: spec (MEDIUM) Warn on the workspace settings page when the policy is on and no enabled OpenShift target exists, with a unit test (`packages/frontend/src/ux/app/settings/workspace.tsx`)
 - [x] T027 code-review: standards Read the audit "previous" value inside the save transaction before the upsert (`packages/backend/src/services/settings-service.ts`)
 - [x] T028 code-review: spec (LOW) Count only non-empty typed endpoints so the derived count matches the save check and UI flag (`packages/backend/src/services/openshift-policy-service.ts`)
+
+## Phase 6: Review (round 2)
+
+- [x] T029 code-review: standards (judgement) Define "typed OpenShift address" once in core (`typedOpenshiftEndpoint`, `OPENSHIFT_IMPORTER_NAME`) and use it in the policy service, importer form and UI flag helper
+- [x] T030 code-review: standards (judgement) Add `toOpenshiftConnection` in the policy service so the config service stops hand-building before/after shapes
+- [x] T031 code-review: standards Re-indent the `workspace.tsx` fragment and the `connectionMode` ternary; group imports
+- [x] T032 code-review: spec (LOW) Hold the new/edit importer form on a skeleton while the policy loads, falling back to unrestricted when the read fails, with a page test
+- [x] T033 code-review: spec (LOW) Add tests: Agent to Hub switch with a target, update omitting scope, trailing-slash address change, concurrent toggles, and the core predicate
+- [x] T034 code-review: spec (LOW) Reconcile FR-015 with research R7: ADR-138 Amendment 10 + back-pointers, no ADR-122 change (spec.md)
+- [x] T035 code-review: standards (judgement) Gate the admin-only policy read on the admin role (no 403 toast for editors/viewers), skip the loading guard when disabled, and tidy the repeated setting guard in workspace.tsx
