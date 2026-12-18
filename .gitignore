@@ -46,6 +46,7 @@ __pycache__/
 # Uncomment if you want to exclude .devin/ from git:
 # .devin/credentials/
 .devin/sec-review/
+.devin/sec-review_OLD/.work*/
 .devinsec-review.*
 
 # Playwright CLI output (may contain credentials)
