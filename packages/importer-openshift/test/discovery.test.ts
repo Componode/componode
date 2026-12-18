@@ -231,3 +231,60 @@ describe("Discovery — 404 only means 'not served' for OpenShift-specific group
     },
   );
 });
+
+describe("Discovery — Operators, ImageStreams and BuildConfigs (spec 102)", () => {
+  it("lists Subscriptions once and GETs each installed CSV by name", async () => {
+    const reader = stub({
+      "/subscriptions": [
+        { metadata: { name: "a", namespace: "ops" }, spec: { name: "pg" }, status: { installedCSV: "pg.v1" } },
+        { metadata: { name: "b", namespace: "ops" }, spec: { name: "pg2" }, status: { installedCSV: "pg.v1" } },
+        { metadata: { name: "c", namespace: "ops" }, spec: { name: "none" }, status: {} },
+      ],
+      "/namespaces/ops/clusterserviceversions/pg.v1": { spec: { version: "1.0.0" } },
+    });
+    const { subscriptions, installed } = await new Discovery(reader).listOperators();
+    expect(subscriptions).toHaveLength(3);
+    expect([...installed.keys()]).toEqual(["ops/pg.v1"]);
+    expect(reader.paths.filter((p) => p.includes("clusterserviceversions"))).toHaveLength(1);
+  });
+
+  it("treats a missing OLM group as empty with a marker, and a missing CSV as absent", async () => {
+    const d = new Discovery(stub({}));
+    expect((await d.listOperators()).subscriptions).toEqual([]);
+    expect(d.capabilities.operators?.status).toBe("UNAVAILABLE");
+    const d2 = new Discovery(
+      stub({ "/subscriptions": [{ metadata: { namespace: "ops" }, status: { installedCSV: "x" } }] }),
+    );
+    expect((await d2.listOperators()).installed.size).toBe(0);
+  });
+
+  it("fails the run on a forbidden Subscriptions list or CSV read", async () => {
+    await expect(new Discovery(stub({ "/subscriptions": forbidden("subscriptions") })).listOperators()).rejects.toThrow(
+      /forbidden: cannot list subscriptions/,
+    );
+    await expect(
+      new Discovery(
+        stub({
+          "/subscriptions": [{ metadata: { namespace: "ops" }, status: { installedCSV: "x" } }],
+          "/clusterserviceversions/x": forbidden("clusterserviceversions"),
+        }),
+      ).listOperators(),
+    ).rejects.toThrow(/forbidden/);
+  });
+
+  it("requests ImageStreams and BuildConfigs only when asked, 404 → empty + marker, 403 → fails", async () => {
+    const reader = stub(allEmpty);
+    await new Discovery(reader).listProjectResources("shop");
+    expect(reader.paths.some((p) => p.includes("imagestreams") || p.includes("buildconfigs"))).toBe(false);
+
+    const d = new Discovery(stub(allEmpty));
+    const res = await d.listProjectResources("shop", true);
+    expect(res.imageStreams).toEqual([]);
+    expect(res.buildConfigs).toEqual([]);
+    expect(d.capabilities.imageStreams?.status).toBe("UNAVAILABLE");
+
+    await expect(
+      new Discovery(stub({ ...allEmpty, "/imagestreams": forbidden("imagestreams") })).listProjectResources("shop", true),
+    ).rejects.toThrow(/forbidden: cannot list imagestreams in shop/);
+  });
+});

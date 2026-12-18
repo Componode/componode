@@ -718,6 +718,19 @@ file tracks shipped and upcoming work — update it when a spec completes.
   alters a prior record. Core gains an offline summarizer, nullable trust, and
   report-only `CERTIFICATE` assets.
 
+- `102-openshift-operators-imagestreams-builds` — `importer-openshift` imports
+  OpenShift Operators, ImageStreams and BuildConfigs behind the opt-in
+  `importPlatformObjects` (ADR-138 Amendment 7): one Operator Component per OLM
+  Subscription (installed version and phase from its ClusterServiceVersion), one
+  ImageStream per tracked image set (tags, sources, digests) and one BuildConfig
+  per build definition (strategy, trigger types, input/output ImageStream, Git
+  source with credentials removed). Workloads record their managing Operator
+  (from ClusterServiceVersion owner references) and the same-Project ImageStream
+  whose recorded digest a live pod runs; with `importDeclaredEdges` these become
+  `DEPENDS_ON` edges. Needs three extra read-only ClusterRole groups; Secrets,
+  build logs and individual Builds are never read. No backend or frontend
+  change.
+
 - `101-openshift-storage-placement-topology` — `importer-openshift` reports the
   remaining two observed-topology relations under the existing
   `importObservedTopology` opt-in (ADR-136 Amendment 4, ADR-138 Amendment 6):
@@ -746,8 +759,7 @@ Next steps, in order (full gap entries in
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
-3. **OpenShift follow-ups** (from ADR-138) — each its own spec: Operators /
-   ImageStreams / BuildConfigs,
+3. **OpenShift follow-ups** (from ADR-138) — each its own spec:
    Hub-managed OpenShift targets, and an explicit registry
    credential for private-registry image SBOMs (ADR-138 Amendment 3).
 

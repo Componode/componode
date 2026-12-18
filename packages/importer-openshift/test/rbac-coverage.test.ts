@@ -55,7 +55,7 @@ function classify(path: string): Req {
 const granted = (rules: Rule[], r: Req) =>
   rules.some((rule) => rule.apiGroups.includes(r.group) && rule.resources.includes(r.resource) && rule.verbs.includes(r.verb));
 
-const SENSITIVE = ["secrets", "configmaps", "serviceaccounts", "imagestreams", "imagestreamtags", "buildconfigs", "builds", "*"];
+const SENSITIVE = ["secrets", "configmaps", "serviceaccounts", "imagestreamtags", "builds", "*"];
 
 describe("documented ClusterRole (docs/importers/openshift.md)", () => {
   it("grants only get/list and nothing sensitive", () => {
@@ -131,4 +131,38 @@ describe("documented ClusterRole (docs/importers/openshift.md)", () => {
     }
   });
 
+
+  it("covers every request a platform-objects run makes with the three extra groups (spec 102)", async () => {
+    const { reader } = await runDetailed(
+      baseReplies({
+        "/apis/operators.coreos.com/v1alpha1/subscriptions": [
+          { metadata: { name: "s", namespace: "shop" }, spec: { name: "pg" }, status: { installedCSV: "pg.v1" } },
+        ],
+        "/namespaces/shop/clusterserviceversions/pg.v1": { status: { phase: "Succeeded" } },
+        "/namespaces/shop/imagestreams": [{ metadata: { name: "app" } }],
+        "/namespaces/shop/buildconfigs": [{ metadata: { name: "bc" }, spec: {} }],
+      }),
+      { importPlatformObjects: true },
+      {},
+    );
+    const rules = documentedRules();
+    const requests = reader.paths.map(classify);
+    const seen = new Set(requests.map((r) => `${r.group}/${r.resource}/${r.verb}`));
+    for (const k of [
+      "operators.coreos.com/subscriptions/list",
+      "operators.coreos.com/clusterserviceversions/get",
+      "image.openshift.io/imagestreams/list",
+      "build.openshift.io/buildconfigs/list",
+    ]) expect(seen.has(k), k).toBe(true);
+    for (const req of requests) {
+      expect(SENSITIVE).not.toContain(req.resource);
+      expect(granted(rules, req), `${req.verb} ${req.group || "core"}/${req.resource} must be granted`).toBe(true);
+    }
+  });
+
+  it("makes no operators, image or build request unless importPlatformObjects is on (spec 102)", async () => {
+    const { reader } = await runDetailed(baseReplies(), { includePodImageSbom: true, importObservedTopology: true }, {});
+    const groups = new Set(reader.paths.map(classify).map((r) => r.group));
+    for (const g of ["operators.coreos.com", "image.openshift.io", "build.openshift.io"]) expect(groups.has(g)).toBe(false);
+  });
 });

@@ -110,13 +110,21 @@ export const openshiftConfigBase = z
       .describe(
         "Record the public certificate each Route declares as a Certificate Component and flag when it changes. Reads only the Route resources already listed: it never reads private keys or Secrets and never connects to the Route's host. Routes that use the router's default certificate or passthrough have none to track.",
       ),
+    // Spec 102 / ADR-138 Amendment 7 - Operators, ImageStreams and BuildConfigs.
+    // Adds read-only get/list on three more API groups, so it is opt-in.
+    importPlatformObjects: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Import OpenShift Operators (from Subscriptions), ImageStreams and BuildConfigs, and record which Operator manages a workload and which ImageStream its image came from. Needs read access to the operators.coreos.com, image.openshift.io and build.openshift.io API groups, plus pods and their controllers (replicasets, replicationcontrollers, jobs) to link workloads to ImageStreams. Never reads Secrets, build logs or individual Builds.",
+      ),
   })
   .strict();
 
 export const openshiftConfigSchema = openshiftConfigBase.refine(
-  (c) => !c.importDeclaredEdges || c.includePodImageSbom || c.trackRouteCertificates,
+  (c) => !c.importDeclaredEdges || c.includePodImageSbom || c.trackRouteCertificates || c.importPlatformObjects,
   {
-    message: "Declared-edge import requires the pod-image SBOM inventory or Route certificate tracking",
+    message: "Declared-edge import requires the pod-image SBOM inventory, Route certificate tracking or Operators/ImageStreams/BuildConfigs import",
     path: ["importDeclaredEdges"],
   },
 );

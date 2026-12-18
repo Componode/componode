@@ -1,4 +1,5 @@
 import { isClusterRequestError } from "./client.js";
+import { csvKey } from "./platform-objects.js";
 
 // Listing + failure policy (ADR-138 Amendment 1).
 //
@@ -59,6 +60,9 @@ export interface ProjectResources {
   workloads: TaggedWorkload[];
   routes: K8sObject[];
   claims: K8sObject[];
+  /** Spec 102 — present only when platform objects were requested. */
+  imageStreams?: K8sObject[];
+  buildConfigs?: K8sObject[];
 }
 
 interface ListSpec {
@@ -84,6 +88,11 @@ const SPECS = {
   cronjobs: { resource: "cronjobs", key: "cronJobs", group: "/apis/batch/v1", workload: { kind: "CronJob", apiVersion: "batch/v1" } },
   routes: { resource: "routes", key: "routes", group: "/apis/route.openshift.io/v1", optionalGroup: true },
   claims: { resource: "persistentvolumeclaims", key: "persistentVolumeClaims", group: "/api/v1" },
+  // Spec 102 — Operators, ImageStreams, BuildConfigs (all optional API groups).
+  subscriptions: { resource: "subscriptions", key: "operators", group: "/apis/operators.coreos.com/v1alpha1", optionalGroup: true },
+  clusterserviceversions: { resource: "clusterserviceversions", key: "operators", group: "/apis/operators.coreos.com/v1alpha1", optionalGroup: true },
+  imagestreams: { resource: "imagestreams", key: "imageStreams", group: "/apis/image.openshift.io/v1", optionalGroup: true },
+  buildconfigs: { resource: "buildconfigs", key: "buildConfigs", group: "/apis/build.openshift.io/v1", optionalGroup: true },
 } satisfies Record<string, ListSpec>;
 
 const NOT_SERVED = "API group is not served by this cluster";
@@ -154,7 +163,7 @@ export class Discovery {
   }
 
   /** Every inventory kind for one Project, listed sequentially. */
-  async listProjectResources(project: string): Promise<ProjectResources> {
+  async listProjectResources(project: string, platformObjects = false): Promise<ProjectResources> {
     const workloads: TaggedWorkload[] = [];
     for (const spec of [SPECS.deployments, SPECS.statefulsets, SPECS.daemonsets, SPECS.deploymentconfigs, SPECS.cronjobs]) {
       for (const obj of await this.listKind(spec, project)) {
@@ -163,7 +172,47 @@ export class Discovery {
     }
     const routes = await this.listKind(SPECS.routes, project);
     const claims = await this.listKind(SPECS.claims, project);
-    return { workloads, routes, claims };
+    if (!platformObjects) return { workloads, routes, claims };
+    const imageStreams = await this.listKind(SPECS.imagestreams, project);
+    const buildConfigs = await this.listKind(SPECS.buildconfigs, project);
+    return { workloads, routes, claims, imageStreams, buildConfigs };
+  }
+
+  /**
+   * Spec 102 — every OLM Subscription (cluster-wide) and, per Subscription, the
+   * installed ClusterServiceVersion by name (a GET, so the per-namespace
+   * copies of an AllNamespaces Operator are never listed). A missing API group
+   * is authoritatively empty with a marker; a forbidden read fails the run.
+   */
+  async listOperators(): Promise<{ subscriptions: K8sObject[]; installed: Map<string, K8sObject> }> {
+    const spec = SPECS.subscriptions;
+    let subscriptions: K8sObject[];
+    try {
+      subscriptions = (await this.api.list(`${spec.group}/${spec.resource}`, spec.resource)) as K8sObject[];
+    } catch (err) {
+      if (isStatus(err, 404)) {
+        this.mark(spec.key, "UNAVAILABLE", NOT_SERVED);
+        return { subscriptions: [], installed: new Map() };
+      }
+      throw this.inventoryError(err, spec.resource, "cluster");
+    }
+    const installed = new Map<string, K8sObject>();
+    for (const sub of subscriptions) {
+      const ns = sub.metadata?.namespace;
+      const csv = sub.status?.installedCSV;
+      if (typeof ns !== "string" || typeof csv !== "string" || !ns || !csv) continue;
+      const key = csvKey(ns, csv);
+      if (installed.has(key)) continue;
+      const path = `${SPECS.clusterserviceversions.group}/namespaces/${encodeURIComponent(ns)}/clusterserviceversions/${encodeURIComponent(csv)}`;
+      try {
+        installed.set(key, (await this.api.get(path, "clusterserviceversions")) as K8sObject);
+      } catch (err) {
+        if (isStatus(err, 404)) continue;
+        if (isStatus(err, 403)) throw new Error(`forbidden: cannot read clusterserviceversions in ${ns}`);
+        throw err;
+      }
+    }
+    return { subscriptions, installed };
   }
 
   private async listKind(spec: ListSpec, project: string): Promise<K8sObject[]> {

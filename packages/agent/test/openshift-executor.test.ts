@@ -27,7 +27,7 @@ describe("agent importer set — openshift", () => {
   it("resolves the openshift manifest and importer through the agent's registry", async () => {
     const registry = createImporterRegistry(IMPORTER_PACKAGES, (spec) => import(spec));
     const manifest = await registry.getManifest("openshift");
-    expect(manifest).toMatchObject({ name: "openshift", version: "1.4.0", reportsSourceIdentity: true });
+    expect(manifest).toMatchObject({ name: "openshift", version: "1.5.0", reportsSourceIdentity: true });
     // No target preflight: the Agent must not require a docker-targets-style registry.
     expect(manifest.targetRefKey).toBeUndefined();
     expect(manifest.requiresAgent).toBeUndefined();

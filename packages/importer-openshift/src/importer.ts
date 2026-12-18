@@ -32,6 +32,16 @@ import {
 import { normalizeTopology, resolveWorkloadStorage } from "./storage-topology.js";
 import { listProjectServices, resolveRouteExposure } from "./route-exposure.js";
 import { routeCertificateAsset, routeCertificateRelationships } from "./route-certificate.js";
+import {
+  buildConfigAsset,
+  buildEdges,
+  imageStreamAsset,
+  imageStreamDigests,
+  imageStreamExternalId,
+  matchWorkloadImageStreams,
+  matchWorkloadOperator,
+  operatorAssets,
+} from "./platform-objects.js";
 
 const PROJECT_CONCURRENCY = 4;
 
@@ -65,7 +75,7 @@ function outcomeMarker(outcome: PodImageOutcome): BomCapabilityMarker {
 
 export class OpenshiftImporter implements Importer {
   readonly name = "openshift";
-  readonly version = "1.3.0";
+  readonly version = "1.5.0";
 
   constructor(
     private readonly makeApi: ApiFactory = defaultFactory,
@@ -145,9 +155,34 @@ export class OpenshiftImporter implements Importer {
       const libraryEntries = new Map<string, DiscoveredBomEntry>();
       const libraryEdges = new Map<string, SpdxEdge>();
 
+      // Spec 102 - Operators. Cluster-scoped Subscriptions are read once up
+      // front so every Project's workloads can resolve their managing Operator.
+      const platformStats = { operators: 0, imageStreams: 0, buildConfigs: 0, managedWorkloads: 0, imageLinkedWorkloads: 0 };
+      let platformPodsDegraded = false;
+      const operatorByCsv = new Map<string, string>();
+      const operatorNames = new Map<string, string>();
+      if (parsed.importPlatformObjects) {
+        context.reportPhase("Reading Operators");
+        const ops = await discovery.listOperators();
+        const result = operatorAssets({
+          ctx: mapCtx,
+          subscriptions: ops.subscriptions,
+          installed: ops.installed,
+          projectLabels: (ns) => projects.get(ns)?.metadata?.labels,
+          include: parsed.projectInclude,
+          exclude: parsed.projectExclude,
+        });
+        for (const [k, v] of result.byCsv) operatorByCsv.set(k, v);
+        for (const a of result.assets) {
+          operatorNames.set(a.externalId, a.name);
+          platformStats.operators += 1;
+          yield emit(a, `Operator ${a.name}`);
+        }
+      }
+
       const perProject = prefetchOrdered(
         selected,
-        async (name) => ({ name, res: await discovery.listProjectResources(name) }),
+        async (name) => ({ name, res: await discovery.listProjectResources(name, parsed.importPlatformObjects) }),
         PROJECT_CONCURRENCY,
       );
       for await (const { name, res } of perProject) {
@@ -160,7 +195,7 @@ export class OpenshiftImporter implements Importer {
         // One pod/controller read per Project, shared by both enrichment
         // passes (spec 099 FR-020); neither opt-in => no pod traffic at all.
         const podRead =
-          podSbom || parsed.importObservedTopology
+          podSbom || parsed.importObservedTopology || parsed.importPlatformObjects
             ? await readProjectPods(api, name, res.workloads, context.signal)
             : undefined;
 
@@ -220,6 +255,34 @@ export class OpenshiftImporter implements Importer {
           }
         }
 
+        // Spec 102 - ImageStreams and BuildConfigs of this Project, and the
+        // workload -> ImageStream matches from the pods already read.
+        let imageMatches: Map<string, string[]> | undefined;
+        if (parsed.importPlatformObjects) {
+          const streams = (res.imageStreams ?? []).filter((s) => s.metadata?.name);
+          const buildConfigs = (res.buildConfigs ?? []).filter((b) => b.metadata?.name);
+          const edges = parsed.importDeclaredEdges ? buildEdges(identity, name, buildConfigs) : undefined;
+          const digests = new Map<string, string[]>();
+          for (const is of streams) {
+            const streamName = is.metadata?.name as string;
+            digests.set(streamName, imageStreamDigests(is));
+            platformStats.imageStreams += 1;
+            yield emit(imageStreamAsset(mapCtx, name, is), `ImageStream in ${name}`);
+          }
+          for (const bc of buildConfigs) {
+            platformStats.buildConfigs += 1;
+            yield emit(
+              buildConfigAsset(mapCtx, name, bc, edges ? (edges.get(bc.metadata?.name as string) ?? []) : undefined),
+              `BuildConfig in ${name}`,
+            );
+          }
+          if (podRead && podRead.outcome.status === "OK") {
+            imageMatches = matchWorkloadImageStreams(podRead.pods, digests);
+          } else {
+            platformPodsDegraded = true;
+          }
+        }
+
         for (const w of res.workloads) {
           const key = workloadKey(w.kind, w.obj.metadata?.name ?? "");
           const found = podBoms?.get(key);
@@ -273,6 +336,26 @@ export class OpenshiftImporter implements Importer {
             for (const e of found.edges ?? []) {
               const key = `${e.from} ${e.to}`;
               if (!libraryEdges.has(key)) libraryEdges.set(key, e);
+            }
+          }
+          if (parsed.importPlatformObjects) {
+            const operator = matchWorkloadOperator(w.obj, name, operatorByCsv);
+            const linked = imageMatches?.get(key) ?? [];
+            if (operator) platformStats.managedWorkloads += 1;
+            if (linked.length > 0) platformStats.imageLinkedWorkloads += 1;
+            if (operator || linked.length > 0) {
+              asset.details = {
+                ...asset.details,
+                ...(operator ? { managedBy: operatorNames.get(operator) ?? null } : {}),
+                ...(linked.length > 0 ? { imageStreams: linked.map((s) => `${name}/${s}`) } : {}),
+              };
+            }
+            if (parsed.importDeclaredEdges) {
+              const rels = [
+                ...(operator ? [{ type: "DEPENDS_ON" as const, targetExternalId: operator }] : []),
+                ...linked.map((s) => ({ type: "DEPENDS_ON" as const, targetExternalId: imageStreamExternalId(identity, name, s) })),
+              ];
+              if (rels.length > 0) asset.relationships = [...(asset.relationships ?? []), ...rels];
             }
           }
           yield emit(asset, `${w.kind} in ${name}`);
@@ -331,6 +414,9 @@ export class OpenshiftImporter implements Importer {
           status: topologyMarker.status,
         });
       }
+      if (parsed.importPlatformObjects) {
+        context.logger.info("openshift platform objects", { ...platformStats });
+      }
       if (parsed.trackRouteCertificates) {
         context.logger.info("openshift route certificates", {
           declared: certificateStats.declared,
@@ -345,6 +431,15 @@ export class OpenshiftImporter implements Importer {
         ...(podSbom ? { podImageSbom: podMarker } : {}),
         ...(parsed.importObservedTopology ? { observedTopology: topologyMarker } : {}),
         ...(parsed.trackRouteCertificates ? { routeCertificates: certificateMarker } : {}),
+        ...(parsed.importPlatformObjects
+          ? {
+              platformObjects: ["operators", "imageStreams", "buildConfigs"].some((k) => k in discovery.capabilities)
+                ? { status: "UNAVAILABLE" as const, message: "one or more API groups are not served by this cluster" }
+                : platformPodsDegraded
+                  ? { status: "UNAVAILABLE" as const, message: "pods could not be read in one or more Projects; ImageStream links were omitted" }
+                  : { status: "OK" as const },
+            }
+          : {}),
       };
       yield emit(clusterAsset(mapCtx, facts, capabilities), "Cluster");
       context.reportPhase("Completed");

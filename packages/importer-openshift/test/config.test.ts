@@ -70,7 +70,7 @@ describe("openshiftConfigSchema", () => {
     if (!res.success) {
       const issue = res.error.issues.find((i) => i.path.join(".") === "importDeclaredEdges");
       expect(issue?.message).toBe(
-        "Declared-edge import requires the pod-image SBOM inventory or Route certificate tracking",
+        "Declared-edge import requires the pod-image SBOM inventory, Route certificate tracking or Operators/ImageStreams/BuildConfigs import",
       );
     }
   });
@@ -98,7 +98,7 @@ describe("openshiftConfigSchema", () => {
 describe("manifest", () => {
   it("declares the ADR-138 surface", () => {
     expect(manifest.name).toBe("openshift");
-    expect(manifest.version).toBe("1.4.0");
+    expect(manifest.version).toBe("1.5.0");
     expect(manifest.implPath).toBe("@componode/importer-openshift/importer");
     expect(manifest.reportsSourceIdentity).toBe(true);
     expect(manifest.autoGroups).toBe("source");
@@ -180,8 +180,23 @@ describe("trackRouteCertificates (spec 100)", () => {
     if (!res.success) {
       const issue = res.error.issues.find((i) => i.path.join(".") === "importDeclaredEdges");
       expect(issue?.message).toBe(
-        "Declared-edge import requires the pod-image SBOM inventory or Route certificate tracking",
+        "Declared-edge import requires the pod-image SBOM inventory, Route certificate tracking or Operators/ImageStreams/BuildConfigs import",
       );
     }
+  });
+});
+
+describe("importPlatformObjects (spec 102)", () => {
+  it("defaults to false and accepts a boolean", () => {
+    expect(openshiftConfigSchema.parse(base).importPlatformObjects).toBe(false);
+    expect(openshiftConfigSchema.safeParse({ ...base, importPlatformObjects: true }).success).toBe(true);
+    expect(openshiftConfigSchema.safeParse({ ...base, importPlatformObjects: "yes" }).success).toBe(false);
+  });
+
+  it("accepts importDeclaredEdges with importPlatformObjects as the only edge source", () => {
+    expect(
+      openshiftConfigSchema.safeParse({ ...base, importPlatformObjects: true, importDeclaredEdges: true }).success,
+    ).toBe(true);
+    expect(openshiftConfigSchema.safeParse({ ...base, importDeclaredEdges: true }).success).toBe(false);
   });
 });

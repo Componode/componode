@@ -413,3 +413,63 @@ them under the same `importObservedTopology` switch.
 
 **Amends**: Amendment 4 item 2 (no `RUNS_ON`/`MOUNTS`). **Refines**: ADR-136
 (see its Amendment 4).
+
+---
+
+## Amendment 7 - Operators, ImageStreams and BuildConfigs (2026-12-18, spec 102)
+
+Decision 7 ("Not imported: ... ImageStreams, BuildConfigs, Operators") and
+Amendment 3 item 6 deferred these kinds. This amendment ratifies them behind a
+new opt-in.
+
+1. **Option and version.** New config key `importPlatformObjects` (default
+   `false`); with it off, requests and output are unchanged. Manifest and
+   importer version move to `1.5.0`. The `importDeclaredEdges` refinement now
+   also accepts `importPlatformObjects` as an edge source (a sixth producer of
+   the ADR-133 carrier; no new relation type).
+2. **Inventory.** Operator (`CONTAINER_ORCHESTRATION`, resourceType `Operator`,
+   one per OLM Subscription, externalId `Operator/{package}@{namespace}`, one
+   aggregate Instance whose status derives from the installed
+   ClusterServiceVersion phase: `Succeeded` `RUNNING`, other phases `ERROR`, no
+   installed version `STOPPED`); ImageStream (`PACKAGE_REGISTRY`, resourceType
+   `ImageStream`, per Project); BuildConfig (`JOB`, resourceType
+   `BuildConfig`, per Project). ImageStreams and BuildConfigs carry no Instance.
+   No new category or provider.
+3. **Scope.** ImageStreams and BuildConfigs follow the Project filters.
+   Subscriptions are cluster-scoped reads and are exempt from the default
+   system-Project exclusion (OLM installs into `openshift-operators`); explicit
+   `projectInclude`/`projectExclude` still apply to their namespace.
+4. **Reads.** Subscriptions are listed once cluster-wide; each installed
+   ClusterServiceVersion is read by name (`get`), never listed, so per-namespace
+   copies are not fetched. ImageStreams and BuildConfigs are listed per
+   Project. Individual Builds, ImageStreamTags, CatalogSources, OperatorGroups,
+   InstallPlans, Secrets and ConfigMaps are never requested.
+5. **Failure policy** (extends Amendment 1). All three API groups are optional
+   groups: 404 is authoritatively empty and sets `capabilities.operators` /
+   `imageStreams` / `buildConfigs` plus a Cluster-level `platformObjects`
+   marker; 403 or an incomplete list fails the run and retires nothing.
+6. **Relationships.** Facts always appear in details (`catalogSourceHealthy`, `managedBy`,
+   `imageStreams`, `inputImageStream`, `outputImageStream`, `gitSource`);
+   `DEPENDS_ON` edges are declared only when `importDeclaredEdges` is on:
+   workload to Operator (workload `ownerReferences` to a ClusterServiceVersion
+   in the Subscription's namespace), workload to ImageStream (a live pod's image
+   digest recorded by exactly one same-Project ImageStream; ambiguity links
+   nothing), BuildConfig to the ImageStreams it builds from and into. The edge pass is run-wide,
+   so an edge whose evidence is not found in a run (for example pods unreadable)
+   is retired by that completed run, and a pod read that does not complete sets
+   the Cluster `platformObjects` marker to `UNAVAILABLE`. No `SOURCES_FROM` is declared: this
+   importer yields no repository component, so the Git source URL (userinfo,
+   query and fragment removed) is a detail only.
+7. **Allowlist.** Webhook secrets, `sourceSecret`, `pullSecret`, `pushSecret`,
+   strategy `env`, annotations and build logs are never copied.
+8. **RBAC.** The guide's ClusterRole gains `list` on `subscriptions`, `get` on
+   `clusterserviceversions`, `list` on `imagestreams` and `buildconfigs`
+   (groups `operators.coreos.com`, `image.openshift.io`, `build.openshift.io`),
+   documented as needed only with the option; the pod and controller rules are
+   now also used by it (workload-to-ImageStream matching). Still no `secrets`,
+   `configmaps`, `builds`, write or `watch` access.
+9. **Log.** A counts-only line reports `operators`, `imageStreams`,
+   `buildConfigs`, `managedWorkloads` and `imageLinkedWorkloads`.
+
+**Amends**: decision 7 (not-imported list) and Amendment 3 item 6. **Refines**:
+ADR-133 (sixth declared-edge producer, no new relation type).
