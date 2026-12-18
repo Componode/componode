@@ -98,7 +98,7 @@ describe("openshiftConfigSchema", () => {
 describe("manifest", () => {
   it("declares the ADR-138 surface", () => {
     expect(manifest.name).toBe("openshift");
-    expect(manifest.version).toBe("1.3.0");
+    expect(manifest.version).toBe("1.4.0");
     expect(manifest.implPath).toBe("@componode/importer-openshift/importer");
     expect(manifest.reportsSourceIdentity).toBe(true);
     expect(manifest.autoGroups).toBe("source");

@@ -94,6 +94,30 @@ are ratified in ADR-138 Amendment 4.
 
 **Amended by**: ADR-138 Amendment 4.
 
+## Amendment 4 — OpenShift storage mounts and placement (spec 101)
+
+`importer-openshift` reports the two remaining relations under the same
+`importObservedTopology` opt-in. The relation set is unchanged.
+
+**`MOUNTS` may target a `STORAGE` PersistentVolumeClaim component.** For an
+OpenShift workload aggregate instance, a claim to a PVC component means one of
+its live pods currently mounts that claim; `destination` is the container mount
+path. Targets are the claims yielded for the same Project in the same run; a
+mounted claim that cannot be resolved there makes that workload's set
+incomplete, so it is omitted and prior claims are preserved (decision 4).
+
+**`RUNS_ON` may target the `CONTAINER_ORCHESTRATION` Cluster component.** It
+means the workload is defined on, and was discovered from, that cluster.
+Placement is cluster-level; nodes are not Components. Because it is always
+present for a fully-read Project, an authoritative set is never empty.
+
+Both are provider-reported evidence, not dependency, impact, Product
+composition or health input, and they reuse the existing Topology tab and Product
+Supporting-infrastructure disclosure unchanged. Details and the failure
+policy are ratified in ADR-138 Amendment 6.
+
+**Amended by**: ADR-138 Amendment 6.
+
 ## Amendments to earlier ADRs
 
 - **ADR-048** — observed topology uses typed per-relation claim tables consistent with the typed-persistence doctrine; it is not a polymorphic edge graph.

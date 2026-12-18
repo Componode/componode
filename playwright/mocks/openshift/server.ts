@@ -31,8 +31,11 @@ import { startDataServer, startControlServer, makeScenarioStore, RequestLog, jso
 //                      every Route also carries a private-key sentinel (spec 100)
 //   route-certs-renewed  - like `route-certs` but Route `web` declares a different certificate
 //   route-certs-removed  - like `route-certs` but Route `web` no longer declares one
+//   claim-unresolved - like `topology`, but pod `db-0` mounts a claim the run never
+//                      imports (`ghost-data`), so only that workload's topology is
+//                      withheld (spec 101)
 // Pod, controller and Service lists are empty in every other scenario.
-const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden', 'route-certs', 'route-certs-renewed', 'route-certs-removed'] as const;
+const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden', 'route-certs', 'route-certs-renewed', 'route-certs-removed', 'claim-unresolved'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 const store = makeScenarioStore<Scenario>([...SCENARIOS], 'baseline');
 const log = new RequestLog();
@@ -134,9 +137,18 @@ const WORKLOADS: Record<string, Record<string, unknown[]>> = {
 const REGISTRY = env('MOCK_REGISTRY', 'mock-docker-engine:5000');
 const SBOM_REF = `${REGISTRY}/pw-web@sha256:${'a'.repeat(64)}`;
 
-const owned = (name: string, kind: string, owner: string, app: string) => ({
+// `mount` (spec 101) makes the pod mount a PersistentVolumeClaim at a path;
+// `data` is a non-claim volume the importer must ignore.
+const owned = (name: string, kind: string, owner: string, app: string, mount?: { claim: string; path: string }) => ({
   metadata: meta(name, { labels: { app }, ownerReferences: [{ apiVersion: 'apps/v1', kind, name: owner, controller: true }] }),
-  spec: { containers: [{ name: 'app', image: `${REGISTRY}/pw-web:1.0` }] },
+  spec: {
+    volumes: [{ name: 'scratch', emptyDir: {} }, ...(mount ? [{ name: 'store', persistentVolumeClaim: { claimName: mount.claim } }] : [])],
+    containers: [{
+      name: 'app',
+      image: `${REGISTRY}/pw-web:1.0`,
+      volumeMounts: [{ name: 'scratch', mountPath: '/tmp/scratch' }, ...(mount ? [{ name: 'store', mountPath: mount.path }] : [])],
+    }],
+  },
   // The importer reads the resolved digest from imageID, not from the tag ref.
   status: { containerStatuses: [{ name: 'app', imageID: `docker-pullable://${SBOM_REF}` }] },
 });
@@ -147,7 +159,7 @@ const ref = (name: string, kind: string, owner: string) => ({
 // Running pods and the intermediate controllers that own them, per Project.
 const PODDATA: Record<string, Record<string, unknown[]>> = {
   'pw-shop': {
-    pods: [owned('web-7d-x1', 'ReplicaSet', 'web-7d', 'web'), owned('db-0', 'StatefulSet', 'db', 'db'), owned('nightly-28-x', 'Job', 'nightly-28', 'nightly')],
+    pods: [owned('web-7d-x1', 'ReplicaSet', 'web-7d', 'web'), owned('db-0', 'StatefulSet', 'db', 'db', { claim: 'db-data', path: '/var/lib/db' }), owned('nightly-28-x', 'Job', 'nightly-28', 'nightly')],
     replicasets: [ref('web-7d', 'Deployment', 'web')],
     replicationcontrollers: [],
     jobs: [ref('nightly-28', 'CronJob', 'nightly')],
@@ -205,14 +217,21 @@ const server = startDataServer({
       }
       if (POD_RESOURCES.has(resource)) {
         if (s === 'pods-forbidden') return json(res, 403, status(403, `${resource} is forbidden`));
-        if (s === 'sbom' || s === 'topology' || s === 'services-forbidden') {
+        if (s === 'claim-unresolved' && resource === 'pods' && decodeURIComponent(project) === 'pw-shop') {
+          return json(res, 200, list([
+            owned('web-7d-x1', 'ReplicaSet', 'web-7d', 'web'),
+            owned('db-0', 'StatefulSet', 'db', 'db', { claim: 'ghost-data', path: '/var/lib/db' }),
+            owned('nightly-28-x', 'Job', 'nightly-28', 'nightly'),
+          ]));
+        }
+        if (s === 'sbom' || s === 'topology' || s === 'services-forbidden' || s === 'claim-unresolved') {
           return json(res, 200, list(PODDATA[decodeURIComponent(project)]?.[resource] ?? []));
         }
         return json(res, 200, list([]));
       }
       if (resource === 'services') {
         if (s === 'services-forbidden') return json(res, 403, status(403, 'services is forbidden'));
-        if (s === 'topology') return json(res, 200, list(SERVICES[decodeURIComponent(project)] ?? []));
+        if (s === 'topology' || s === 'claim-unresolved') return json(res, 200, list(SERVICES[decodeURIComponent(project)] ?? []));
         return json(res, 200, list([]));
       }
       return json(res, 200, list(WORKLOADS[decodeURIComponent(project)]?.[resource] ?? []));

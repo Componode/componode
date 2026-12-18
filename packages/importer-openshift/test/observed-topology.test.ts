@@ -5,6 +5,7 @@ import { baseReplies, runDetailed, WEB_REF, DB_REF, entry, type Reply } from "./
 
 // Spec 099 — importer-level observed topology: Route → Service → live pod →
 // workload, emitted as ATTACHED_TO on the workload's aggregate instance.
+// Spec 101 adds RUNS_ON and MOUNTS to the same set (see the last describe).
 
 const lpod = (name: string, kind: string, owner: string, labels: Record<string, string>, status: Record<string, unknown> = {}) => ({
   metadata: { name, labels, ownerReferences: [{ kind, name: owner, controller: true }] },
@@ -40,7 +41,9 @@ function find(assets: DiscoveredAsset[], resourceType: string, name: string) {
   if (!a) throw new Error(`asset ${resourceType}/${name} not yielded`);
   return a;
 }
-const topo = (a: DiscoveredAsset) => a.instances[0]?.observedTopology;
+const full = (a: DiscoveredAsset) => a.instances[0]?.observedTopology;
+// Route attachments only (spec 099); placement and mounts are asserted separately.
+const topo = (a: DiscoveredAsset) => full(a)?.filter((e) => e.type === "ATTACHED_TO");
 const cap = (a: DiscoveredAsset, key: string) =>
   (((a.details as Record<string, unknown>).capabilities ?? {}) as Record<string, { status: string; message?: string } | undefined>)[key];
 
@@ -271,5 +274,110 @@ describe("importObservedTopology off — stability (US4)", () => {
     const { reader } = await runDetailed(topologyReplies(), { includePodImageSbom: true }, {});
     expect(reader.paths.some((p) => p.endsWith("/services"))).toBe(false);
     expect(reader.paths.filter((p) => p.endsWith("/pods"))).toHaveLength(1);
+  });
+});
+
+// Spec 101 — claim mounts and cluster placement on the same authoritative set.
+const claim = (name: string) => ({ metadata: { name }, spec: { accessModes: ["ReadWriteOnce"] } });
+const claimId = (name: string) => `cid-1::shop:PersistentVolumeClaim/${name}`;
+const CLUSTER = "cid-1::Cluster/cluster";
+const mpod = (
+  name: string,
+  kind: string,
+  owner: string,
+  labels: Record<string, string>,
+  claimName: string,
+  mountPath: string | undefined,
+) => ({
+  metadata: { name, labels, ownerReferences: [{ kind, name: owner, controller: true }] },
+  spec: {
+    volumes: [{ name: "v", persistentVolumeClaim: { claimName } }],
+    containers: [{ name: "c", image: "quay.io/acme/x:1", volumeMounts: [{ name: "v", ...(mountPath === undefined ? {} : { mountPath }) }] }],
+  },
+  status: { phase: "Running" },
+});
+
+describe("importObservedTopology on — storage mounts and placement (spec 101)", () => {
+  it("places every workload on the Cluster and reports claim mounts with their path", async () => {
+    const { assets } = await runDetailed(
+      topologyReplies({
+        "/namespaces/shop/persistentvolumeclaims": [claim("data")],
+        "/api/v1/namespaces/shop/pods": [
+          lpod("web-1", "ReplicaSet", "web-5d", { app: "web" }),
+          mpod("db-0", "StatefulSet", "db", { app: "db" }, "data", "/var/lib/data"),
+        ],
+      }),
+      ON,
+      {},
+    );
+    const cluster = find(assets, "Cluster", "prod-abc");
+    expect(cluster.externalId).toBe(CLUSTER);
+    expect(full(find(assets, "Deployment", "web"))).toEqual([
+      { type: "RUNS_ON", targetExternalId: CLUSTER },
+      { type: "ATTACHED_TO", targetExternalId: routeId("web") },
+    ]);
+    expect(full(find(assets, "StatefulSet", "db"))).toEqual([
+      { type: "RUNS_ON", targetExternalId: CLUSTER },
+      { type: "MOUNTS", targetExternalId: claimId("data"), destination: "/var/lib/data" },
+    ]);
+    const yielded = new Set(assets.map((a) => a.externalId));
+    for (const a of assets) for (const t of full(a) ?? []) expect(yielded.has(t.targetExternalId)).toBe(true);
+    for (const a of assets) expect(validateDiscoveredAsset(a)).toBe(true);
+  });
+
+  it("keeps placement for a workload scaled to zero, with no mounts", async () => {
+    const { assets } = await runDetailed(
+      topologyReplies({ "/namespaces/shop/persistentvolumeclaims": [claim("data")], "/api/v1/namespaces/shop/pods": [] }),
+      ON,
+      {},
+    );
+    expect(full(find(assets, "StatefulSet", "db"))).toEqual([{ type: "RUNS_ON", targetExternalId: CLUSTER }]);
+  });
+
+  it("omits topology for only the workload mounting an unimported claim, with a marker", async () => {
+    const { assets } = await runDetailed(
+      topologyReplies({
+        "/namespaces/shop/persistentvolumeclaims": [claim("data")],
+        "/api/v1/namespaces/shop/pods": [
+          mpod("web-1", "ReplicaSet", "web-5d", { app: "web" }, "ghost", "/g"),
+          mpod("db-0", "StatefulSet", "db", { app: "db" }, "data", "/d"),
+        ],
+      }),
+      ON,
+      {},
+    );
+    const web = find(assets, "Deployment", "web");
+    expect(web.instances[0]).not.toHaveProperty("observedTopology");
+    expect(cap(web, "observedTopology")).toMatchObject({ status: "UNAVAILABLE" });
+    expect(JSON.stringify(cap(web, "observedTopology"))).not.toContain("ghost");
+    expect(full(find(assets, "StatefulSet", "db"))?.length).toBe(2);
+    expect(cap(find(assets, "Cluster", "prod-abc"), "observedTopology")).toMatchObject({ status: "UNAVAILABLE" });
+    expect(validateDiscoveredAsset(web)).toBe(true);
+  });
+
+  it("treats a mount without a path as unresolved", async () => {
+    const { assets } = await runDetailed(
+      topologyReplies({
+        "/namespaces/shop/persistentvolumeclaims": [claim("data")],
+        "/api/v1/namespaces/shop/pods": [mpod("db-0", "StatefulSet", "db", { app: "db" }, "data", undefined)],
+      }),
+      ON,
+      {},
+    );
+    expect(find(assets, "StatefulSet", "db").instances[0]).not.toHaveProperty("observedTopology");
+  });
+
+  it("logs counts only for mounts and placement", async () => {
+    const { logs } = await runDetailed(
+      topologyReplies({
+        "/namespaces/shop/persistentvolumeclaims": [claim("data")],
+        "/api/v1/namespaces/shop/pods": [mpod("db-0", "StatefulSet", "db", { app: "db" }, "data", "/secret-path")],
+      }),
+      ON,
+      {},
+    );
+    const line = logs.find((l) => l[0] === "openshift observed topology");
+    expect(line?.[1]).toMatchObject({ placedWorkloads: 2, mountedClaims: 1, unresolvedWorkloads: 0 });
+    expect(JSON.stringify(line)).not.toContain("secret-path");
   });
 });

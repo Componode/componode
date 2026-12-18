@@ -365,3 +365,51 @@ ratifies it for `importer-openshift`.
 
 **Amends**: ADR-138 item 12 (Route TLS tracking delivered) and Amendment 3
 (`importDeclaredEdges` validity). **Refines**: ADR-137 (see its Amendment 1).
+
+---
+
+**Amended by**: Amendment 6 below.
+
+## Amendment 6 - Storage-mount and cluster-placement topology (2026-12-18, spec 101)
+
+Amendment 4 item 2 deferred `RUNS_ON` and `MOUNTS`. This amendment ratifies
+them under the same `importObservedTopology` switch.
+
+1. **Option and version.** No new config key: the existing
+   `importObservedTopology` now reports three relations. Manifest and importer
+   version move to `1.4.0`; existing scopes parse unchanged. The option
+   description names all three.
+2. **`RUNS_ON`.** One per workload aggregate instance, targeting the Cluster
+   component the same run yields (`Cluster/cluster`). Nodes are not imported, so
+   placement is cluster-level only. It is reported for every workload of a
+   fully-read Project, including one scaled to zero, because placement
+   describes where the workload is defined.
+3. **`MOUNTS`.** From **live pods** owned by the workload (the spec 098 owner
+   mapping): a pod's `persistentVolumeClaim` volumes joined by volume name to
+   the `volumeMounts` of its `containers` and `initContainers`. The destination
+   is the container `mountPath`. Entries are unique per (claim, path); a
+   StatefulSet reports the union of its pods' claims. Targets resolve only to
+   PersistentVolumeClaim components yielded for the same Project in the same
+   run.
+4. **Not reported.** emptyDir, ConfigMap, Secret, projected, downward API,
+   host-path and generic ephemeral volumes; claim volumes no container mounts;
+   sub-paths; volume names. Finished, terminating and unowned pods contribute
+   nothing.
+5. **Failure granularity** (extends Amendment 4 item 7). A failed or incomplete
+   pod, controller or Service read still omits `observedTopology` for the whole
+   Project's workloads, now including placement and mounts, so one
+   authoritative set is never partly replaced. A mounted claim that is not
+   among the Project's yielded claims, or a mount without a path, makes **only
+   that workload** omit the field (prior claims preserved) and carry an
+   `UNAVAILABLE` `observedTopology` marker whose message names the Project but
+   never the claim; the Cluster carries the worst marker. A mount path longer
+   than 1024 characters is treated the same way (it is stored in a unique
+   index with the claim identity, and is never truncated).
+6. **No new RBAC or surface.** Pods and claims are already read; the ClusterRole
+   in the guide is unchanged and nothing is requested on secrets or configmaps.
+   No backend, frontend, endpoint or schema change.
+7. **Log.** The counts-only line gains `placedWorkloads`, `mountedClaims` and
+   `unresolvedWorkloads`.
+
+**Amends**: Amendment 4 item 2 (no `RUNS_ON`/`MOUNTS`). **Refines**: ADR-136
+(see its Amendment 4).
