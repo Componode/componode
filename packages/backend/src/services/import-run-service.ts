@@ -1256,10 +1256,15 @@ async function worker(runId: string): Promise<void> {
     const targetRefKey = manifest.targetRefKey;
     if (targetRefKey && !config.agentId) {
       const targetId = (config.scope as Record<string, unknown> | null)?.[targetRefKey];
-      if (typeof targetId !== "string" || !targetId) {
-        throw Object.assign(new Error(`scope key "${targetRefKey}" must carry a targetId`), { code: "TARGET_RESOLUTION_FAILED" });
+      // Spec 104: an optional reference (OpenShift) is an alternative to a
+      // config-carried connection — absent means "no target", not an error.
+      const skip = manifest.targetRefOptional === true && (targetId === undefined || targetId === null);
+      if (!skip) {
+        if (typeof targetId !== "string" || !targetId) {
+          throw Object.assign(new Error(`scope key "${targetRefKey}" must carry a targetId`), { code: "TARGET_RESOLUTION_FAILED" });
+        }
+        resolvedTarget = (await resolveHubTargetProfile(targetId, undefined, manifest.targetKind ?? "DOCKER")).profile;
       }
-      resolvedTarget = (await resolveHubTargetProfile(targetId)).profile;
     }
 
     const reportPhase = async (name: string) => {
@@ -1676,11 +1681,18 @@ export async function startRun(
     }
   }
 
-  if (!agentId && config?.importerName === "docker") {
-    const targetId = (config.scope as Record<string, unknown> | null)?.targetId;
+  // Dispatch-time target gate (spec 063; generalised by spec 104): a manifest
+  // declaring `targetRefKey` must resolve an enabled Hub target before the
+  // run starts. An optional reference that is absent skips the gate.
+  const gateManifest = !agentId && config ? await getManifest(config.importerName) : null;
+  const gateKey = gateManifest?.targetRefKey;
+  const gateTargetId = gateKey ? (config?.scope as Record<string, unknown> | null)?.[gateKey] : undefined;
+  if (gateManifest && gateKey && !(gateManifest.targetRefOptional === true && (gateTargetId === undefined || gateTargetId === null))) {
+    const targetId = gateTargetId;
+    const kindLabel = (gateManifest.targetKind ?? "DOCKER") === "OPENSHIFT" ? "OpenShift" : "Docker";
     try {
-      if (typeof targetId !== "string") throw Object.assign(new Error("Docker targetId is required"), { code: "TARGET_RESOLUTION_FAILED" });
-      await resolveHubTargetProfile(targetId);
+      if (typeof targetId !== "string") throw Object.assign(new Error(`${kindLabel} targetId is required`), { code: "TARGET_RESOLUTION_FAILED" });
+      await resolveHubTargetProfile(targetId, undefined, gateManifest.targetKind ?? "DOCKER");
     } catch (e) {
       const code = (e as { code?: string }).code ?? "TARGET_RESOLUTION_FAILED";
       await updateRun(runId, { status: "FAILED", completedAt: new Date().toISOString(), currentPhase: "Failed", errorType: code, errorMessage: (e as Error).message });

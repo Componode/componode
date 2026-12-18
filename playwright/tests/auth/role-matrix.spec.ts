@@ -30,6 +30,7 @@ test.describe('role boundary matrix', () => {
       ['POST', '/api/v1/credentials', { label: 'x', secrets: { k: 'v' } }],
       ['POST', '/api/v1/users', { username: uid(), password: 'Pw!12345678', role: 'VIEWER' }],
       ['POST', '/api/v1/docker-targets', { targetId: 'x', label: 'x', profile: { transport: 'tcp', host: 'x', clientCertKey: 'a', clientKeyKey: 'b' } }],
+      ['POST', '/api/v1/openshift-targets', { targetId: 'x', label: 'x', profile: { endpoint: 'https://x.example:6443' } }],
       ['PATCH', '/api/v1/settings', { allowSelfRegistration: true }],
     ] as const) {
       const r = await e(method, path, body);

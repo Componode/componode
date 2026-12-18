@@ -37,6 +37,7 @@ import {
   resumeManagedChecksForConfig,
 } from "./url-check-service.js";
 import { assertHubDockerConfig } from "./docker-target-service.js";
+import { assertHubOpenshiftConfig } from "./openshift-target-service.js";
 
 function assertValidSchedule(schedule: string | null | undefined): void {
   if (!schedule) return;
@@ -398,6 +399,24 @@ export async function getImporterConfig(id: string) {
   return attachAgentFields(attachCredentialFields(maskRowSecretRefs(row), credMap), agentMap);
 }
 
+/**
+ * Spec 104 / ADR-138 Amendment 9: a Hub-managed OpenShift target is a Hub
+ * registry entry — an Agent-bound config never consults the registry, so it
+ * must keep carrying its own endpoint.
+ */
+function assertNoHubTargetOnAgent(
+  importerName: string,
+  scope: Record<string, unknown> | null | undefined,
+  agentId: string | null,
+) {
+  if (importerName === "openshift" && agentId && scope && scope.targetId !== undefined) {
+    throw Object.assign(
+      new Error("Hub-managed OpenShift targets cannot be used by an Agent-bound config; enter the cluster endpoint instead"),
+      { statusCode: 400, code: "VALIDATION_FAILED" },
+    );
+  }
+}
+
 export async function createImporterConfig(
   input: CreateImporterConfigInput,
   actor: Actor,
@@ -405,6 +424,7 @@ export async function createImporterConfig(
   await validateScopeForImporter(input.importerName, input.scope);
   assertValidSchedule(input.schedule);
   await assertAgentRequirement(input.importerName, input.agentId ?? null);
+  assertNoHubTargetOnAgent(input.importerName, input.scope, input.agentId ?? null);
 
   const id = uuidv7();
   const now = new Date().toISOString();
@@ -421,6 +441,9 @@ export async function createImporterConfig(
     );
     if (input.importerName === "docker" && !input.agentId) {
       await assertHubDockerConfig(input.scope, input.credentialIds ?? [], trx);
+    }
+    if (input.importerName === "openshift" && !input.agentId) {
+      await assertHubOpenshiftConfig(input.scope, input.credentialIds ?? [], trx);
     }
 
     await trx
@@ -515,6 +538,7 @@ export async function updateImporterConfig(
   const effectiveAgentId =
     input.agentId !== undefined ? input.agentId : (existing.agentId ?? null);
   await assertAgentRequirement(importerName, effectiveAgentId);
+  assertNoHubTargetOnAgent(importerName, scope, effectiveAgentId);
 
   updates.updatedBy = actor.id;
   updates.updatedAt = new Date().toISOString();
@@ -548,6 +572,13 @@ export async function updateImporterConfig(
       (targetIdChanged || credentialIdsChanged || agentIdChanged || input.importerName !== undefined)
     ) {
       await assertHubDockerConfig(scope, effectiveCredentialIds, trx);
+    }
+    if (
+      importerName === "openshift" &&
+      !effectiveAgentId &&
+      (targetIdChanged || credentialIdsChanged || agentIdChanged || input.importerName !== undefined)
+    ) {
+      await assertHubOpenshiftConfig(scope, effectiveCredentialIds, trx);
     }
 
     if (Object.keys(updates).length > 0) {

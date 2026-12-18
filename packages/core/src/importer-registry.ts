@@ -26,6 +26,15 @@ export interface ImporterManifest {
   // targetRefKey. Hub-managed targets use it for save/preflight; Agents
   // keep provider-agnostic file-registry envelopes.
   targetProfileSchema?: unknown;
+  // Which Hub registry kind the `targetRefKey` selector resolves against
+  // (spec 104, ADR-122 Amendment 2). Absent = "DOCKER" (the original and
+  // only kind before OpenShift).
+  targetKind?: "DOCKER" | "OPENSHIFT";
+  // When true the target reference is an optional alternative to a
+  // config-carried connection: a missing `scope[targetRefKey]` skips
+  // resolution on the Hub and is never required on an Agent (spec 104,
+  // ADR-138 Amendment 9). Absent/false = the key is required (Docker).
+  targetRefOptional?: boolean;
   // Declares this importer calls `context.reportSourceIdentity` before
   // its first asset yield (ADR-056 A2). Absent/false = legacy
   // unattributed provenance until the importer's migration wave.

@@ -522,3 +522,52 @@ schema. This amendment ratifies it. Everything else in Amendment 3 stands.
    credential per configuration, no per-host credentials and no credential
    discovery from `imagePullSecrets`. Hub-managed OpenShift targets remain a
    separate follow-up.
+
+## Amendment 9 — Optional Hub-managed target (spec 104)
+
+Amendment 1 item 1 made the connection config-carried because the Hub
+registry was Docker-only and said "a generalized managed target registry for
+OpenShift is a follow-up spec". ADR-122 Amendment 2 generalizes it; this
+amendment lets an OpenShift configuration use it.
+
+1. **Either/or connection.** The OpenShift config carries **exactly one** of
+   `endpoint` (as before) or `targetId` (new, 1–200 chars) selecting an enabled
+   `OPENSHIFT` Hub target. `endpoint` becomes optional; a refinement rejects
+   both and neither. Existing configurations are valid unchanged; there is no
+   migration, and a typed `endpoint` remains supported (making targets
+   mandatory is a possible later hardening).
+2. **Manifest.** `targetRefKey: "targetId"`, `targetKind: "OPENSHIFT"`,
+   `targetRefOptional: true`, `targetProfileSchema` = strict `{ endpoint }`.
+   `targetRefOptional` means the reference may be absent: the Hub skips
+   resolution and an Agent never requires it. This supersedes Amendment 1's
+   "no `targetRefKey`, no `targetProfileSchema`" for the Hub path only;
+   Agent-bound configs may not carry `targetId` (`400 VALIDATION_FAILED`) and
+   keep the config-carried endpoint, since an Agent never reads the Hub
+   registry (switching executor clears the selection and credentials).
+3. **Resolution.** The importer reads `context.resolveTarget(targetId)` — the
+   Hub's registry profile — and validates it again with the same schema before
+   any network use. All Amendment 1 safeguards (https only, no userinfo,
+   redirects never followed, verified TLS, token sent only to that host) apply
+   to the resolved address exactly as to a typed one. `testSecrets` takes the
+   endpoint from the config or the resolved profile.
+4. **Identity unchanged.** Source identity is still cluster ID → `sourceKey` →
+   canonical resolved endpoint, so moving a configuration between a typed
+   address and a target for the same cluster keeps its Source, memberships and
+   history.
+5. **Save/run checks.** Save-time: the target exists, is enabled and is of kind
+   `OPENSHIFT` (`TARGET_NOT_FOUND` / `TARGET_DISABLED`), and the linked
+   `STORED` credentials cover `token` (`CREDENTIAL_MISSING_KEY`). Dispatch:
+   a target disabled or deleted after save fails the run with
+   `TARGET_DISABLED` / `TARGET_NOT_FOUND`; disabling cancels active runs
+   (`cancelReason TARGET_DISABLED`). The dispatch gate is now manifest-driven
+   instead of keyed on the importer name `docker`.
+6. **Not changed.** No new RBAC or cluster permission, no new importer
+   capability, one target per configuration, no multi-cluster discovery, and
+   no stateless `probe` endpoint for OpenShift.
+
+**Amends**: Amendment 1 item 1; ADR-056 A1 / ADR-116 A5 usage (an optional
+`targetRefKey` is now declared by OpenShift).
+
+---
+
+**Amended by ADR-122 Amendment 2**: OpenShift targets share the Hub registry through a `kind` discriminator.

@@ -81,6 +81,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { title: "Sessions", href: ux("/sessions"), icon: MonitorSmartphoneIcon },
       { title: "Credentials", href: ux("/credentials"), icon: KeyRoundIcon, minRole: "ADMIN" },
       { title: "Docker targets", href: ux("/docker-targets"), icon: ContainerIcon, minRole: "ADMIN" },
+      { title: "OpenShift targets", href: ux("/openshift-targets"), icon: ContainerIcon, minRole: "ADMIN" },
       { title: "Activity", href: ux("/activity"), icon: ActivityIcon, minRole: "ADMIN" },
       { title: "Settings", href: ux("/settings"), icon: SettingsIcon },
     ],

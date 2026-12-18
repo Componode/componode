@@ -3746,6 +3746,235 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+  /openshift-targets:
+    get:
+      tags: [Importers]
+      summary: List Hub-managed OpenShift targets (paginated, spec 104)
+      x-permission: "importer:target:read"
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: pageSize
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - in: query
+          name: order
+          schema: { type: string, enum: [asc, desc], default: asc }
+        - in: query
+          name: search
+          schema: { type: string, maxLength: 100 }
+          description: Substring match (ILIKE) on `label` and `targetId`.
+        - in: query
+          name: sort
+          schema: { type: string, enum: [name, targetId, enabled, createdAt], default: name }
+          description: >-
+            `name` sorts by the display `label` column; `targetId`/`enabled`
+            order by the stored columns.
+      responses:
+        "200":
+          description: >-
+            Standardized list envelope (ADR-130): `data` holds the page of
+            OpenShift targets; `pagination` reports
+            `{page,pageSize,total,pageCount,hasNext}`.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/OpenshiftTarget" }
+                  pagination:
+                    type: object
+                    required: [page, pageSize, total, pageCount, hasNext]
+                    properties:
+                      page: { type: integer, minimum: 1 }
+                      pageSize: { type: integer, minimum: 1, maximum: 100 }
+                      total: { type: integer, minimum: 0 }
+                      pageCount: { type: integer, minimum: 0 }
+                      hasNext: { type: boolean }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Importers]
+      summary: Create an OpenShift target
+      x-permission: "importer:target:create"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [targetId, label, profile]
+              properties:
+                targetId:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  description: Immutable selector referenced by OpenShift importer configs (unique across all target kinds)
+                label: { type: string, minLength: 1, maxLength: 100 }
+                description: { type: string, maxLength: 1000 }
+                profile:
+                  type: object
+                  required: [endpoint]
+                  additionalProperties: false
+                  properties:
+                    endpoint:
+                      type: string
+                      maxLength: 2048
+                      description: Cluster API address - https only, no credentials, query or fragment
+      responses:
+        "201":
+          description: Created target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/OpenshiftTarget" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /openshift-targets/{id}:
+    get:
+      tags: [Importers]
+      summary: Get an OpenShift target and how many importer configs use it
+      x-permission: "importer:target:read"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Target detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/OpenshiftTarget" }
+                  usage:
+                    type: object
+                    properties:
+                      configCount: { type: integer, minimum: 0 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Importers]
+      summary: Update an OpenShift target's display metadata
+      x-permission: "importer:target:update"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                label: { type: string, minLength: 1, maxLength: 100 }
+                description: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        "200":
+          description: Updated target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/OpenshiftTarget" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Importers]
+      summary: Delete an OpenShift target (blocked while referenced)
+      x-permission: "importer:target:delete"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "204": { description: Target deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /openshift-targets/{id}/enable:
+    post:
+      tags: [Importers]
+      summary: Re-enable an OpenShift target
+      x-permission: "importer:target:update"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Enabled target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/OpenshiftTarget" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /openshift-targets/{id}/disable:
+    post:
+      tags: [Importers]
+      summary: Disable an OpenShift target and request cancellation of active Hub work
+      x-permission: "importer:target:update"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Disabled target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/OpenshiftTarget" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /openshift-targets/{id}/test:
+    post:
+      tags: [Importers]
+      summary: Test an OpenShift target (one authenticated GET /version, no inventory)
+      x-permission: "importer:target:test"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [configId]
+              additionalProperties: false
+              properties:
+                configId:
+                  type: string
+                  format: uuid
+                  description: Hub-bound OpenShift config that selects this target and supplies the STORED `token` (and optional `caCert`)
+      responses:
+        "200":
+          description: Test result - ok:false carries a non-secret reason
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  error: { type: string }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /docker-targets:
     get:
       tags: [Importers]
@@ -6985,12 +7214,29 @@ components:
       description: Hub-managed Docker Engine access route; profile carries no secret values
       properties:
         id: { type: string, format: uuid }
+        kind: { type: string, enum: [DOCKER], description: Registry kind (spec 104); always DOCKER on this API }
         targetId: { type: string, minLength: 1, maxLength: 200 }
         label: { type: string }
         description: { type: string, nullable: true }
         profile:
           type: object
           description: Transport-discriminated profile — socket {path}, tcp {host,port,caCertKey?,clientCertKey,clientKeyKey}, ssh {host,port?,user,hostKeySha256,privateKeyKey,passphraseKey?}, context {name}
+        enabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    OpenshiftTarget:
+      type: object
+      description: Hub-managed OpenShift cluster access route; the profile is the non-secret API address only (the token and CA certificate are credentials on the importer config)
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [OPENSHIFT] }
+        targetId: { type: string, minLength: 1, maxLength: 200 }
+        label: { type: string }
+        description: { type: string, nullable: true }
+        profile:
+          type: object
+          properties:
+            endpoint: { type: string, description: Cluster API address (https only) }
         enabled: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

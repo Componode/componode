@@ -155,7 +155,7 @@ export async function handleCredentialTest(
     // unprovisioned profiles fail the test with a non-secret reason.
     let resolvedTarget: unknown;
     const manifest = await deps.registry.getManifest(payload.importerName);
-    if (manifest?.targetRefKey) {
+    if (manifest?.targetRefKey && !manifest.targetRefOptional) {
       const targetId = payload.scope?.[manifest.targetRefKey];
       if (typeof targetId !== "string" || targetId.length === 0) {
         return reply(

@@ -57,6 +57,9 @@ import { UxSourceDetailPage } from "@/ux/app/sources/$id";
 import { UxDockerTargetsPage } from "@/ux/app/docker-targets";
 import { UxDockerTargetNewPage } from "@/ux/app/docker-targets/new";
 import { UxDockerTargetDetailPage } from "@/ux/app/docker-targets/$id";
+import { UxOpenshiftTargetsPage } from "@/ux/app/openshift-targets";
+import { UxOpenshiftTargetNewPage } from "@/ux/app/openshift-targets/new";
+import { UxOpenshiftTargetDetailPage } from "@/ux/app/openshift-targets/$id";
 
 // Auth pages render outside the shell (no sidebar/top bar/palette).
 const authed = (element: React.ReactNode, requiredRole?: string) => (
@@ -115,6 +118,9 @@ export const routes: RouteObject[] = [
       { path: "docker-targets", element: authed(<UxDockerTargetsPage />, "ADMIN") },
       { path: "docker-targets/new", element: authed(<UxDockerTargetNewPage />, "ADMIN") },
       { path: "docker-targets/:id", element: authed(<UxDockerTargetDetailPage />, "ADMIN") },
+      { path: "openshift-targets", element: authed(<UxOpenshiftTargetsPage />, "ADMIN") },
+      { path: "openshift-targets/new", element: authed(<UxOpenshiftTargetNewPage />, "ADMIN") },
+      { path: "openshift-targets/:id", element: authed(<UxOpenshiftTargetDetailPage />, "ADMIN") },
       { path: "teams", element: authed(<UxTeamsPage />) },
       { path: "teams/:slug", element: authed(<UxTeamDetailPage />) },
       { path: "lobs", element: authed(<UxLobsPage />) },

@@ -71,6 +71,7 @@ beforeAll(async () => {
     { agentRoutes },
     { agentChannelRoutes },
     { dockerTargetRoutes },
+    { openshiftTargetRoutes },
     { urlCheckRoutes },
     { loadSpec, generateApiDoc, API_MD_PATH },
   ] = await Promise.all([
@@ -96,6 +97,7 @@ beforeAll(async () => {
     import("../../src/routes/agents.js"),
     import("../../src/routes/agent-channel.js"),
     import("../../src/routes/docker-targets.js"),
+    import("../../src/routes/openshift-targets.js"),
     import("../../src/routes/url-checks.js"),
     import("../../scripts/generate-api-doc.js"),
   ]);
@@ -128,6 +130,7 @@ beforeAll(async () => {
     credentialRoutes,
     agentRoutes,
     dockerTargetRoutes,
+    openshiftTargetRoutes,
     urlCheckRoutes,
   ]) {
     await app.register(plugin, { prefix: API_PREFIX });

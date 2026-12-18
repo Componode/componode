@@ -1152,7 +1152,9 @@ export function createDbRemoteRunStore(): RemoteRunStore {
       const missingSecretKeys = (manifest.secrets ?? [])
         .filter((d) => d.required && !(secretRefMap && d.key in secretRefMap))
         .map((d) => d.key);
-      const targetRefKey = manifest.targetRefKey ?? null;
+      // Spec 104: an OPTIONAL target reference is a Hub-registry alternative;
+      // an Agent never uses the Hub registry, so it declares no target need.
+      const targetRefKey = manifest.targetRefOptional ? null : (manifest.targetRefKey ?? null);
       const missingTarget =
         targetRefKey !== null &&
         (typeof config.scope[targetRefKey] !== "string" ||

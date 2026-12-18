@@ -382,6 +382,23 @@ describe("JobExecutor — ImporterSource core (spec 044)", () => {
     expect(nack.payload.reason).toMatch(/^TARGET_RESOLUTION_FAILED/);
   });
 
+  // Spec 104 / ADR-138 A9: an OPTIONAL target reference is Hub-registry only —
+  // an Agent accepts the job with no key and never preflights the registry.
+  it("accepts a job without the key when the target reference is optional", async () => {
+    const { exec, tx } = makeExec(
+      {
+        name: "openshift",
+        run: async function* () {
+          yield baseAsset;
+        } as unknown as Importer["run"],
+      },
+      { targetRefKey: "targetId", targetRefOptional: true },
+    );
+    await exec.handleJobAssign(runId, { importerName: "openshift", scope: { endpoint: "https://api.example.com:6443" } });
+    await waitFor(() => tx.ofType("run.complete").length === 1);
+    expect(tx.ofType("job.ack")[0].payload.accepted).toBe(true);
+  });
+
   it("NACKs TARGET_RESOLUTION_FAILED when registry file is missing", async () => {
     const { exec, tx } = makeExec(
       { name: "docker", run: async function* () {} as never },

@@ -64,6 +64,8 @@ export type ListDockerTargetsQuery = z.infer<typeof listDockerTargetsQuerySchema
 
 export interface DockerTarget {
   id: string;
+  /** Spec 104: registry discriminator; always `DOCKER` on this API. */
+  kind: "DOCKER";
   targetId: string;
   label: string;
   description: string | null;

@@ -507,10 +507,14 @@ export async function testCredential(
   let resolvedTarget: unknown;
   if (testManifest?.targetRefKey) {
     const targetId = input.scope?.[testManifest.targetRefKey];
-    if (typeof targetId !== "string" || !targetId) {
-      throw codedError(400, "TARGET_RESOLUTION_FAILED", `scope key "${testManifest.targetRefKey}" must carry a targetId`);
+    // Spec 104: an optional target reference may be absent (address-carrying config).
+    const skip = testManifest.targetRefOptional === true && (targetId === undefined || targetId === null);
+    if (!skip) {
+      if (typeof targetId !== "string" || !targetId) {
+        throw codedError(400, "TARGET_RESOLUTION_FAILED", `scope key "${testManifest.targetRefKey}" must carry a targetId`);
+      }
+      resolvedTarget = (await resolveHubTargetProfile(targetId, undefined, testManifest.targetKind ?? "DOCKER")).profile;
     }
-    resolvedTarget = (await resolveHubTargetProfile(targetId)).profile;
   }
   const result = await importer.testSecrets(secrets, input.scope, resolvedTarget);
 

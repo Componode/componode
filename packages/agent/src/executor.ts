@@ -134,7 +134,8 @@ export class JobExecutor {
     } catch {
       manifest = null;
     }
-    job.targetRefKey = manifest?.targetRefKey ?? null;
+    // Spec 104: an optional target reference is Hub-registry only (ADR-138 A9).
+    job.targetRefKey = manifest?.targetRefOptional ? null : (manifest?.targetRefKey ?? null);
     job.reportsSourceIdentity = manifest?.reportsSourceIdentity === true;
     if (job.targetRefKey) {
       const targetId = payload.scope?.[job.targetRefKey];

@@ -26,7 +26,7 @@ test.describe('admin journeys', () => {
 
   test('admin navigates sources, agents, docker targets, activity', async ({ page }) => {
     await loginPage(page, 'ADMIN');
-    for (const route of ['/sources', '/agents', '/docker-targets', '/activity', '/sessions', '/credentials', '/settings']) {
+    for (const route of ['/sources', '/agents', '/docker-targets', '/openshift-targets', '/activity', '/sessions', '/credentials', '/settings']) {
       await page.goto(route);
       await expect(page).toHaveURL(new RegExp(route.replace('/', '\\/')));
     }

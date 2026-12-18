@@ -276,6 +276,16 @@ credential persists in the `agent_state` volume across restarts; the ops
 listener is reachable to other containers as `app:9464` but cannot be
 published to the host from the shared namespace.
 
+## OpenShift targets on the Hub (optional)
+
+The OpenShift importer connects over HTTPS only, so the Hub needs no host
+mounts for it — only network reachability to the cluster API. Administrators
+can register cluster API addresses under **Administration → OpenShift
+targets** so importer configurations select a Hub-managed target instead of
+typing an address; the ServiceAccount token and CA certificate stay stored
+credentials. See the [OpenShift importer guide](importers/openshift.md#using-a-hub-managed-target-optional).
+Agent-run OpenShift configurations are unaffected and keep their own address.
+
 ## Docker importer on the Hub (optional)
 
 The Docker importer can run **in-process on the Hub** (Execution = "Hub

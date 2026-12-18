@@ -16,7 +16,8 @@ import {
   type ImporterContext,
 } from "@componode/core";
 import { isClusterRequestError, OpenshiftClient } from "./client.js";
-import { openshiftConfigBase, openshiftConfigSchema, type OpenshiftConfig } from "./config.js";
+import { openshiftConfigBase, openshiftConfigSchema, type ResolvedOpenshiftConfig } from "./config.js";
+import { openshiftTargetProfileSchema } from "./target-profile.js";
 import { Discovery, prefetchOrdered, type ApiReader, type K8sObject } from "./discovery.js";
 import { selectProjects } from "./filter.js";
 import { resolveIdentity } from "./identity.js";
@@ -51,7 +52,7 @@ export type ApiReaderWithClose = ApiReader & { close?(): void };
 
 /** Builds the cluster reader for a run — replaceable in unit tests. */
 export type ApiFactory = (
-  config: OpenshiftConfig,
+  config: ResolvedOpenshiftConfig,
   secrets: Record<string, string>,
   signal: AbortSignal,
 ) => ApiReaderWithClose;
@@ -102,7 +103,7 @@ function outcomeMarker(outcome: PodImageOutcome): BomCapabilityMarker {
 
 export class OpenshiftImporter implements Importer {
   readonly name = "openshift";
-  readonly version = "1.6.0";
+  readonly version = "1.7.0";
 
   constructor(
     private readonly makeApi: ApiFactory = defaultFactory,
@@ -118,7 +119,13 @@ export class OpenshiftImporter implements Importer {
     if (context.signal.aborted) return;
 
     context.reportPhase("Initializing");
-    const parsed = openshiftConfigSchema.parse(config);
+    const configured = openshiftConfigSchema.parse(config);
+    // Spec 104 / ADR-138 Amendment 9: the connection is either carried by the
+    // config or resolved from the Hub-managed target the config selects.
+    const endpoint =
+      configured.endpoint ??
+      openshiftTargetProfileSchema.parse(context.resolveTarget(configured.targetId as string)).endpoint;
+    const parsed: ResolvedOpenshiftConfig = { ...configured, endpoint };
     if (!secrets.token) {
       throw new Error("openshift importer requires a token credential");
     }
@@ -491,9 +498,13 @@ export class OpenshiftImporter implements Importer {
   async testSecrets(
     secrets: Record<string, string>,
     config?: Record<string, unknown>,
+    resolvedTarget?: unknown,
   ): Promise<CredentialTestResult> {
     const parsed = openshiftConfigBase.partial().safeParse(config ?? {});
-    if (!parsed.success || !parsed.data.endpoint) {
+    // Spec 104: the address comes from the config or from the Hub-resolved target.
+    const profile = openshiftTargetProfileSchema.safeParse(resolvedTarget);
+    const endpoint = parsed.success ? (parsed.data.endpoint ?? (profile.success ? profile.data.endpoint : undefined)) : undefined;
+    if (!parsed.success || !endpoint) {
       return { ok: false, error: "A valid https endpoint is required to test the credential" };
     }
     if (!secrets.token) {
@@ -503,7 +514,7 @@ export class OpenshiftImporter implements Importer {
       return { ok: false, error: "Provide both the registry username and password, or neither" };
     }
     const api = this.makeApi(
-      parsed.data as OpenshiftConfig,
+      { ...parsed.data, endpoint } as ResolvedOpenshiftConfig,
       secrets,
       AbortSignal.timeout(15_000),
     );

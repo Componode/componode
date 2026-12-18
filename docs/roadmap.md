@@ -718,6 +718,21 @@ file tracks shipped and upcoming work — update it when a spec completes.
   alters a prior record. Core gains an offline summarizer, nullable trust, and
   report-only `CERTIFICATE` assets.
 
+- `104-openshift-hub-targets` — the Hub-managed target registry now holds
+  OpenShift targets alongside Docker ones (ADR-122 Amendment 2, ADR-138
+  Amendment 9). Administrators register a cluster's HTTPS API address under
+  Administration → OpenShift targets (`/api/v1/openshift-targets`: create,
+  edit label/description, enable, disable, test with `GET /version`, delete;
+  `docker_targets.kind`, migration 041; audit `openshift_target`), and an
+  OpenShift importer configuration can select one with `scope.targetId`
+  instead of typing an `endpoint` (exactly one; a target is optional, existing
+  configurations need no migration). Targets hold no secrets — the token and CA
+  certificate stay stored credentials. Disabling cancels active Hub runs with
+  the neutral `TARGET_DISABLED` reason; delete is refused while referenced.
+  Source identity is the cluster ID, so moving a configuration onto a target
+  keeps its history. Agent-run configurations keep their own endpoint. Docker
+  targets and their API are unchanged (additive `kind` field).
+
 - `103-openshift-registry-credential` — `importer-openshift` can read SBOM
   attestations from private registries, including the OpenShift internal
   registry, with one explicit registry credential (`registryUsername` /
@@ -770,8 +785,9 @@ Next steps, in order (full gap entries in
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
-3. **OpenShift follow-up** (from ADR-138): Hub-managed OpenShift targets,
-   as its own spec.
+3. **OpenShift hardening** (optional follow-ups from ADR-138 Amendment 9):
+   an administrator setting that makes a Hub-managed target mandatory (no
+   typed endpoints), and an Agent-local OpenShift registry.
 
 Further deferred entries — kept here as the standing reference so
 future planning/discussion can surface them directly:

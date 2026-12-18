@@ -6,7 +6,7 @@ import {
   useUpdateImporterConfig,
 } from "@/api/hooks/importers"
 import { apiFetch, fieldErrors, type ApiError } from "@/api/client"
-import type { Credential, DockerTarget, ImporterConfig, ImporterManifest } from "@/api/types"
+import type { Credential, DockerTarget, ImporterConfig, ImporterManifest, OpenshiftTarget } from "@/api/types"
 import type { ImportAgent } from "@componode/core"
 import { FormPage, FormSection } from "@/ux/components/forms/form-shell"
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header"
@@ -100,15 +100,23 @@ function seedScope(
   }
 }
 
+// Spec 104: importers whose target reference is an OPTIONAL alternative to a
+// typed connection field — the key that is exclusive with `targetRefKey`.
+const TARGET_ALTERNATIVE_KEY: Record<string, string> = { openshift: "endpoint" }
+
+type ConnectionMode = "target" | "address"
+
 interface ImporterFormProps {
   config?: ImporterConfig
   manifests: ImporterManifest[]
   credentials: Credential[]
   agents: Pick<ImportAgent, "id" | "name" | "status">[]
   dockerTargets?: Pick<DockerTarget, "id" | "targetId" | "label" | "enabled" | "profile">[]
+  /** Spec 104: Hub-managed OpenShift targets (empty when the viewer cannot list them). */
+  openshiftTargets?: Pick<OpenshiftTarget, "id" | "targetId" | "label" | "enabled" | "profile">[]
 }
 
-export function ImporterForm({ config, manifests, credentials, agents, dockerTargets = [] }: ImporterFormProps) {
+export function ImporterForm({ config, manifests, credentials, agents, dockerTargets = [], openshiftTargets = [] }: ImporterFormProps) {
   const navigate = useNavigate()
   const createConfig = useCreateImporterConfig()
   const updateConfig = useUpdateImporterConfig()
@@ -138,6 +146,7 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
   const [errors, setErrors] = React.useState<Errors>({})
   const [collectionDraft, setCollectionDraft] = React.useState<CollectionDraft | null>(null)
   const [reattachSourceId, setReattachSourceId] = React.useState(NONE)
+  const [connectionChoice, setConnectionChoice] = React.useState<ConnectionMode | null>(null)
 
   const boundToAgent = agentId !== HUB
   const manifest = manifests.find((m) => m.name === importerName)
@@ -154,10 +163,30 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
   // Hub-bound targetRefKey importers pick from the Hub target registry;
   // agent-bound keep free-text because the Hub can't enumerate agent-local
   // registries (spec 049).
-  const hubTargetPicker = Boolean(targetRefKey) && !boundToAgent
+  // Spec 104: an optional target reference sits next to a typed connection
+  // field (OpenShift `endpoint`); the user picks one — exactly one is sent.
+  const targetOptional = Boolean(manifest?.targetRefOptional)
+  const alternativeKey = targetOptional ? TARGET_ALTERNATIVE_KEY[importerName] : undefined
+  const targetKind = manifest?.targetKind ?? "DOCKER"
+  const kindTargets = targetKind === "OPENSHIFT" ? openshiftTargets : dockerTargets
+  const connectionMode: ConnectionMode =
+    boundToAgent || !targetOptional
+      ? "address"
+      : (connectionChoice ??
+        (config
+          ? config.scope && (config.scope as Record<string, unknown>).targetId
+            ? "target"
+            : "address"
+          : kindTargets.some((t) => t.enabled)
+            ? "target"
+            : "address"))
+  const hubTargetPicker = Boolean(targetRefKey) && !boundToAgent && (!targetOptional || connectionMode === "target")
   const renderedScopeFields = scopeFields.filter(
     (f) =>
       (!hubTargetPicker || f.key !== targetRefKey) &&
+      // Optional target: hide the unused side of the either/or pair.
+      !(targetOptional && !hubTargetPicker && f.key === targetRefKey) &&
+      !(targetOptional && hubTargetPicker && f.key === alternativeKey) &&
       // Spec 076 / FR-011 — the declared-edge opt-in is a bomImporterEdges
       // surface: flag-off hides the switch entirely, never disables it.
       (flags.bomImporterEdges || f.key !== manifest?.declaredEdgesConfigKey),
@@ -439,10 +468,18 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
       }
     } else {
       if (hubTargetPicker && !scopeValues[targetRefKey!]) {
-        fieldErrs[targetRefKey!] = "Docker target is required."
+        fieldErrs[targetRefKey!] = `${targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"} target is required.`
+      }
+      if (targetOptional && !hubTargetPicker && alternativeKey) {
+        const v = scopeValues[alternativeKey]
+        if (v === undefined || v === "") {
+          fieldErrs[alternativeKey] = `${scopeFields.find((f) => f.key === alternativeKey)?.label ?? alternativeKey} is required.`
+        }
       }
       for (const f of scopeFields) {
         if (hubTargetPicker && f.key === targetRefKey) continue
+        // Optional-target importers validate the active side above.
+        if (targetOptional && (f.key === targetRefKey || f.key === alternativeKey)) continue
         const v = scopeValues[f.key]
         const missing =
           v === undefined ||
@@ -452,6 +489,11 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
         if (f.required && missing) fieldErrs[f.key] = `${f.label} is required.`
       }
       scope = typedScope()
+      // Exactly one connection source is sent (spec 104, FR-007).
+      if (targetOptional && targetRefKey && alternativeKey) {
+        if (hubTargetPicker) delete scope[alternativeKey]
+        else delete scope[targetRefKey]
+      }
     }
     // JSON sub-editors / unrecognized-fields parse errors block submit —
     // a live parse error outranks a required-field miss for the same key.
@@ -738,28 +780,58 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
             </FieldGroup>
           ) : (
             <>
+              {targetOptional && !boundToAgent && (
+                <Field>
+                  <FieldLabel htmlFor="i-connection">Connection</FieldLabel>
+                  <Select
+                    value={connectionMode}
+                    onValueChange={(v) => {
+                      const mode = v as ConnectionMode
+                      setConnectionChoice(mode)
+                      // One connection source per config: drop the other side.
+                      if (mode === "target" && alternativeKey) setScopeValue(alternativeKey, undefined)
+                      if (mode === "address" && targetRefKey) setScopeValue(targetRefKey, undefined)
+                    }}
+                  >
+                    <SelectTrigger id="i-connection" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="target">Hub-managed target</SelectItem>
+                      <SelectItem value="address">Type the API address</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FieldDescription>
+                    {connectionMode === "target"
+                      ? kindTargets.length === 0
+                        ? "No targets are available to you. Ask an administrator to register one under Administration → OpenShift targets, or type the API address instead."
+                        : "The Hub connects only to the address an administrator registered for the selected target."
+                      : "The address is stored in this configuration. Prefer a Hub-managed target when one exists."}
+                  </FieldDescription>
+                </Field>
+              )}
               {hubTargetPicker && (
                 <Field data-invalid={scopeFieldErrors[targetRefKey!] ? true : undefined}>
-                  <FieldLabel htmlFor="i-target">Docker target <span className="text-destructive"> *</span></FieldLabel>
+                  <FieldLabel htmlFor="i-target">{targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"} target <span className="text-destructive"> *</span></FieldLabel>
                   <Select
                     value={typeof scopeValues[targetRefKey!] === "string" ? String(scopeValues[targetRefKey!]) : ""}
                     onValueChange={(v) => setScopeValue(targetRefKey!, v)}
                   >
                     <SelectTrigger id="i-target" className="w-full" aria-invalid={scopeFieldErrors[targetRefKey!] ? true : undefined}>
-                      <SelectValue placeholder={"Select a Docker target"} />
+                      <SelectValue placeholder={`Select ${targetKind === "OPENSHIFT" ? "an OpenShift" : "a Docker"} target`} />
                     </SelectTrigger>
                     <SelectContent>
-                      {(dockerTargets ?? [])
+                      {kindTargets
                         .filter((t) => t.enabled || t.targetId === scopeValues[targetRefKey!])
                         .map((t) => (
                           <SelectItem key={t.id} value={t.targetId} disabled={!t.enabled}>
-                            {t.label} — {String(t.profile.transport)}{t.enabled ? "" : " (disabled)"}
+                            {t.label} — {String((t.profile as Record<string, unknown>).transport ?? (t.profile as Record<string, unknown>).endpoint)}{t.enabled ? "" : " (disabled)"}
                           </SelectItem>
                         ))}
                     </SelectContent>
                   </Select>
                   <FieldDescription>
-                    Hub-managed access route. Manage targets under Administration → Docker targets.
+                    Hub-managed access route. Manage targets under Administration → {targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"} targets.
                   </FieldDescription>
                   {scopeFieldErrors[targetRefKey!] && <FieldError>{scopeFieldErrors[targetRefKey!]}</FieldError>}
                 </Field>

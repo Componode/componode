@@ -23,6 +23,7 @@ import { useListState } from "@/ux/hooks/use-list-state";
 import { useListSearch } from "@/ux/hooks/use-list-search";
 import { errorMessage } from "@/ux/lib/api-state";
 import { ux } from "@/ux/lib/paths";
+import { TargetKindSwitch } from "@/ux/components/admin/target-kind-switch";
 import type { DockerTarget } from "@/api/types";
 
 /** Curated hover-summary fields for a docker target (spec 068 US4). */
@@ -77,6 +78,7 @@ export function UxDockerTargetsPage() {
           </Button>
         }
       />
+      <TargetKindSwitch active="docker" />
       <ListToolbar
         query={query}
         onQueryChange={setQuery}

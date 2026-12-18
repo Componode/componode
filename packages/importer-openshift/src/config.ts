@@ -6,7 +6,7 @@ export const DEFAULT_ENVIRONMENT_LABEL = "environment";
 // https only, no embedded credentials, no query or fragment: the token is
 // sent only to this host and the URL is part of the Source identity
 // fallback, so it must never carry secrets (ADR-138 Amendment 1).
-function isSafeEndpoint(value: string): boolean {
+export function isSafeEndpoint(value: string): boolean {
   try {
     const url = new URL(value);
     return (
@@ -37,6 +37,8 @@ const projectGlobs = z.array(z.string().trim().min(1).max(253)).max(100);
 // registry-credential field: unknown keys are rejected by `.strict()`.
 export const openshiftConfigBase = z
   .object({
+    // Spec 104 / ADR-138 Amendment 9: exactly one of `endpoint` (config-carried)
+    // or `targetId` (Hub-managed target) — enforced by the refine below.
     endpoint: z
       .string()
       .trim()
@@ -44,7 +46,15 @@ export const openshiftConfigBase = z
       .refine(isSafeEndpoint, {
         message: "endpoint must be an https:// URL without credentials, query or fragment",
       })
-      .describe("OpenShift API server URL (https only), e.g. https://api.cluster.example.com:6443"),
+      .optional()
+      .describe("OpenShift API server URL (https only), e.g. https://api.cluster.example.com:6443. Leave empty when selecting a Hub-managed target"),
+    targetId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(200)
+      .optional()
+      .describe("Hub-managed OpenShift target to connect through instead of typing an API address"),
     sourceKey: z
       .string()
       .trim()
@@ -146,7 +156,12 @@ export const openshiftConfigBase = z
   })
   .strict();
 
-export const openshiftConfigSchema = openshiftConfigBase.refine(
+export const openshiftConfigSchema = openshiftConfigBase
+  .refine((c) => (c.endpoint === undefined) !== (c.targetId === undefined), {
+    message: "Provide exactly one of endpoint or targetId",
+    path: ["targetId"],
+  })
+  .refine(
   (c) => !c.importDeclaredEdges || c.includePodImageSbom || c.trackRouteCertificates || c.importPlatformObjects,
   {
     message: "Declared-edge import requires the pod-image SBOM inventory, Route certificate tracking or Operators/ImageStreams/BuildConfigs import",
@@ -155,3 +170,6 @@ export const openshiftConfigSchema = openshiftConfigBase.refine(
 );
 
 export type OpenshiftConfig = z.infer<typeof openshiftConfigSchema>;
+
+/** A parsed config whose connection source has been resolved to an address. */
+export type ResolvedOpenshiftConfig = OpenshiftConfig & { endpoint: string };

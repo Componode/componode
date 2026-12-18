@@ -174,3 +174,7 @@ Source-scoped sharing and reconciliation need a typed persistence record.
 
 **Amended by ADR-126**: the schema gains a managed-check key and typed
 Source→URL Check memberships; existing observation records remain unchanged.
+
+---
+
+**Amended by ADR-122 Amendment 2**: `docker_targets` gains `kind` (`DOCKER`|`OPENSHIFT`, default `DOCKER`, CHECK from core `HUB_TARGET_KINDS`) and an index on it (spec 104, migration 041).

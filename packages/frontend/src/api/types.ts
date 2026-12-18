@@ -81,6 +81,10 @@ export interface ImporterManifest {
   secrets?: Array<{ key: string; label: string; required: boolean }>;
   requiresAgent?: boolean;
   targetRefKey?: string;
+  /** Spec 104: registry kind `targetRefKey` resolves against (default DOCKER). */
+  targetKind?: "DOCKER" | "OPENSHIFT";
+  /** Spec 104: the target reference is an optional alternative to a typed connection. */
+  targetRefOptional?: boolean;
   /** Spec 076 / ADR-133 — scope key that opts the importer into declared edges. */
   declaredEdgesConfigKey?: string;
 }
@@ -687,8 +691,21 @@ export interface SourceMembershipsResponse {
 
 export type DockerTransportProfile = Record<string, unknown>;
 
+export interface OpenshiftTarget {
+  id: string;
+  kind: "OPENSHIFT";
+  targetId: string;
+  label: string;
+  description: string | null;
+  profile: { endpoint: string };
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface DockerTarget {
   id: string;
+  kind?: "DOCKER";
   targetId: string;
   label: string;
   description: string | null;
