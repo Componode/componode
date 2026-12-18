@@ -30,6 +30,7 @@ import {
   type WorkloadTopology,
 } from "./mapping.js";
 import { listProjectServices, resolveRouteExposure } from "./route-exposure.js";
+import { routeCertificateAsset, routeCertificateRelationships } from "./route-certificate.js";
 
 const PROJECT_CONCURRENCY = 4;
 
@@ -63,7 +64,7 @@ function outcomeMarker(outcome: PodImageOutcome): BomCapabilityMarker {
 
 export class OpenshiftImporter implements Importer {
   readonly name = "openshift";
-  readonly version = "1.2.0";
+  readonly version = "1.3.0";
 
   constructor(
     private readonly makeApi: ApiFactory = defaultFactory,
@@ -133,6 +134,9 @@ export class OpenshiftImporter implements Importer {
       // Spec 099 / ADR-136 Amendment 3 - observed topology carrier 2. The
       // Cluster marker is the worst outcome across Projects; never fails a run.
       let topologyMarker: BomCapabilityMarker = { status: "OK" };
+      // Spec 100 — Route certificates (counts only; never certificate text).
+      let certificateMarker: BomCapabilityMarker = { status: "OK" };
+      const certificateStats = { declared: 0, notDeclared: 0, unreadable: 0 };
       const topologyStats = { attachedWorkloads: 0, degradedProjects: 0 };
       // Spec 098 / ADR-133 - declared-edge carrier 5. Run-level library maps
       // are fed per workload and drained after the last Project so each
@@ -249,7 +253,25 @@ export class OpenshiftImporter implements Importer {
           yield emit(asset, `${w.kind} in ${name}`);
         }
         for (const r of res.routes) {
-          yield emit(routeAsset(mapCtx, name, labels, r), `Route in ${name}`);
+          if (!parsed.trackRouteCertificates) {
+            yield emit(routeAsset(mapCtx, name, labels, r), `Route in ${name}`);
+            continue;
+          }
+          const cert = routeCertificateAsset({ identity, project: name, route: r });
+          const unreadable = cert.state === "UNREADABLE";
+          const marker: BomCapabilityMarker = unreadable
+            ? { status: "UNAVAILABLE", message: "A Route's declared certificate could not be read" }
+            : { status: "OK" };
+          if (cert.state === "DECLARED") certificateStats.declared += 1;
+          else if (unreadable) certificateStats.unreadable += 1;
+          else certificateStats.notDeclared += 1;
+          if (unreadable) certificateMarker = worstMarker(certificateMarker, marker);
+          const routeWithCertificate = routeAsset(mapCtx, name, labels, r, marker);
+          if (parsed.importDeclaredEdges) {
+            routeWithCertificate.relationships = routeCertificateRelationships(cert.state, cert.asset.externalId);
+          }
+          yield emit(routeWithCertificate, `Route in ${name}`);
+          yield emit(cert.asset, `Route certificate in ${name}`);
         }
         for (const c of res.claims) {
           yield emit(claimAsset(mapCtx, name, c), `PersistentVolumeClaim in ${name}`);
@@ -281,11 +303,20 @@ export class OpenshiftImporter implements Importer {
           status: topologyMarker.status,
         });
       }
+      if (parsed.trackRouteCertificates) {
+        context.logger.info("openshift route certificates", {
+          declared: certificateStats.declared,
+          notDeclared: certificateStats.notDeclared,
+          unreadable: certificateStats.unreadable,
+          status: certificateMarker.status,
+        });
+      }
       // Last, so its capability markers cover every list the run attempted.
       const capabilities = {
         ...discovery.capabilities,
         ...(podSbom ? { podImageSbom: podMarker } : {}),
         ...(parsed.importObservedTopology ? { observedTopology: topologyMarker } : {}),
+        ...(parsed.trackRouteCertificates ? { routeCertificates: certificateMarker } : {}),
       };
       yield emit(clusterAsset(mapCtx, facts, capabilities), "Cluster");
       context.reportPhase("Completed");

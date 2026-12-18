@@ -81,8 +81,9 @@ export const openshiftConfigBase = z
       .describe(
         "Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus anonymous pull access to the images' registries",
       ),
-    // Spec 098 / ADR-133 — declared-edge carrier 5. The pod-image SBOM fetch
-    // is the only edge source, so the switch requires includePodImageSbom.
+    // Spec 098 / ADR-133 — declared-edge carrier 5. Edge sources are the
+    // pod-image SBOM fetch and (spec 100) Route certificate tracking, so the
+    // switch requires one of them.
     importDeclaredEdges: z
       .boolean()
       .default(false)
@@ -97,13 +98,23 @@ export const openshiftConfigBase = z
       .describe(
         "Report which Routes currently reach each workload as observed topology. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps.",
       ),
+    // Spec 100 / ADR-137 Amendment + ADR-138 Amendment 5 — Route TLS certificates.
+    // Reads only the public certificate each Route declares in the Route
+    // resource already listed: no extra permission, no private keys, no Secrets,
+    // no connection to the Route's host.
+    trackRouteCertificates: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Record the public certificate each Route declares as a Certificate Component and flag when it changes. Reads only the Route resources already listed: it never reads private keys or Secrets and never connects to the Route's host. Routes that use the router's default certificate or passthrough have none to track.",
+      ),
   })
   .strict();
 
 export const openshiftConfigSchema = openshiftConfigBase.refine(
-  (c) => !c.importDeclaredEdges || c.includePodImageSbom,
+  (c) => !c.importDeclaredEdges || c.includePodImageSbom || c.trackRouteCertificates,
   {
-    message: "Declared-edge import requires the pod-image SBOM inventory",
+    message: "Declared-edge import requires the pod-image SBOM inventory or Route certificate tracking",
     path: ["importDeclaredEdges"],
   },
 );

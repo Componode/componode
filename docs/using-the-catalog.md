@@ -35,7 +35,12 @@ changed since your last visit and what needs a decision:
   TLS certificates, `GONE` instances, and overdue sunsets. A changed
   certificate stays listed until you open its Certificate Component and
   choose **Acknowledge** (see the
-  [Web URL importer](./importers/web-url.md#tls-certificate-tracking)).
+  [Web URL importer](./importers/web-url.md#tls-certificate-tracking)). OpenShift
+  Routes that declare their own certificate appear the same way when the
+  importer's `trackRouteCertificates` option is on (see
+  [OpenShift](./importers/openshift.md#optional-route-tls-certificates)); their
+  trust shows as "not assessed", and a Route that stops declaring a certificate
+  is reported as "Certificate no longer declared".
 - **Instance health** — RUNNING/STOPPED/ERROR/GONE counts as reported by
   the latest import of each source.
 - **Recent activity** and **catalog completeness** — the audit tail plus

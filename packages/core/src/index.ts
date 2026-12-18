@@ -747,4 +747,9 @@ export type {
   UrlCheckWindow,
   UrlCheckWindowParam,
 } from "./constants/url-check.js";
-export { fetchCertificate } from "./monitoring/tls-certificate.js";
+export {
+  fetchCertificate,
+  summarizeDeclaredCertificate,
+  DeclaredCertificateError,
+  type DeclaredCertificateErrorCode,
+} from "./monitoring/tls-certificate.js";

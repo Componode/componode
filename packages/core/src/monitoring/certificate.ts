@@ -21,7 +21,9 @@ export interface CertificateSummary {
   keyType: string;
   keyBits: number | null;
   signatureAlgorithm: string;
-  trusted: boolean;
+  /** `null` = trust was not assessed (provider-declared certificate, no connection). */
+  trusted: boolean | null;
+  /** `"NOT_ASSESSED"` when `trusted` is `null`. */
   authorizationError: string | null;
   issuerChain: { subject: string; fingerprintSha256: string }[];
 }
@@ -30,6 +32,8 @@ export interface CertificateSummary {
 export type CertificateObservation =
   | { state: "OBSERVED"; certificate: CertificateSummary }
   | { state: "TLS_ABSENT" }
+  /** Spec 100: the provider's resource no longer declares a certificate. */
+  | { state: "NOT_DECLARED" }
   | { state: "UNAVAILABLE"; reason: string };
 
 function sameSet(a: string[], b: string[]): boolean {
@@ -125,6 +129,10 @@ export function planCertificateUpdate(
   }
 
   // No baseline yet (first sighting, or only failures so far): record silently.
+  // A "not declared" report never creates a baseline — there is nothing to track.
+  if (observation.state === "NOT_DECLARED" && (!stored || stored.certificate === null)) {
+    return { action: "skip", details: stored ?? fresh(null, false), change: null };
+  }
   if (!stored || stored.certificate === null) {
     if (observation.state === "OBSERVED") {
       return { action: "write", details: fresh(observation.certificate, false), change: null };
@@ -134,6 +142,26 @@ export function planCertificateUpdate(
   }
 
   const last = stored.certificate;
+  if (observation.state === "NOT_DECLARED") {
+    if (stored.tlsAbsent) return { action: "skip", details: stored, change: null };
+    return {
+      action: "write",
+      change: { classification: "CERTIFICATE_NOT_DECLARED", before: lite(last), after: null },
+      details: {
+        ...stored,
+        endpoint,
+        tlsAbsent: true,
+        observedAt: nowIso,
+        changedAt: nowIso,
+        previous: {
+          fingerprintSha256: last.fingerprintSha256,
+          issuer: last.issuer,
+          notAfter: last.notAfter,
+          classification: "CERTIFICATE_NOT_DECLARED",
+        },
+      },
+    };
+  }
   if (observation.state === "TLS_ABSENT") {
     if (stored.tlsAbsent) return { action: "skip", details: stored, change: null };
     return {
@@ -205,6 +233,7 @@ export function readCertificateAssetDetails(details: unknown): {
     }
   }
   if (o?.state === "TLS_ABSENT") return { endpoint, observation: { state: "TLS_ABSENT" } };
+  if (o?.state === "NOT_DECLARED") return { endpoint, observation: { state: "NOT_DECLARED" } };
   return {
     endpoint,
     observation: {

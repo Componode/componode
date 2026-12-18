@@ -114,3 +114,5 @@ never reappear.
 **Amended by ADR-137**: manifest `declaredEdgesDefault` opens the edge gate by default for Web/API importers.
 
 **Amended by ADR-138**: Amendment 3 adds `importer-openshift` as the fifth declared-edge carrier (spec 098).
+
+**Amended by ADR-138**: Amendment 5 adds Route TLS certificates as an edge source for `importer-openshift` (spec 100); `importDeclaredEdges` is valid with `trackRouteCertificates` alone.

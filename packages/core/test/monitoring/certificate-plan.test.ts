@@ -1,9 +1,14 @@
 import { describe, it, expect } from "vitest";
 import {
   planCertificateUpdate,
+  readCertificateAssetDetails,
   type CertificateDetails,
   type CertificateSummary,
 } from "../../src/monitoring/certificate.js";
+import {
+  CERTIFICATE_CHANGE_CLASSIFICATIONS,
+  CERTIFICATE_CHANGE_LABELS,
+} from "../../src/constants/certificate.js";
 
 const cert = (over: Partial<CertificateSummary> = {}): CertificateSummary => ({
   fingerprintSha256: "AA",
@@ -131,5 +136,75 @@ describe("planCertificateUpdate", () => {
     expect(plan.change).toBeNull();
     expect(plan.details.tlsAbsent).toBe(true);
     expect(plan.details.certificate).toBeNull();
+  });
+});
+
+// Spec 100 / ADR-137 Amendment — provider-declared certificates.
+describe("planCertificateUpdate — NOT_DECLARED (spec 100)", () => {
+  const notDeclared = { state: "NOT_DECLARED" as const };
+
+  it("classifies CERTIFICATE_NOT_DECLARED against a stored certificate and keeps the previous summary", () => {
+    const plan = planCertificateUpdate(stored(), endpoint, notDeclared, NOW);
+    expect(plan.action).toBe("write");
+    expect(plan.change?.classification).toBe("CERTIFICATE_NOT_DECLARED");
+    expect(plan.change?.before?.fingerprintSha256).toBe("AA");
+    expect(plan.change?.after).toBeNull();
+    expect(plan.details.tlsAbsent).toBe(true);
+    expect(plan.details.changedAt).toBe(NOW);
+    expect(plan.details.previous?.classification).toBe("CERTIFICATE_NOT_DECLARED");
+    expect(plan.details.previous?.fingerprintSha256).toBe("AA");
+    expect(plan.details.certificate?.fingerprintSha256).toBe("AA");
+  });
+
+  it("skips a repeated NOT_DECLARED (already recorded)", () => {
+    const already = stored({ tlsAbsent: true });
+    expect(planCertificateUpdate(already, endpoint, notDeclared, NOW).action).toBe("skip");
+  });
+
+  it("skips with no baseline write when there is no stored record at all", () => {
+    const plan = planCertificateUpdate(null, endpoint, notDeclared, NOW);
+    expect(plan.action).toBe("skip");
+    expect(plan.change).toBeNull();
+  });
+
+  it("skips when the stored record is only a pending (certificate-less) record", () => {
+    const plan = planCertificateUpdate(stored({ certificate: null }), endpoint, notDeclared, NOW);
+    expect(plan.action).toBe("skip");
+    expect(plan.change).toBeNull();
+  });
+
+  it("treats a certificate declared again after NOT_DECLARED as a normal classified change", () => {
+    const after = planCertificateUpdate(stored(), endpoint, notDeclared, NOW).details;
+    const again = planCertificateUpdate(after, endpoint, obs(cert({ fingerprintSha256: "BB" })), NOW);
+    expect(again.action).toBe("write");
+    expect(again.change?.classification).toBe("RENEWED");
+    expect(again.details.tlsAbsent).toBe(false);
+  });
+
+  it("still leaves a stored record untouched on UNAVAILABLE", () => {
+    const plan = planCertificateUpdate(stored(), endpoint, { state: "UNAVAILABLE", reason: "CERT_UNREADABLE" }, NOW);
+    expect(plan.action).toBe("skip");
+  });
+});
+
+describe("readCertificateAssetDetails — NOT_DECLARED (spec 100)", () => {
+  it("round-trips the NOT_DECLARED observation", () => {
+    const r = readCertificateAssetDetails({
+      endpoint: { instanceKey: "k", url: "https://x" },
+      observation: { state: "NOT_DECLARED" },
+    });
+    expect(r.observation).toEqual({ state: "NOT_DECLARED" });
+  });
+
+  it("degrades an unknown state to UNAVAILABLE", () => {
+    const r = readCertificateAssetDetails({ endpoint: {}, observation: { state: "SOMETHING_NEW" } });
+    expect(r.observation.state).toBe("UNAVAILABLE");
+  });
+});
+
+describe("certificate change labels (spec 100)", () => {
+  it("labels the new classification", () => {
+    expect(CERTIFICATE_CHANGE_LABELS.CERTIFICATE_NOT_DECLARED).toBe("Certificate no longer declared");
+    expect(CERTIFICATE_CHANGE_CLASSIFICATIONS).toContain("CERTIFICATE_NOT_DECLARED");
   });
 });

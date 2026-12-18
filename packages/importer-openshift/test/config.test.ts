@@ -69,7 +69,9 @@ describe("openshiftConfigSchema", () => {
     expect(res.success).toBe(false);
     if (!res.success) {
       const issue = res.error.issues.find((i) => i.path.join(".") === "importDeclaredEdges");
-      expect(issue?.message).toBe("Declared-edge import requires the pod-image SBOM inventory");
+      expect(issue?.message).toBe(
+        "Declared-edge import requires the pod-image SBOM inventory or Route certificate tracking",
+      );
     }
   });
 
@@ -96,7 +98,7 @@ describe("openshiftConfigSchema", () => {
 describe("manifest", () => {
   it("declares the ADR-138 surface", () => {
     expect(manifest.name).toBe("openshift");
-    expect(manifest.version).toBe("1.2.0");
+    expect(manifest.version).toBe("1.3.0");
     expect(manifest.implPath).toBe("@componode/importer-openshift/importer");
     expect(manifest.reportsSourceIdentity).toBe(true);
     expect(manifest.autoGroups).toBe("source");
@@ -150,5 +152,36 @@ describe("importObservedTopology (spec 099)", () => {
   it("is exposed by the manifest schema as a boolean defaulting to false", () => {
     const shape = (manifest.configSchema as typeof openshiftConfigSchema).parse(base);
     expect(shape.importObservedTopology).toBe(false);
+  });
+});
+
+describe("trackRouteCertificates (spec 100)", () => {
+  it("defaults to false and accepts a boolean", () => {
+    expect(openshiftConfigSchema.parse(base).trackRouteCertificates).toBe(false);
+    expect(openshiftConfigSchema.parse({ ...base, trackRouteCertificates: true }).trackRouteCertificates).toBe(true);
+  });
+
+  it("rejects a non-boolean value", () => {
+    for (const bad of ["yes", 1, null]) {
+      expect(openshiftConfigSchema.safeParse({ ...base, trackRouteCertificates: bad }).success).toBe(false);
+    }
+  });
+
+  it("still rejects unknown keys", () => {
+    expect(openshiftConfigSchema.safeParse({ ...base, trackRouteCertificate: true }).success).toBe(false);
+  });
+
+  it("allows importDeclaredEdges with trackRouteCertificates alone, and still rejects it with neither source", () => {
+    expect(
+      openshiftConfigSchema.safeParse({ ...base, trackRouteCertificates: true, importDeclaredEdges: true }).success,
+    ).toBe(true);
+    const res = openshiftConfigSchema.safeParse({ ...base, importDeclaredEdges: true });
+    expect(res.success).toBe(false);
+    if (!res.success) {
+      const issue = res.error.issues.find((i) => i.path.join(".") === "importDeclaredEdges");
+      expect(issue?.message).toBe(
+        "Declared-edge import requires the pod-image SBOM inventory or Route certificate tracking",
+      );
+    }
   });
 });

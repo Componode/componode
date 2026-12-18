@@ -705,6 +705,19 @@ file tracks shipped and upcoming work — update it when a spec completes.
   Existing Component Topology and Product Supporting-infrastructure surfaces
   render the facts unchanged; zero backend or frontend source changes.
 
+- `100-openshift-route-tls-certificates` — `importer-openshift` Route TLS
+  certificate tracking (ADR-137 Amendment 1, ADR-138 Amendment 5): opt-in
+  `trackRouteCertificates` records the public certificate each Route declares as
+  a Certificate Component (subject, issuer, SANs, validity, key, fingerprint),
+  with the Web/API change detection, quiet baseline, **Needs attention** item
+  and acknowledge flow. Evidence is the Route resource only — no private key,
+  no Secret, no connection to the Route host, no new permission; Routes on the
+  router default certificate or passthrough have none to track and trust is
+  "not assessed". A Route that stops declaring a certificate is classified
+  `CERTIFICATE_NOT_DECLARED`. An unreadable certificate never fails a run or
+  alters a prior record. Core gains an offline summarizer, nullable trust, and
+  report-only `CERTIFICATE` assets.
+
 ## Next — post-v1.1
 
 The shipped list above is the canonical inventory. The next initiative comes
@@ -721,8 +734,8 @@ Next steps, in order (full gap entries in
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
-3. **OpenShift follow-ups** (from ADR-138) — each its own spec: Route TLS
-   certificate tracking, Operators / ImageStreams / BuildConfigs,
+3. **OpenShift follow-ups** (from ADR-138) — each its own spec: Operators /
+   ImageStreams / BuildConfigs,
    Hub-managed OpenShift targets, storage-mount and cluster-placement
    topology (`MOUNTS` to volume claims, `RUNS_ON`), and an explicit registry
    credential for private-registry image SBOMs (ADR-138 Amendment 3).

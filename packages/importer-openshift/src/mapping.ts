@@ -244,6 +244,8 @@ export function routeAsset(
   project: string,
   projectLabels: Labels,
   route: K8sObject,
+  // Spec 100 — present only while Route certificate tracking is on.
+  certificateMarker?: BomCapabilityMarker,
 ): DiscoveredAsset {
   const name = nameOf(route);
   const host = str(route.spec?.host, 253);
@@ -272,6 +274,7 @@ export function routeAsset(
       tlsTermination: termination,
       targetService: str(route.spec?.to?.name, 253),
       admitted: status === null ? null : status === "RUNNING",
+      ...(certificateMarker ? { capabilities: { routeCertificates: certificateMarker } } : {}),
     },
     instances: [instance],
   };

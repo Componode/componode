@@ -113,6 +113,26 @@ describe("CertificateDetailsSection", () => {
     expect(screen.getByText(/no longer serves TLS/i)).toBeTruthy();
   });
 
+  it("shows trust as not assessed (never Untrusted) for a provider-declared certificate (spec 100)", () => {
+    wrap(component({ certificate: { ...CERT, trusted: null, authorizationError: "NOT_ASSESSED" }, tlsAbsent: false }));
+    expect(screen.getByText("Trust not assessed")).toBeTruthy();
+    expect(screen.queryByText("Untrusted")).toBeNull();
+    expect(screen.queryByText("Trusted")).toBeNull();
+    expect(screen.queryByText(/NOT_ASSESSED/)).toBeNull();
+  });
+
+  it("explains a certificate that is no longer declared without claiming TLS stopped (spec 100)", () => {
+    wrap(component({
+      certificate: { ...CERT, trusted: null, authorizationError: "NOT_ASSESSED" },
+      tlsAbsent: true,
+      changedAt: "2026-12-10T00:00:00.000Z",
+      previous: { fingerprintSha256: "AA:BB:CC", issuer: "CN=Good CA", notAfter: "2026-07-01T00:00:00.000Z", classification: "CERTIFICATE_NOT_DECLARED" },
+    }));
+    expect(screen.getAllByText(/Certificate no longer declared/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/no longer declares its own certificate/i)).toBeTruthy();
+    expect(screen.queryByText(/no longer serves TLS/i)).toBeNull();
+  });
+
   it("renders nothing for a component with no certificate facts", () => {
     const { container } = wrap(component(null));
     expect(container.textContent).toBe("");

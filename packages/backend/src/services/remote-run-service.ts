@@ -130,6 +130,8 @@ export interface RemoteRunStore {
       subjectInstanceId: string;
       entries: DiscoveredObservedTopology[];
     }[];
+    /** Spec 100: report-only asset that created nothing. */
+    skipped?: true;
   }>;
   /** Register-or-match the reported Source, bind the config, stamp
    *  `import_runs.sourceId`. Returns the source id. */
@@ -685,6 +687,8 @@ export class RemoteRunService implements RemoteRunHandler {
       }
       const asset = raw as DiscoveredAsset;
       const result = await this.store.processAsset(entry.job, asset);
+      // Spec 100: a report-only asset that created nothing is counted as processed (above) but never yielded, created or updated.
+      if (result.skipped) continue;
       entry.yieldedComponentIds.add(result.componentId);
       entry.externalIdToComponentId.set(asset.externalId, result.componentId);
       if (entry.job.declaredEdgesEnabled) {
