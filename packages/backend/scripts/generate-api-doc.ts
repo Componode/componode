@@ -101,6 +101,8 @@ const CODE_MEANINGS: Record<string, string> = {
     "Docker target delete blocked by referencing importer configs (409)",
   TARGET_RESOLUTION_FAILED:
     "Target profile could not be resolved or is malformed (400)",
+  TARGET_REQUIRED:
+    "Workspace policy requires a registered Hub-managed OpenShift target; a typed endpoint was refused (400)",
 };
 
 interface Operation {

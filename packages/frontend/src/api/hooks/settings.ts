@@ -9,6 +9,17 @@ export function useSettings() {
   });
 }
 
+/** Spec 105: workspace importer policy + derived non-compliant count (admin-only). */
+export function useImporterPolicy(enabled = true) {
+  return useQuery({
+    queryKey: ["settings", "importer-policy"],
+    enabled,
+    retry: false,
+    queryFn: () =>
+      api<{ policy: { requireOpenshiftTarget: boolean; nonCompliantConfigCount: number } }>("/settings/importer-policy"),
+  });
+}
+
 export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({

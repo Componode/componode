@@ -16,6 +16,7 @@ import { flags } from "@/ux/lib/flags"
 import { ux } from "@/ux/lib/paths"
 import type { ImporterConfig } from "@/ux/lib/view-types"
 import { cn } from "@/ux/lib/utils"
+import { NON_COMPLIANT_LABEL } from "@/ux/lib/importer-policy"
 
 /** 14-day sparkline of run outcomes. One bar per day; red bar = a failed run that day. */
 function RunHistory({ history }: { history: ImporterConfig["history"] }) {
@@ -33,7 +34,7 @@ function RunHistory({ history }: { history: ImporterConfig["history"] }) {
   )
 }
 
-export function ImporterCard({ importer: i }: { importer: ImporterConfig }) {
+export function ImporterCard({ importer: i, nonCompliant = false }: { importer: ImporterConfig; nonCompliant?: boolean }) {
   const trigger = useTriggerImportRun()
   const update = useUpdateImporterConfig()
   const aggregates = useRunAggregates(i.id)
@@ -84,6 +85,7 @@ export function ImporterCard({ importer: i }: { importer: ImporterConfig }) {
             </span>
           )}
         </div>
+        {nonCompliant && <StatusBadge tone="warning" label={NON_COMPLIANT_LABEL} />}
         {flags.historyAggregates ? (
           <RunHistory history={aggregates.data ?? []} />
         ) : (

@@ -105,6 +105,7 @@ exception is `GET /metrics`, which is served at the root.
 | `TARGET_DISABLED` | Docker target is disabled — blocked for new configs, runs, and tests (409) |
 | `TARGET_IN_USE` | Docker target delete blocked by referencing importer configs (409) |
 | `TARGET_RESOLUTION_FAILED` | Target profile could not be resolved or is malformed (400) |
+| `TARGET_REQUIRED` | Workspace policy requires a registered Hub-managed OpenShift target; a typed endpoint was refused (400) |
 | `URL_CHECK_NOT_FOUND` | URL check not found (404) |
 | `MONITORING_SETUP_NOT_FOUND` | Component monitoring setup not found (404) |
 | `URL_CHECK_WRITE_DEPRECATED` | Direct URL check writes are deprecated — manage checks through the ImporterConfig (410) |
@@ -185,6 +186,7 @@ only), `userId, createdAt, lastSeenAt, expiresAt, revokedAt?`.
 |---|---|---|---|
 | GET | `/api/v1/settings` | Read application settings | `settings:update` |
 | PATCH | `/api/v1/settings` | Update application settings | `settings:update` |
+| GET | `/api/v1/settings/importer-policy` | Read the importer policy (spec 105) | `settings:update` |
 | GET | `/api/v1/settings/oidc` | Read OIDC configuration | `oidc:configure` |
 | PUT | `/api/v1/settings/oidc` | Update OIDC configuration (tests issuer discovery) | `oidc:configure` |
 <!-- /GENERATED:table:Settings -->

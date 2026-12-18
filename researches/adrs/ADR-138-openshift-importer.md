@@ -568,6 +568,45 @@ amendment lets an OpenShift configuration use it.
 **Amends**: Amendment 1 item 1; ADR-056 A1 / ADR-116 A5 usage (an optional
 `targetRefKey` is now declared by OpenShift).
 
+
+## Amendment 10 — Workspace policy: mandatory Hub-managed target (spec 105)
+
+Amendment 9 item 1 kept the typed `endpoint` as an equal alternative to a
+selected target. Organisations that treat the target registry as an allowlist
+need to close that door, so this amendment adds an opt-in workspace policy.
+
+1. **Setting.** `requireOpenshiftTarget` (boolean, default `false`) joins the
+   typed workspace settings (`app_settings`, no migration, no env override). It
+   is written through `PATCH /settings` and read through `GET /settings`, both
+   `settings:update` (ADMIN). `GET /settings/importer-policy` (same permission,
+   side-effect free) returns `{ policy: { requireOpenshiftTarget,
+   nonCompliantConfigCount } }`; the count is derived (never stored) and is 0
+   while the setting is off.
+2. **Save-time enforcement only.** With the setting on, creating or updating a
+   Hub-run (`agentId` null) OpenShift configuration is refused with
+   `400 TARGET_REQUIRED` unless it selects a target. A typed endpoint is
+   accepted solely on an update that leaves an existing Hub-run config's
+   `scope.endpoint` unchanged (so label, schedule, pause and filter edits still
+   save). Agent-bound configs and every other importer are exempt; an
+   Agent to Hub switch with a typed address is refused. The check runs inside
+   the save transaction and reads the setting from it, so concurrent toggles
+   are evaluated against committed state. It extends, and does not replace, the
+   either/or rule of Amendment 9 item 1.
+3. **Runs are never gated.** Existing address-carrying configurations keep
+   running; they are flagged "typed address - not allowed by workspace policy"
+   in the importer list/detail and counted next to the setting. Converting one
+   to a target keeps its Source (identity is the cluster ID, Amendment 9 item 4).
+4. **Error code.** `TARGET_REQUIRED` (400) is added to the core error-code set.
+5. **Audit.** The existing `settings`/`updated` entry gains
+   `requireOpenshiftTargetPrevious` and `nonCompliantOpenshiftConfigs` when the
+   setting is in the patch.
+6. **Not changed.** No new permission, config endpoint, importer capability or
+   schema; the Agent-local registry and target consolidation are separate
+   follow-ups.
+
+**Amends**: Amendment 9 item 1; refines ADR-071 (error-code set).
 ---
 
 **Amended by ADR-122 Amendment 2**: OpenShift targets share the Hub registry through a `kind` discriminator.
+
+**Amended by ADR-138 Amendment 10** (above): the typed endpoint can be made unavailable by workspace policy (spec 105).

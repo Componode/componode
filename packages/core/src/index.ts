@@ -94,7 +94,14 @@ export type { CredentialKind } from "./constants/credential-kind.js";
 export { IMPORT_RUN_CANCEL_REASONS } from "./constants/import-run-cancel-reason.js";
 export type { ImportRunCancelReason } from "./constants/import-run-cancel-reason.js";
 export { HUB_TARGET_KINDS } from "./constants/hub-target-kind.js";
-export { HUB_TARGET_KIND_LABEL, manifestTargetKind, isOptionalTargetRefAbsent, agentTargetRefKey } from "./importer-target-ref.js";
+export {
+  HUB_TARGET_KIND_LABEL,
+  manifestTargetKind,
+  isOptionalTargetRefAbsent,
+  agentTargetRefKey,
+  OPENSHIFT_IMPORTER_NAME,
+  typedOpenshiftEndpoint,
+} from "./importer-target-ref.js";
 export type { HubTargetKind } from "./constants/hub-target-kind.js";
 export {
   createOpenshiftTargetSchema,

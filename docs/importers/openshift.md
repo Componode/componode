@@ -477,6 +477,33 @@ their own `endpoint`; selecting a target on an agent-bound configuration is
 rejected, and switching a configuration between Hub and Agent clears its target
 and credential selection.
 
+## Requiring Hub-managed targets (optional)
+
+By default a configuration may carry a typed cluster address. An administrator
+can make registered targets mandatory under **Settings → Workspace → Importers →
+Require Hub-managed targets for OpenShift** (off by default; administrators only).
+
+With the setting on:
+
+- Creating or changing a **Hub-run** OpenShift configuration to use a typed
+  address is refused with `TARGET_REQUIRED`; select an enabled target instead.
+  The importer form offers only the target picker and says so; if no enabled
+  target exists it asks you to have an administrator register one under
+  **Administration → Targets**.
+- **Agent-run** configurations and all other importers are not affected (Agents
+  have no target registry).
+- Existing configurations that carry a typed address **keep running**. They are
+  flagged *Typed address — not allowed by workspace policy* in the importer list
+  and detail, and the settings screen shows how many there are. Label, schedule,
+  pause and filter edits still save; only changing the address is refused.
+
+**Converting a flagged configuration:** edit it, pick the registered target for
+the same cluster, and save. Source identity is the cluster ID, so the Source,
+Components and run history continue unchanged. Turning the setting off restores
+typed addresses and changes no configuration. Every change of the setting appears
+in **Activity** with who changed it, the previous value and the number of typed
+configurations at that moment.
+
 ## Credentials
 
 Create a credential (Settings → Credentials) with:
@@ -580,6 +607,7 @@ reports. Set `autoGroup: false` to freeze them.
 | Private-registry images have no packages although a registry credential is set | `podImageSbom` says `registry credential configuration is incomplete` (one secret missing, or secrets without `registryCredentialHosts`, or hosts without secrets) or `registry authentication failed for <host>` (wrong credential, or the registry host is not listed exactly as the pod's image names it) | Set both secrets and list the exact `host[:port]` from the image reference; for the internal registry use a ServiceAccount token with `system:image-puller`. |
 | `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom`, `trackRouteCertificates` or `importPlatformObjects` | Turn on one of them as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |
+| Saving fails with `TARGET_REQUIRED` | The workspace requires Hub-managed targets and the configuration carries a typed address | Select an enabled target (ask an administrator to [register one](#using-a-hub-managed-target-optional) if the list is empty). |
 | Saving a configuration fails with `TARGET_NOT_FOUND` or `TARGET_DISABLED` | The selected target does not exist, is disabled, or is a Docker target | Pick an enabled OpenShift target, or ask an administrator to enable or register one. |
 | Saving fails with `CREDENTIAL_MISSING_KEY` after choosing a target | The linked stored credential has no `token` key | Link a credential that contains `token` (and `caCert` for a private CA). |
 | A run fails with `TARGET_DISABLED` | The target was disabled after the configuration was saved | Re-enable the target, or move the configuration to another target. |

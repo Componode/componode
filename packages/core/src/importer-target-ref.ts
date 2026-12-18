@@ -30,3 +30,16 @@ export function agentTargetRefKey(manifest: TargetRefManifest | null | undefined
   if (!manifest || manifest.targetRefOptional) return null;
   return manifest.targetRefKey ?? null;
 }
+
+/** Registry name of the OpenShift importer (spec 105 policy applies to it only). */
+export const OPENSHIFT_IMPORTER_NAME = "openshift";
+
+/**
+ * The typed OpenShift API address carried by a config scope, or null when the
+ * scope selects a target / carries none. The single definition of "typed
+ * address" shared by the save-time policy and the UI flags (spec 105).
+ */
+export function typedOpenshiftEndpoint(scope: Record<string, unknown> | null | undefined): string | null {
+  const endpoint = scope?.endpoint;
+  return typeof endpoint === "string" && endpoint !== "" ? endpoint : null;
+}

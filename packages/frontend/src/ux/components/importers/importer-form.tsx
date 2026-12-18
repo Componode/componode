@@ -7,7 +7,7 @@ import {
 } from "@/api/hooks/importers"
 import { apiFetch, fieldErrors, type ApiError } from "@/api/client"
 import type { Credential, DockerTarget, ImporterConfig, ImporterManifest, OpenshiftTarget } from "@/api/types"
-import type { ImportAgent } from "@componode/core"
+import { OPENSHIFT_IMPORTER_NAME, typedOpenshiftEndpoint, type ImportAgent } from "@componode/core"
 import { FormPage, FormSection } from "@/ux/components/forms/form-shell"
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header"
 import { Alert, AlertDescription, AlertTitle } from "@/ux/components/ui/alert"
@@ -114,9 +114,11 @@ interface ImporterFormProps {
   dockerTargets?: Pick<DockerTarget, "id" | "targetId" | "label" | "enabled" | "profile">[]
   /** Spec 104: Hub-managed OpenShift targets (empty when the viewer cannot list them). */
   openshiftTargets?: Pick<OpenshiftTarget, "id" | "targetId" | "label" | "enabled" | "profile">[]
+  /** Spec 105: workspace policy — Hub-run OpenShift configs must select a registered target. */
+  requireOpenshiftTarget?: boolean
 }
 
-export function ImporterForm({ config, manifests, credentials, agents, dockerTargets = [], openshiftTargets = [] }: ImporterFormProps) {
+export function ImporterForm({ config, manifests, credentials, agents, dockerTargets = [], openshiftTargets = [], requireOpenshiftTarget = false }: ImporterFormProps) {
   const navigate = useNavigate()
   const createConfig = useCreateImporterConfig()
   const updateConfig = useUpdateImporterConfig()
@@ -170,17 +172,29 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
   const targetKind = manifest?.targetKind ?? "DOCKER"
   const targetLabel = targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"
   const kindTargets = targetKind === "OPENSHIFT" ? openshiftTargets : dockerTargets
+  // Spec 105: with the workspace policy on, a Hub-run OpenShift config may only
+  // select a target. A config that already carries a typed address is
+  // grandfathered: it keeps the address option so unrelated edits still save.
+  const policyActive = requireOpenshiftTarget && importerName === OPENSHIFT_IMPORTER_NAME && targetOptional && !boundToAgent
+  const hasTypedAddress =
+    config !== undefined &&
+    config.importerName === OPENSHIFT_IMPORTER_NAME &&
+    config.agentId == null &&
+    typedOpenshiftEndpoint(config.scope as Record<string, unknown> | null) !== null
+  const targetOnly = policyActive && !hasTypedAddress
   const connectionMode: ConnectionMode =
     boundToAgent || !targetOptional
       ? "address"
-      : (connectionChoice ??
-        (config
-          ? config.scope && (config.scope as Record<string, unknown>).targetId
-            ? "target"
-            : "address"
-          : kindTargets.some((t) => t.enabled)
-            ? "target"
-            : "address"))
+      : targetOnly
+        ? "target"
+        : (connectionChoice ??
+          (config
+            ? config.scope && (config.scope as Record<string, unknown>).targetId
+              ? "target"
+              : "address"
+            : kindTargets.some((t) => t.enabled)
+              ? "target"
+              : "address"))
   const hubTargetPicker = Boolean(targetRefKey) && !boundToAgent && (!targetOptional || connectionMode === "target")
   const renderedScopeFields = scopeFields.filter(
     (f) =>
@@ -781,7 +795,18 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
             </FieldGroup>
           ) : (
             <>
-              {targetOptional && !boundToAgent && (
+              {policyActive && (
+                <Alert variant={hasTypedAddress ? "destructive" : "default"} data-testid="target-policy-note">
+                  <AlertDescription>
+                    {hasTypedAddress
+                      ? "This configuration still uses a typed address, which workspace policy no longer allows for new or changed addresses. Select a Hub-managed target to convert it; leaving the address unchanged is still allowed."
+                      : kindTargets.some((t) => t.enabled)
+                        ? "Workspace policy requires a registered Hub-managed target for OpenShift. Select one below."
+                        : "Workspace policy requires a registered Hub-managed target for OpenShift, and none is available yet. Ask an administrator to register one under Administration → Targets."}
+                  </AlertDescription>
+                </Alert>
+              )}
+              {targetOptional && !boundToAgent && !targetOnly && (
                 <Field>
                   <FieldLabel htmlFor="i-connection">Connection</FieldLabel>
                   <Select

@@ -42,6 +42,7 @@ export interface AppSettings {
   sessionIdleTimeoutMs: number;
   sessionAbsoluteTimeoutMs: number;
   defaultUserRole: UserRole;
+  requireOpenshiftTarget: boolean;
 }
 
 export interface OidcConfig {

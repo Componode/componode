@@ -3,6 +3,9 @@ import { useCredentials } from "@/api/hooks/credentials";
 import { useImporters } from "@/api/hooks/importers";
 import { useAllDockerTargets } from "@/api/hooks/docker-targets";
 import { useAllOpenshiftTargets } from "@/api/hooks/openshift-targets";
+import { useImporterPolicy } from "@/api/hooks/settings";
+import { useSession } from "@/api/hooks/auth";
+import { canAccess } from "@/ux/lib/nav";
 import { ImporterForm } from "@/ux/components/importers/importer-form";
 import { PageContainer } from "@/ux/components/patterns/page-header";
 import { ErrorState, TableSkeleton } from "@/ux/components/patterns/states";
@@ -17,8 +20,11 @@ export function UxImporterNewPage() {
   // Spec 104: viewers who cannot list targets still get the address option, so a
   // failed/pending target list never blocks the form.
   const openshiftTargets = useAllOpenshiftTargets();
+  const session = useSession();
+  // Spec 105: the policy read is admin-only; other roles skip it (no 403 toast).
+  const policy = useImporterPolicy(canAccess(session.data?.role ?? "VIEWER", "ADMIN"));
 
-  if (manifests.isPending || credentials.isPending || agents.isPending || dockerTargets.isPending) {
+  if (manifests.isPending || credentials.isPending || agents.isPending || dockerTargets.isPending || policy.isLoading) {
     return (
       <PageContainer width="narrow">
         <Card className="py-0">
@@ -42,6 +48,7 @@ export function UxImporterNewPage() {
       agents={agents.data ?? []}
       dockerTargets={dockerTargets.data ?? []}
       openshiftTargets={openshiftTargets.data ?? []}
+      requireOpenshiftTarget={policy.data?.policy.requireOpenshiftTarget ?? false}
     />
   );
 }
