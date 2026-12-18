@@ -21,6 +21,7 @@ const TOKEN = 'sha256~pw-mock-openshift-token';
 const WORKLOAD = { name: 'pw-shop/web', slug: 'pw-shop-deployment-web' };
 const ROUTE = { name: 'pw-shop/web', slug: 'pw-shop-route-web' };
 const DB = { name: 'pw-shop/db', slug: 'pw-shop-statefulset-db' };
+const CLAIM = { slug: 'pw-shop-pvc-db-data' };
 
 function pgClient() {
   const secrets = Object.fromEntries(
@@ -76,6 +77,8 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
   let workloadId = '';
   let routeId = '';
   let dbId = '';
+  let claimId = '';
+  let clusterId = '';
 
   const setTopology = async (on: boolean) => {
     const patch = await api('PATCH', `/api/v1/importer-configs/${configId}`, {
@@ -124,6 +127,9 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
     workloadId = find(list, 'CONTAINER', WORKLOAD.slug)?.id;
     routeId = find(list, 'NETWORK', ROUTE.slug)?.id;
     dbId = find(list, 'CONTAINER', DB.slug)?.id;
+    claimId = find(list, 'STORAGE', CLAIM.slug)?.id;
+    clusterId = list.find((c) => c.resourceType === 'Cluster')?.id;
+    expect(claimId && clusterId, 'claim and Cluster components imported').toBeTruthy();
     expect(workloadId && routeId && dbId, 'workload, Route and db components imported').toBeTruthy();
 
     expect((await forward(api, workloadId)).data).toHaveLength(0);
@@ -137,25 +143,36 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
     await page.goto('/importers/new');
     await page.locator('#i-provider').click();
     await page.getByRole('option', { name: 'OpenShift' }).click();
-    await expect(page.getByText(/Report which Routes currently reach each workload/)).toBeVisible();
+    await expect(page.getByText(/Report observed topology for each workload/)).toBeVisible();
     const toggle = page.getByRole('switch', { name: /importObservedTopology|observed topology/i }).first();
     await expect(toggle).toBeVisible();
     await expect(toggle).not.toBeChecked();
   });
 
-  test('option on: the workload reports the Route that reaches it and nothing else', async () => {
+  test('option on: the workload reports its Route and its cluster placement, the StatefulSet its claim mount', async () => {
     await setTopology(true);
     const run = await triggerAndWait(api, configId);
     expect(run.status, JSON.stringify(run)).toBe('COMPLETED');
 
     const fwd = await forward(api, workloadId);
-    expect(fwd.data).toHaveLength(1);
-    expect(fwd.data[0].relation).toBe('ATTACHED_TO');
-    expect(fwd.data[0].targetComponent.id).toBe(routeId);
-    expect(fwd.data[0].subjectComponent.id).toBe(workloadId);
+    expect(fwd.data.map((r: any) => [r.relation, r.targetComponent.id]).sort()).toEqual(
+      [['ATTACHED_TO', routeId], ['RUNS_ON', clusterId]].sort(),
+    );
+    expect(fwd.data.every((r: any) => r.subjectComponent.id === workloadId)).toBe(true);
 
-    // The StatefulSet's Service has no Route: an authoritative empty set.
-    expect((await forward(api, dbId)).data).toHaveLength(0);
+    // Spec 101: the StatefulSet's Service has no Route (no attachment), it runs
+    // on the Cluster and mounts its claim at the pod's path; the emptyDir volume
+    // never appears.
+    const db = await forward(api, dbId);
+    expect(db.data.map((r: any) => [r.relation, r.targetComponent.id, r.destination ?? null]).sort()).toEqual(
+      [['MOUNTS', claimId, '/var/lib/db'], ['RUNS_ON', clusterId, null]].sort(),
+    );
+    expect(JSON.stringify(db.data)).not.toContain('scratch');
+
+    const claimRev = await forward(api, claimId, 'reverse');
+    expect(claimRev.data.map((r: any) => r.subjectComponent.id)).toEqual([dbId]);
+    const clusterRev = await forward(api, clusterId, 'reverse');
+    expect(clusterRev.data.map((r: any) => r.subjectComponent.id)).toEqual(expect.arrayContaining([workloadId, dbId]));
 
     const rev = await forward(api, routeId, 'reverse');
     expect(rev.data.map((r: any) => r.subjectComponent.id)).toEqual([workloadId]);
@@ -167,7 +184,8 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
 
   test('re-running an unchanged cluster keeps exactly one fact per attachment', async () => {
     expect((await triggerAndWait(api, configId)).status).toBe('COMPLETED');
-    expect((await forward(api, workloadId)).data).toHaveLength(1);
+    expect((await forward(api, workloadId)).data).toHaveLength(2);
+    expect((await forward(api, dbId)).data).toHaveLength(2);
   });
 
   test('workload Topology tab lists the Route with provenance; the Route tab lists the workload', async ({ page }) => {
@@ -175,6 +193,7 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
     await page.goto(`/components/${WORKLOAD.slug}?tab=topology`);
     await expect(page.getByRole('radio', { name: 'Instance topology' })).toBeChecked();
     await expect(page.getByText('attached to').first()).toBeVisible();
+    await expect(page.getByText('runs on').first()).toBeVisible();
     // The Route shares its name with the workload (`pw-shop/web`), so match by href.
     const routeLink = page.locator(`a[href$="/components/${ROUTE.slug}"]`).first();
     await expect(routeLink).toBeVisible();
@@ -189,6 +208,14 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByText('attached to').first()).toBeVisible();
     await expect(page.getByText(/1–1 of 1|1 of 1/).first()).toBeVisible();
+  });
+
+  test('the StatefulSet Topology tab shows the claim mount with its path', async ({ page }) => {
+    await loginPage(page, 'VIEWER');
+    await page.goto(`/components/${DB.slug}?tab=topology`);
+    await expect(page.getByText('mounts').first()).toBeVisible();
+    await expect(page.getByText('/var/lib/db').first()).toBeVisible();
+    await expect(page.locator(`a[href$="/components/${CLAIM.slug}"]`).first()).toBeVisible();
   });
 
   test('a Product depending on the workload shows the Route under Supporting infrastructure', async ({ page }) => {
@@ -208,7 +235,7 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
       await loginPage(page, 'VIEWER');
       await page.goto(`/products/${slug}?tab=components`);
       await expect(page.getByText(/1 of 1 reachable Components? has visible reported support/)).toBeVisible();
-      const toggle = page.getByRole('button', { name: /Supporting infrastructure \(1\) for/ });
+      const toggle = page.getByRole('button', { name: /Supporting infrastructure \(2\) for/ });
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await toggle.click();
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
@@ -230,7 +257,7 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
     const list = await openshiftComponents(api);
     expect(find(list, 'CONTAINER', WORKLOAD.slug)).toBeTruthy();
     expect(find(list, 'NETWORK', ROUTE.slug)).toBeTruthy();
-    expect((await forward(api, workloadId)).data).toHaveLength(1);
+    expect((await forward(api, workloadId)).data).toHaveLength(2);
 
     const detail = await api('GET', `/api/v1/components/${workloadId}`);
     const caps = detail.body.component.details?.capabilities ?? {};
@@ -240,6 +267,24 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
     const cluster = list.find((c) => c.resourceType === 'Cluster');
     const clusterDetail = await api('GET', `/api/v1/components/${cluster.id}`);
     expect(clusterDetail.body.component.details?.capabilities?.observedTopology?.status).toBe('FORBIDDEN');
+    await scenario('topology');
+  });
+
+  test('a mounted claim the run never imported withholds only that workload; prior facts and a content-free marker remain', async () => {
+    await scenario('claim-unresolved');
+    const run = await triggerAndWait(api, configId);
+    expect(run.status, JSON.stringify(run)).toBe('COMPLETED');
+
+    // db-0 mounts `ghost-data`: the StatefulSet keeps its previous facts and says why.
+    const db = await forward(api, dbId);
+    expect(db.data.map((r: any) => r.relation).sort()).toEqual(['MOUNTS', 'RUNS_ON']);
+    const dbDetail = await api('GET', `/api/v1/components/${dbId}`);
+    const marker = dbDetail.body.component.details?.capabilities?.observedTopology;
+    expect(marker?.status).toBe('UNAVAILABLE');
+    expect(JSON.stringify(marker)).not.toContain('ghost-data');
+
+    // The sibling workload is unaffected and still reports a full set.
+    expect((await forward(api, workloadId)).data).toHaveLength(2);
     await scenario('topology');
   });
 
@@ -254,6 +299,6 @@ test.describe.serial('openshift observed topology (spec 099)', () => {
     expect((await forward(api, workloadId)).data).toHaveLength(0);
 
     await setTopology(true);
-    expect((await forward(api, workloadId)).data).toHaveLength(1);
+    expect((await forward(api, workloadId)).data).toHaveLength(2);
   });
 });

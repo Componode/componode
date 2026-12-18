@@ -29,6 +29,7 @@ import {
   type MapContext,
   type WorkloadTopology,
 } from "./mapping.js";
+import { normalizeTopology, resolveWorkloadStorage } from "./storage-topology.js";
 import { listProjectServices, resolveRouteExposure } from "./route-exposure.js";
 import { routeCertificateAsset, routeCertificateRelationships } from "./route-certificate.js";
 
@@ -137,7 +138,7 @@ export class OpenshiftImporter implements Importer {
       // Spec 100 — Route certificates (counts only; never certificate text).
       let certificateMarker: BomCapabilityMarker = { status: "OK" };
       const certificateStats = { declared: 0, notDeclared: 0, unreadable: 0 };
-      const topologyStats = { attachedWorkloads: 0, degradedProjects: 0 };
+      const topologyStats = { attachedWorkloads: 0, degradedProjects: 0, placedWorkloads: 0, mountedClaims: 0, unresolvedWorkloads: 0 };
       // Spec 098 / ADR-133 - declared-edge carrier 5. Run-level library maps
       // are fed per workload and drained after the last Project so each
       // once-per-identity LIBRARY yield carries the run-wide edge union.
@@ -178,10 +179,12 @@ export class OpenshiftImporter implements Importer {
           }
         }
 
-        // Spec 099 - Route exposure. Present (possibly []) for every workload
+        // Specs 099/101 - Route exposure, claim mounts and cluster placement. Present (possibly []) for every workload
         // of a fully-read Project; absent, with a marker, when any read of the
         // chain did not complete - never a partially authoritative set.
         let exposure: Map<string, string[]> | undefined;
+        // Spec 101 - cluster placement and claim mounts, from the same pod read.
+        let storage: ReturnType<typeof resolveWorkloadStorage> | undefined;
         let topologyDegraded: BomCapabilityMarker | undefined;
         if (parsed.importObservedTopology && podRead) {
           context.reportPhase(`Resolving Route exposure in ${name}`);
@@ -205,6 +208,15 @@ export class OpenshiftImporter implements Importer {
               pods: podRead.pods,
               workloads: res.workloads,
             });
+            storage = resolveWorkloadStorage({
+              identity,
+              project: name,
+              workloads: res.workloads,
+              pods: podRead.pods,
+              claimNames: new Set(
+                res.claims.map((c) => c.metadata?.name).filter((n): n is string => typeof n === "string" && n !== ""),
+              ),
+            });
           }
         }
 
@@ -218,16 +230,29 @@ export class OpenshiftImporter implements Importer {
               : undefined;
           if (found?.entries) podStats.workloads += 1;
           const targets = exposure?.get(key);
-          const topology: WorkloadTopology | undefined = exposure
-            ? {
-                entries: (targets ?? []).map((targetExternalId) => ({
-                  type: "ATTACHED_TO" as const,
-                  targetExternalId,
-                })),
-              }
-            : topologyDegraded
-              ? { marker: topologyDegraded }
-              : undefined;
+          const stored = storage?.get(key);
+          let topology: WorkloadTopology | undefined;
+          if (exposure && stored && "unresolved" in stored) {
+            // A mounted claim this run cannot resolve: only this workload omits
+            // its set (prior claims kept); the message never names the claim.
+            const marker: BomCapabilityMarker = {
+              status: "UNAVAILABLE",
+              message: `a mounted volume claim could not be resolved in ${name}`,
+            };
+            topologyMarker = worstMarker(topologyMarker, marker);
+            topologyStats.unresolvedWorkloads += 1;
+            topology = { marker };
+          } else if (exposure) {
+            const entries = normalizeTopology([
+              ...(stored && "entries" in stored ? stored.entries : []),
+              ...(targets ?? []).map((targetExternalId) => ({ type: "ATTACHED_TO" as const, targetExternalId })),
+            ]);
+            topologyStats.placedWorkloads += entries.filter((e) => e.type === "RUNS_ON").length;
+            topologyStats.mountedClaims += entries.filter((e) => e.type === "MOUNTS").length;
+            topology = { entries };
+          } else if (topologyDegraded) {
+            topology = { marker: topologyDegraded };
+          }
           if (targets && targets.length > 0) topologyStats.attachedWorkloads += 1;
           const asset = workloadAsset(mapCtx, name, labels, w, bom, topology);
           if (parsed.importDeclaredEdges && found?.entries) {
@@ -299,6 +324,9 @@ export class OpenshiftImporter implements Importer {
       if (parsed.importObservedTopology) {
         context.logger.info("openshift observed topology", {
           workloadsAttached: topologyStats.attachedWorkloads,
+          placedWorkloads: topologyStats.placedWorkloads,
+          mountedClaims: topologyStats.mountedClaims,
+          unresolvedWorkloads: topologyStats.unresolvedWorkloads,
           degradedProjects: topologyStats.degradedProjects,
           status: topologyMarker.status,
         });

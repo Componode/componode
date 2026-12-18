@@ -5,6 +5,7 @@ import {
   type DiscoveredAsset,
   type DiscoveredAssetInstance,
   type DiscoveredBomEntry,
+  type DiscoveredObservedTopology,
   type Environment,
 } from "@componode/core";
 import type { Capabilities, ClusterFacts, K8sObject, TaggedWorkload } from "./discovery.js";
@@ -162,13 +163,14 @@ export interface WorkloadBom {
 }
 
 /**
- * Observed topology for one workload (spec 099, ADR-136). `entries` present
+ * Observed topology for one workload (specs 099 and 101, ADR-136): `ATTACHED_TO`
+ * Routes, `MOUNTS` claims and `RUNS_ON` the Cluster. `entries` present
  * (including `[]`) is authoritative for the instance; a marker-only value
  * means the chain could not be read, so the field stays absent and prior
  * claims are preserved.
  */
 export interface WorkloadTopology {
-  entries?: { type: "ATTACHED_TO"; targetExternalId: string }[];
+  entries?: DiscoveredObservedTopology[];
   marker?: BomCapabilityMarker;
 }
 

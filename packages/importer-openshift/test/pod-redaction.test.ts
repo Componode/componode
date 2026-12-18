@@ -64,3 +64,67 @@ describe("pod-image enrichment redaction", () => {
     expect(leaks(logs, [WEB_REF, DB_REF, "quay.io"])).toEqual([]);
   });
 });
+
+// Spec 101 / FR-010 - mounts and placement never leak what a pod spec holds
+// beyond the claim's own identity edge: no mount path, volume name, host path,
+// sub-path, ConfigMap or Secret name in logs, markers or details.
+describe("storage topology redaction (spec 101)", () => {
+  const SECRETS = ["MOUNT-PATH-SECRET-/srv/x", "volname-SECRET-1", "host-SECRET-/etc/shadow", "SUBPATH-SECRET-9", "cm-SECRET-name", "sec-SECRET-name"];
+  const replies = baseReplies({
+    "/namespaces/shop/persistentvolumeclaims": [{ metadata: { name: "data" }, spec: {} }], "/api/v1/namespaces/shop/services": [],
+    [PODS]: [
+      {
+        metadata: { name: "db-0", ownerReferences: [{ kind: "StatefulSet", name: "db", controller: true }] },
+        spec: {
+          volumes: [
+            { name: "volname-SECRET-1", persistentVolumeClaim: { claimName: "ghost-claim-unresolved" } },
+            { name: "h", hostPath: { path: "host-SECRET-/etc/shadow" } },
+            { name: "c", configMap: { name: "cm-SECRET-name" } },
+            { name: "s", secret: { secretName: "sec-SECRET-name" } },
+          ],
+          containers: [
+            {
+              name: "c",
+              image: "quay.io/acme/db:1",
+              volumeMounts: [
+                { name: "volname-SECRET-1", mountPath: "MOUNT-PATH-SECRET-/srv/x", subPath: "SUBPATH-SECRET-9" },
+                { name: "h", mountPath: "/h" },
+                { name: "c", mountPath: "/c" },
+                { name: "s", mountPath: "/s" },
+              ],
+            },
+          ],
+        },
+        status: { phase: "Running" },
+      },
+    ],
+  });
+
+  it("never surfaces mount paths or volume details in logs, markers or assets (unresolved claim)", async () => {
+    const { assets, logs } = await runDetailed(replies, { importObservedTopology: true }, {});
+    // The unresolved workload carries only a content-free marker.
+    const db = assets.find((a) => a.resourceType === "StatefulSet");
+    expect(db?.instances[0]).not.toHaveProperty("observedTopology");
+    expect(leaks({ assets, logs }, [...SECRETS, "ghost-claim-unresolved"])).toEqual([]);
+  });
+
+  it("reports a resolved mount path only as the topology destination", async () => {
+    const ok = baseReplies({
+      "/namespaces/shop/persistentvolumeclaims": [{ metadata: { name: "data" }, spec: {} }], "/api/v1/namespaces/shop/services": [],
+      [PODS]: [
+        {
+          metadata: { name: "db-0", ownerReferences: [{ kind: "StatefulSet", name: "db", controller: true }] },
+          spec: {
+            volumes: [{ name: "volname-SECRET-1", persistentVolumeClaim: { claimName: "data" } }],
+            containers: [{ name: "c", volumeMounts: [{ name: "volname-SECRET-1", mountPath: "/var/lib/data", subPath: "SUBPATH-SECRET-9" }] }],
+          },
+          status: { phase: "Running" },
+        },
+      ],
+    });
+    const { assets, logs } = await runDetailed(ok, { importObservedTopology: true }, {});
+    expect(leaks({ assets, logs }, ["volname-SECRET-1", "SUBPATH-SECRET-9"])).toEqual([]);
+    expect(leaks(logs, ["/var/lib/data"])).toEqual([]);
+    expect(JSON.stringify(assets.find((a) => a.resourceType === "StatefulSet")?.instances[0]?.observedTopology)).toContain("/var/lib/data");
+  });
+});

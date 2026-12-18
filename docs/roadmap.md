@@ -718,6 +718,18 @@ file tracks shipped and upcoming work — update it when a spec completes.
   alters a prior record. Core gains an offline summarizer, nullable trust, and
   report-only `CERTIFICATE` assets.
 
+- `101-openshift-storage-placement-topology` — `importer-openshift` reports the
+  remaining two observed-topology relations under the existing
+  `importObservedTopology` opt-in (ADR-136 Amendment 4, ADR-138 Amendment 6):
+  `MOUNTS` from each workload instance to the PersistentVolumeClaim components
+  its live pods mount (destination = container mount path; ephemeral, ConfigMap,
+  Secret, projected and host-path volumes never reported) and `RUNS_ON` the
+  Cluster component. Targets resolve only to claims and the Cluster yielded in
+  the same run; a mounted claim the run did not import omits only that
+  workload's set (prior facts kept) with an `observedTopology` marker, and a
+  failed pod, controller or Service read still degrades the whole Project
+  without failing the run. No new permission and no backend or frontend change.
+
 ## Next — post-v1.1
 
 The shipped list above is the canonical inventory. The next initiative comes
@@ -736,8 +748,7 @@ Next steps, in order (full gap entries in
 
 3. **OpenShift follow-ups** (from ADR-138) — each its own spec: Operators /
    ImageStreams / BuildConfigs,
-   Hub-managed OpenShift targets, storage-mount and cluster-placement
-   topology (`MOUNTS` to volume claims, `RUNS_ON`), and an explicit registry
+   Hub-managed OpenShift targets, and an explicit registry
    credential for private-registry image SBOMs (ADR-138 Amendment 3).
 
 Further deferred entries — kept here as the standing reference so
