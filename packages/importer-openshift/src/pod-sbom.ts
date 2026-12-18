@@ -12,8 +12,9 @@ import type { WorkloadImages } from "./pod-images.js";
 // Pod-image SBOM assembly (spec 098, research R6/R8). Ported from the
 // importer-kubernetes `collectPodImageBoms` semantics — importers must not
 // import each other (ADR-065). Registry traffic goes through the injected
-// `fetchImageBom` (core's hardened OCI-referrers resolver): anonymous pull,
-// bounded, no redirects. Credentials are never read from the cluster.
+// `fetchImageBom` (core's hardened OCI-referrers resolver): anonymous pull unless
+// the spec 103 registry credential applies, bounded, no redirects. Credentials
+// are never read from the cluster.
 
 /** Distinct image digests fetched per run; the rest degrade with a marker. */
 export const MAX_DISTINCT_IMAGES = 500;
@@ -77,10 +78,10 @@ export function createPodSbomResolver(opts: {
     // Reserve the slot before the await so concurrent callers see it.
     cache.set(digestRef, { marker: { status: "ERROR", message: "pending" } });
     try {
-      cache.set(digestRef, await opts.fetchImageBom(
-          digestRef,
-          opts.credential ? { signal: opts.signal, credential: opts.credential } : { signal: opts.signal },
-        ));
+      cache.set(digestRef, await opts.fetchImageBom(digestRef, {
+          signal: opts.signal,
+          ...(opts.credential ? { credential: opts.credential } : {}),
+        }));
     } catch {
       // Whatever the error text holds (URLs, hosts, tokens), it is not reported.
       cache.set(digestRef, { marker: { status: "ERROR", message: "registry request failed" } });

@@ -109,15 +109,23 @@ export function normalizeRegistryHost(host: string): string | null {
   }
 }
 
+// Docker Hub is addressed as `registry-1.docker.io` by the resolver; the
+// names people write for it are accepted as aliases of that one host.
+function canonicalRegistryHost(host: string): string | null {
+  const normalized = normalizeRegistryHost(host);
+  if (normalized === "docker.io" || normalized === "index.docker.io") return DOCKER_HUB_API;
+  return normalized;
+}
+
 /** True when `registry` (as parsed from an image reference) is one of the credential's listed hosts. */
 export function credentialAppliesTo(
   credential: RegistryCredential | undefined,
   registry: string,
 ): boolean {
   if (!credential) return false;
-  const target = normalizeRegistryHost(registry);
+  const target = canonicalRegistryHost(registry);
   if (!target) return false;
-  return credential.hosts.some((h) => normalizeRegistryHost(h) === target);
+  return credential.hosts.some((h) => canonicalRegistryHost(h) === target);
 }
 
 type StatusError = Error & { status?: number };
@@ -220,9 +228,11 @@ export function makeRegistryClient(
 ): RegistryClient {
   let token: string | null = null;
   let basicDirect = false;
-  let presented = false;
+  // True when the request in flight (or the token it carries) used the credential.
+  let credentialSent = false;
+  let tokenFromCredential = false;
   const credential = options?.credential;
-  const basic = credentialAppliesTo(credential, registry) && credential
+  const basicAuthHeader = credentialAppliesTo(credential, registry) && credential
     ? `Basic ${Buffer.from(`${credential.username}:${credential.secret}`).toString("base64")}`
     : null;
   let registryHost: string | null = null;
@@ -239,15 +249,16 @@ export function makeRegistryClient(
     const sameHost = registryHost !== null && new URL(url).host === registryHost;
     if (token && sameHost) {
       headers.Authorization = `Bearer ${token}`;
-    } else if (basicDirect && basic && sameHost) {
-      headers.Authorization = basic;
-      presented = true;
+      if (tokenFromCredential) credentialSent = true;
+    } else if (basicDirect && basicAuthHeader && sameHost) {
+      headers.Authorization = basicAuthHeader;
+      credentialSent = true;
     }
     return boundedFetch(url, { headers }, options);
   };
 
   const authenticate = async (challenge: string): Promise<boolean> => {
-    if (basic && /^\s*Basic\b/i.test(challenge)) {
+    if (basicAuthHeader && /^\s*Basic\b/i.test(challenge)) {
       basicDirect = true;
       return true;
     }
@@ -260,9 +271,9 @@ export function makeRegistryClient(
     if (m[2]) params.set("service", m[2]);
     if (m[3]) params.set("scope", m[3]);
     const tokenHeaders: Record<string, string> = {};
-    if (basic) {
-      tokenHeaders.Authorization = basic;
-      presented = true;
+    if (basicAuthHeader) {
+      tokenHeaders.Authorization = basicAuthHeader;
+      credentialSent = true;
     }
     const resp = await boundedFetch(`${m[1]}?${params}`, { headers: tokenHeaders }, options);
     if (!resp.ok) return false;
@@ -271,6 +282,7 @@ export function makeRegistryClient(
       access_token?: string;
     };
     token = body.token ?? body.access_token ?? null;
+    tokenFromCredential = basicAuthHeader !== null && token !== null;
     return token !== null;
   };
 
@@ -285,6 +297,7 @@ export function makeRegistryClient(
 
   return {
     async getJson(url, accept) {
+      credentialSent = false;
       await hubPreAuth();
       let resp = await request(url, accept);
       if (resp.status === 401) {
@@ -294,7 +307,7 @@ export function makeRegistryClient(
         }
       }
       if (!resp.ok) {
-        if (presented && (resp.status === 401 || resp.status === 403)) {
+        if (credentialSent && (resp.status === 401 || resp.status === 403)) {
           throw statusError(`registry authentication failed for ${registry}`, resp.status);
         }
         throw statusError(`registry GET ${url} → ${resp.status}`, resp.status);

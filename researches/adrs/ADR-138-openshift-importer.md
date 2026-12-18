@@ -498,8 +498,11 @@ schema. This amendment ratifies it. Everything else in Amendment 3 stands.
    the issued token is then sent to the registry host only. For a `Basic`
    challenge from a listed registry it is presented to that registry over
    `https`. Redirects are never followed, so it cannot be forwarded. Docker
-   Hub's hard-coded token realm is credentialed only when `registry-1.docker.io`
-   is listed. The importer's own ServiceAccount token is still never sent to a
+   Hub's hard-coded token realm is credentialed only when Docker Hub is listed
+   (`registry-1.docker.io`, with `docker.io` and `index.docker.io` accepted as
+   aliases of that host). Residual risk: a listed registry chooses its own https
+   token service, so a compromised listed registry can direct the credential to
+   that service; list only registries you trust with it. The importer's own ServiceAccount token is still never sent to a
    registry (Amendment 3 item 5 stands for it).
 3. **Shared resolver (extends Amendment 3 item 7).** `RegistryFetchOptions` in
    `packages/core` gains an optional `credential` (`{ username, secret, hosts }`)

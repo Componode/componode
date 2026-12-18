@@ -106,7 +106,7 @@ Administrators who supply no credential see exactly today's behaviour, and the D
 #### Configuration and credential
 
 - **FR-001**: The importer MUST accept an optional registry username and secret as integration secrets, and an optional list of registry hosts the credential may be used with. Existing configurations remain valid without migration.
-- **FR-002**: The username and secret MUST be both present or both absent; the hosts list is bounded (at most 20 entries, each a bare host or `host:port`, no scheme, path, userinfo or wildcard).
+- **FR-002**: The username and secret MUST be both present or both absent (enforced by the credential Test action; because manifest secrets cannot express co-requirement, a half-configured pair degrades at run time under FR-009 instead of blocking save); the hosts list is bounded (at most 20 entries, each a bare host or `host:port`, no scheme, path, userinfo or wildcard).
 - **FR-003**: The secret MUST be stored and handled as an integration secret: write-only over the API, encrypted at rest, never returned, logged or placed in any asset, marker or error message (ADR-090, ADR-107).
 - **FR-004**: With `includePodImageSbom` off, the credential and hosts MUST be ignored and no registry request made.
 

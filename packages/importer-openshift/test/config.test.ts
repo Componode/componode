@@ -88,7 +88,7 @@ describe("openshiftConfigSchema", () => {
     expect(openshiftConfigBase.shape.includePodImageSbom.description).toMatch(/anonymous/i);
   });
 
-  it("still has no registry-credential, TLS-skip or target-registry field", () => {
+  it("has no registry-token, pull-secret, TLS-skip or target-registry config field", () => {
     for (const key of ["registryAuth", "registryToken", "pullSecret", "insecureRegistry", "registryUsername", "registryPassword", "targetId"]) {
       expect(openshiftConfigSchema.safeParse({ ...base, [key]: "x" }).success).toBe(false);
     }
@@ -222,6 +222,13 @@ describe("registryCredentialHosts (spec 103)", () => {
       expect(openshiftConfigSchema.safeParse({ ...base, registryCredentialHosts: [host] }).success).toBe(false);
     },
   );
+
+  it("accepts bracketed IPv6 literals and rejects ports above 65535", () => {
+    expect(openshiftConfigSchema.safeParse({ ...base, registryCredentialHosts: ["[::1]:5000", "10.0.0.5:5000"] }).success).toBe(true);
+    for (const bad of ["registry.example.com:65536", "registry.example.com:99999"]) {
+      expect(openshiftConfigSchema.safeParse({ ...base, registryCredentialHosts: [bad] }).success).toBe(false);
+    }
+  });
 
   it("rejects more than 20 hosts", () => {
     const hosts = Array.from({ length: 21 }, (_, i) => `r${i}.example.com`);

@@ -462,6 +462,13 @@ describe("registry credential (spec 103)", () => {
     expect(everyCredentialed(listed).map((s) => new URL(s.url).host)).toContain("auth.docker.io");
   });
 
+  it.each(["docker.io", "index.docker.io", "registry-1.docker.io"])("treats %s as the Docker Hub registry host", async (alias) => {
+    const hubRef = `library/nginx@sha256:${"a".repeat(64)}`;
+    const seen = fakeRegistry({ challenge: "bearer", realm: "https://auth.docker.io/token" });
+    await fetchImageBom(hubRef, { credential: credential([alias]) });
+    expect(everyCredentialed(seen).map((s) => new URL(s.url).host)).toContain("auth.docker.io");
+  });
+
   it("is unchanged when no credential is passed (anonymous token request carries no Authorization)", async () => {
     const seen = fakeRegistry({ challenge: "bearer", accept: undefined });
     await fetchImageBom(REF);

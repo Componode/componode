@@ -71,6 +71,12 @@ function emit(asset: DiscoveredAsset, what: string): DiscoveredAsset {
   return asset;
 }
 
+/** Keeps an incomplete-credential note visible when image reads add a worse marker. */
+function withConfigNote(marker: BomCapabilityMarker, note: BomCapabilityMarker | undefined): BomCapabilityMarker {
+  if (!note || marker === note) return marker;
+  return { status: marker.status, message: `${note.message}; ${marker.message ?? marker.status}` };
+}
+
 /**
  * Spec 103: builds the registry credential from the two secrets and the host
  * list. Returns a marker (never throws) when the configuration is partial, so
@@ -457,7 +463,7 @@ export class OpenshiftImporter implements Importer {
       // Last, so its capability markers cover every list the run attempted.
       const capabilities = {
         ...discovery.capabilities,
-        ...(podSbom ? { podImageSbom: podMarker } : {}),
+        ...(podSbom ? { podImageSbom: withConfigNote(podMarker, registry.marker) } : {}),
         ...(parsed.importObservedTopology ? { observedTopology: topologyMarker } : {}),
         ...(parsed.trackRouteCertificates ? { routeCertificates: certificateMarker } : {}),
         ...(parsed.importPlatformObjects

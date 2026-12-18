@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NOOP_LOGGER, validateDiscoveredAsset, type DiscoveredAsset, type ImageBomResult, type ImporterContext } from "@componode/core";
 import { OpenshiftImporter } from "../src/importer.js";
-import { SECRETS, baseReplies, context, dg, entry, fakeCluster, WEB_REF, DB_REF, ENDPOINT } from "./pod-fixtures.js";
+import { SECRETS, baseReplies, context, entry, fakeCluster, WEB_REF, DB_REF, ENDPOINT } from "./pod-fixtures.js";
 
 // Spec 103 / ADR-138 Amendment 8 - explicit registry credential.
 
@@ -82,6 +82,16 @@ describe("misconfiguration is a marker, never a failure", () => {
   });
 });
 
+describe("incomplete configuration stays visible", () => {
+  it("keeps the incomplete-configuration note when an unauthenticated registry then fails", async () => {
+    const denied: ImageBomResult = { marker: { status: "FORBIDDEN", message: "registry GET x -> 401" } };
+    const { assets } = await run({ includePodImageSbom: true, registryCredentialHosts: [HOST] }, {}, () => denied);
+    const marker = podMarker(assets);
+    expect(marker.status).toBe("FORBIDDEN");
+    expect(marker.message).toContain("registry credential configuration is incomplete");
+  });
+});
+
 describe("authentication failure degrades", () => {
   it("omits bomEntries, marks the workload and the Cluster, and completes", async () => {
     const denied: ImageBomResult = { marker: { status: "FORBIDDEN", message: `registry authentication failed for ${HOST}` } };
@@ -108,6 +118,5 @@ describe("redaction", () => {
     const text = JSON.stringify([assets, logs]);
     expect(text).not.toContain(PASS);
     expect(text).not.toContain(USER);
-    void dg;
   });
 });

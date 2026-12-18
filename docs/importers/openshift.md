@@ -112,7 +112,7 @@ credential** that you create for this purpose. It only applies when
 
 The credential is sent **only** to a registry whose host exactly matches one of
 the listed hosts (case-insensitive, no wildcards; the port must match, and
-`docker.io` is only credentialed when you list it as `registry-1.docker.io`).
+Docker Hub is only credentialed when you list it (`docker.io` or `registry-1.docker.io`)).
 For registries that use a token service, it is presented to that service only
 when the service URL is `https` without embedded credentials. Redirects are
 never followed, so the credential cannot be forwarded. Images from any other
@@ -528,7 +528,7 @@ reports. Set `autoGroup: false` to freeze them.
 | `TLS verification failed` | Private CA not trusted | Add the CA bundle as `caCert`. |
 | `Authentication failed (401)` | Expired or wrong token | Create a new token and update the credential. |
 | `forbidden: cannot list <kind> in <project>` | Missing ClusterRole rule | Add the rule from the ClusterRole above. |
-| Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
+| Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull (or that a registry credential is set for it) and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
 | Workloads show no Routes, mounts or placement although `importObservedTopology` is on | `observedTopology` marker says `FORBIDDEN` or `UNAVAILABLE` for services, pods or a controller, or no live pod matches a Route's Service selector | Grant `list` on `services` (plus the pod and controller rules above); check that the Route's backend Service has a selector matching running pods in the same Project. A workload scaled to zero reports no attachment. |
 | A Route shows no certificate although `trackRouteCertificates` is on | The Route uses the router's default certificate or passthrough, or declares none; or its `routeCertificates` marker says `UNAVAILABLE` because the declared text could not be read | Nothing to fix for default/passthrough Routes. For an unreadable certificate, correct the PEM in the Route's `tls.certificate`. |
 | Operators, ImageStreams or BuildConfigs are missing although `importPlatformObjects` is on | The Cluster's `platformObjects` marker says `UNAVAILABLE` (the API group is not served, for example OLM is not installed), the Subscription's namespace is excluded by `projectInclude` / `projectExclude`, or a Subscription has no installed version yet | Install OLM / check the marker; adjust the Project filters. A forbidden group fails the run instead — add the three extra ClusterRole rules. |

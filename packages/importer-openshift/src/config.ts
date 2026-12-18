@@ -23,7 +23,11 @@ function isSafeEndpoint(value: string): boolean {
 
 // Spec 103 / ADR-138 Amendment 8 - a registry host the optional registry
 // credential may be presented to: `host` or `host:port`, nothing else.
-const REGISTRY_HOST = /^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$/;
+const REGISTRY_HOST = /^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[0-9A-Fa-f:.]+\])(?::([0-9]{1,5}))?$/;
+const validRegistryHost = (h: string): boolean => {
+  const port = REGISTRY_HOST.exec(h)?.[1];
+  return REGISTRY_HOST.test(h) && (port === undefined || Number(port) <= 65535);
+};
 
 const projectGlobs = z.array(z.string().trim().min(1).max(253)).max(100);
 
@@ -78,12 +82,12 @@ export const openshiftConfigBase = z
       ),
     // Spec 098 / ADR-138 Amendment 3 — pod-image SBOMs. Reads pods (and their
     // owning controllers) for the resolved image digests, then each image's
-    // SBOM attestation from its registry (anonymous pull only).
+    // SBOM attestation from its registry (anonymous, or with the spec 103 registry credential).
     includePodImageSbom: z
       .boolean()
       .default(false)
       .describe(
-        "Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus anonymous pull access to the images' registries",
+        "Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus network access to the images' registries (anonymous pull, or the optional registry credential for the hosts in registryCredentialHosts)",
       ),
     // Spec 098 / ADR-133 — declared-edge carrier 5. Edge sources are the
     // pod-image SBOM fetch and (spec 100) Route certificate tracking, so the
@@ -108,7 +112,7 @@ export const openshiftConfigBase = z
           .trim()
           .min(1)
           .max(253)
-          .regex(REGISTRY_HOST, "must be a registry host or host:port, without scheme, path, userinfo or wildcard"),
+          .refine(validRegistryHost, "must be a registry host or host:port, without scheme, path, userinfo or wildcard"),
       )
       .max(20)
       .default([])

@@ -73,3 +73,22 @@ Paths: core under `packages/core/`, importer under `packages/importer-openshift/
 ## Dependencies & Execution Order
 
 Phase 1 → 2 (core) → US1 → US3 → US4 → docs/e2e → polish. `importer.ts` edits (T010, T012, T015) are sequential. MVP = Phases 1–3.
+
+---
+
+## Phase 8: Convergence
+
+- [x] T022 Accept `docker.io` (and `index.docker.io`) as an alias of `registry-1.docker.io` in `credentialAppliesTo` (`packages/core/src/utils/oci-referrers.ts`) with a failing test first in `packages/core/test/utils/oci-referrers.test.ts`, and state the alias in `docs/importers/openshift.md` per spec Edge Cases ("docker.io must be listed explicitly") and FR-007 (partial)
+- [x] T023 Record the T001/T002 findings in `research.md` as R7 (resolver test helper `mockRegistry`/`sbomRoutes` in `packages/core/test/utils/oci-referrers.test.ts`) and R8 (frontend renders `string[]` config as `string-list` via `scope-schema.ts` and optional manifest secrets generically; backend `credential-service.ts` is manifest-driven, so no frontend/backend change) per FR-014 and plan T001/T002 (partial)
+
+---
+
+## Phase 9: Review
+
+- [x] T024 [P] MEDIUM code-review: spec - keep the "registry credential configuration is incomplete" message on the Cluster `podImageSbom` marker even when image reads add a worse marker (`packages/importer-openshift/src/importer.ts`, test first in `test/importer-registry-credential.test.ts`) per spec FR-009
+- [x] T025 [P] MEDIUM code-review: standards - remove stale "anonymous pull only" wording (`packages/importer-openshift/src/config.ts` comment and `includePodImageSbom` description, `src/pod-sbom.ts` header, `docs/importers/openshift.md` troubleshooting row) and regenerate with `docs:importers` per AGENTS.md one-source-of-truth
+- [x] T026 [P] MEDIUM code-review: standards - ADR-138 Amendment 8 states the `docker.io`/`index.docker.io` aliases and the residual risk that a listed registry names its own token realm
+- [x] T027 [P] MEDIUM code-review: standards - report "registry authentication failed" only when the failing request/token exchange carried the credential, not from a sticky per-client flag (`packages/core/src/utils/oci-referrers.ts`, test first); rename `basic`/`presented` to `basicAuthHeader`/`credentialSent`
+- [x] T028 [P] LOW code-review: spec - `registryCredentialHosts` accepts bracketed IPv6 literals and rejects ports above 65535 (`config.ts`, test first in `test/config.test.ts`) per spec Edge Cases (IP literals only if listed)
+- [x] T029 [P] LOW code-review: spec - FR-002 pairing is enforced by Test and degrades at run time; record that in `spec.md` FR-002 (manifest secrets cannot express co-requirement)
+- [x] T030 [P] LOW code-review: standards - simplify the options ternary in `pod-sbom.ts`, drop the dead `dg` import and the stale test title "still has no registry-credential..." in `test/importer-registry-credential.test.ts` / `test/config.test.ts`

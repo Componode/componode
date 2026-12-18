@@ -21,3 +21,9 @@ Auth failures degrade (enrichment, ADR-138 A3 item 4): never fail the run; messa
 
 ## R6 Existing assertions
 `test/config.test.ts` asserts the config has no registry-ish key; update it to allow exactly `registryCredentialHosts`, and keep forbidding TLS-skip, registryAuth/registryToken/pullSecret fields.
+
+## R7 Test helper
+The resolver tests use `mockRegistry`/`sbomRoutes` over a spied `fetch`; the credential tests add a `fakeRegistry` helper in the same file that records each request's `Authorization` header.
+
+## R8 Integration form
+`packages/frontend/src/ux/components/importers/scope-schema.ts` renders a `string[]` config property as a string list and optional manifest secrets generically; `credential-service.ts` is manifest-driven. No frontend or backend change is needed (FR-014).
