@@ -58,6 +58,7 @@ import { UxDockerTargetsPage } from "@/ux/app/docker-targets";
 import { UxDockerTargetNewPage } from "@/ux/app/docker-targets/new";
 import { UxDockerTargetDetailPage } from "@/ux/app/docker-targets/$id";
 import { UxOpenshiftTargetsPage } from "@/ux/app/openshift-targets";
+import { UxTargetsPage } from "@/ux/app/targets";
 import { UxOpenshiftTargetNewPage } from "@/ux/app/openshift-targets/new";
 import { UxOpenshiftTargetDetailPage } from "@/ux/app/openshift-targets/$id";
 
@@ -115,6 +116,7 @@ export const routes: RouteObject[] = [
       { path: "credentials/new", element: authed(<UxCredentialNewPage />, "ADMIN") },
       { path: "credentials/:id", element: authed(<UxCredentialDetailPage />, "ADMIN") },
       { path: "credentials/:id/edit", element: authed(<UxCredentialEditPage />, "ADMIN") },
+      { path: "targets", element: authed(<UxTargetsPage />, "ADMIN") },
       { path: "docker-targets", element: authed(<UxDockerTargetsPage />, "ADMIN") },
       { path: "docker-targets/new", element: authed(<UxDockerTargetNewPage />, "ADMIN") },
       { path: "docker-targets/:id", element: authed(<UxDockerTargetDetailPage />, "ADMIN") },

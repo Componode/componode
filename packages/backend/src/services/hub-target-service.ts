@@ -36,7 +36,7 @@ export interface ListQuery {
   page: number;
   pageSize: number;
   search?: string;
-  sort: "name" | "targetId" | "enabled" | "createdAt";
+  sort: "name" | "targetId" | "enabled" | "createdAt" | "kind";
   order: "asc" | "desc";
 }
 
@@ -46,6 +46,7 @@ const SORT_COLUMNS: Record<ListQuery["sort"], OrderTarget> = {
   targetId: "docker_targets.targetId",
   enabled: "docker_targets.enabled",
   createdAt: "docker_targets.createdAt",
+  kind: "docker_targets.kind",
 };
 
 type TestController = { controller: AbortController; reject: (e: Error) => void };
@@ -102,8 +103,10 @@ export async function resolveHubTargetProfile(
   }
 }
 
-export async function listTargets(kind: HubTargetKind, query: ListQuery): Promise<Paginated<TargetApi>> {
-  let q = db.selectFrom("docker_targets").selectAll().where("docker_targets.kind", "=", kind);
+/** Lists one kind, or every kind when `kind` is omitted (combined view, spec 104 FR-006). */
+export async function listTargets(kind: HubTargetKind | undefined, query: ListQuery): Promise<Paginated<TargetApi>> {
+  let q = db.selectFrom("docker_targets").selectAll();
+  if (kind) q = q.where("docker_targets.kind", "=", kind);
   if (query.search) {
     const term = `%${query.search}%`;
     q = q.where((eb) =>

@@ -731,7 +731,9 @@ file tracks shipped and upcoming work — update it when a spec completes.
   the neutral `TARGET_DISABLED` reason; delete is refused while referenced.
   Source identity is the cluster ID, so moving a configuration onto a target
   keeps its history. Agent-run configurations keep their own endpoint. Docker
-  targets and their API are unchanged (additive `kind` field).
+  targets and their API are unchanged (additive `kind` field). A read-only
+  combined list, `GET /hub-targets?kind=`, and an Administration → Targets
+  page show both kinds together.
 
 - `103-openshift-registry-credential` — `importer-openshift` can read SBOM
   attestations from private registries, including the OpenShift internal
@@ -788,6 +790,14 @@ Next steps, in order (full gap entries in
 3. **OpenShift hardening** (optional follow-ups from ADR-138 Amendment 9):
    an administrator setting that makes a Hub-managed target mandatory (no
    typed endpoints), and an Agent-local OpenShift registry.
+
+4. **Hub target consolidation** (to be grilled, then specified, after the
+   OpenShift specs are finished): fold the per-kind near-duplicate layers left
+   by spec 104 — routes, core schemas, frontend hooks/pages/forms, the Docker
+   facade's argument order and the importer form's per-kind branches — behind
+   a kind-parameterised surface without breaking `/docker-targets` or
+   `/openshift-targets`. Inventory and open questions:
+   `researches/hub-target-consolidation_research.md`.
 
 Further deferred entries — kept here as the standing reference so
 future planning/discussion can surface them directly:

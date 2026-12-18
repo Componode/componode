@@ -171,7 +171,11 @@ registry to OpenShift cluster API addresses without a second table.
    `openshift` config references the selector; no new error codes.
 5. **Audit.** New entity type `openshift_target` with the six existing
    actions and the same non-secret `{ targetId, label, profile }` snapshot.
-6. **Manifest.** `ImporterManifest` gains `targetKind` (default `DOCKER`) and
+6. **Combined list.** `GET /api/v1/hub-targets` (`importer:target:read`) is a
+   read-only, paginated list over every kind with a `kind` filter and
+   `sort=kind`; each item carries its `kind`. Management stays on the per-kind
+   endpoints.
+7. **Manifest.** `ImporterManifest` gains `targetKind` (default `DOCKER`) and
    `targetRefOptional` (default `false`); see ADR-138 Amendment 9.
 
 **Amends**: ADR-052 (audit entity type), ADR-056 (manifest fields), ADR-077

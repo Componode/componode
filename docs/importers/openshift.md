@@ -438,7 +438,9 @@ importer configurations then *select* it. Targets are an allowlist: the Hub
 connects only to the address an administrator registered, and a user who can
 edit importer configurations never types or changes it.
 
-**Register a target** (Administration → OpenShift targets → New target):
+**Register a target** (Administration → Targets → New OpenShift target; the
+Targets page lists Docker and OpenShift targets together and can be filtered
+by kind):
 
 | Field | Meaning |
 | --- | --- |

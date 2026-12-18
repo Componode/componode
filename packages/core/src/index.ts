@@ -109,6 +109,8 @@ export type {
   ListOpenshiftTargetsQuery,
   OpenshiftTarget,
 } from "./schemas/openshift-target.js";
+export { listHubTargetsQuerySchema } from "./schemas/hub-target.js";
+export type { ListHubTargetsQuery, HubTarget } from "./schemas/hub-target.js";
 export { ERROR_CODES } from "./constants/error-codes.js";
 export type { ErrorCode } from "./constants/error-codes.js";
 export {

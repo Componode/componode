@@ -133,6 +133,37 @@ describe("openshift target management API (spec 104)", () => {
     expect(viaOs.statusCode).toBe(404);
   });
 
+  it("lists targets of every kind in one combined, filterable list", async () => {
+    await create({ targetId: "os-b", label: "B cluster" });
+    await create({ targetId: "os-a", label: "A cluster" });
+    const dockerRes = await app.inject({
+      method: "POST", url: "/api/v1/docker-targets",
+      ...authed({ targetId: "dk-1", label: "Local docker", profile: { transport: "socket", path: "/var/run/docker.sock" } }),
+    });
+    expect(dockerRes.statusCode).toBe(201);
+    const list = (q = "") => app.inject({ method: "GET", url: `/api/v1/hub-targets${q}`, ...authed() });
+
+    const all = await list();
+    expect(all.statusCode).toBe(200);
+    // Sorted by label: A cluster, B cluster, Local docker.
+    expect(all.json().data.map((t: any) => [t.kind, t.targetId])).toEqual([["OPENSHIFT", "os-a"], ["OPENSHIFT", "os-b"], ["DOCKER", "dk-1"]]);
+    expect(all.json().pagination.total).toBe(3);
+
+    const os = await list("?kind=OPENSHIFT");
+    expect(os.json().data.every((t: any) => t.kind === "OPENSHIFT")).toBe(true);
+    expect(os.json().pagination.total).toBe(2);
+    const dk = await list("?kind=DOCKER");
+    expect(dk.json().data.map((t: any) => t.targetId)).toEqual(["dk-1"]);
+
+    const byKind = await list("?sort=kind&order=asc");
+    expect(byKind.json().data[0].kind).toBe("DOCKER");
+    const search = await list("?search=local");
+    expect(search.json().data.map((t: any) => t.targetId)).toEqual(["dk-1"]);
+
+    expect((await list("?kind=NOPE")).statusCode).toBe(400);
+    expect((await list("?bogus=1")).statusCode).toBe(400);
+  });
+
   it("refuses non-admins on every verb and anonymous callers", async () => {
     const t = (await create()).json().target;
     const viewerId = await createPersonInDb(testDb!.db, { username: "os-viewer", role: "VIEWER" });
@@ -140,6 +171,7 @@ describe("openshift target management API (spec 104)", () => {
     const viewer = { cookies: { [SESSION_COOKIE_NAME]: token, ...csrfCookie }, headers: csrfHeader };
     const calls: [string, string, unknown?][] = [
       ["GET", "/api/v1/openshift-targets"],
+      ["GET", "/api/v1/hub-targets"],
       ["POST", "/api/v1/openshift-targets", { targetId: "x", label: "x", profile: { endpoint: EP } }],
       ["GET", `/api/v1/openshift-targets/${t.id}`],
       ["PATCH", `/api/v1/openshift-targets/${t.id}`, { label: "x" }],

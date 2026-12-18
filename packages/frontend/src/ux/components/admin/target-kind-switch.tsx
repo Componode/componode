@@ -2,9 +2,10 @@ import { Link } from "react-router-dom";
 import { cn } from "@/ux/lib/utils";
 import { ux } from "@/ux/lib/paths";
 
-/** Spec 104: switches between the Docker and OpenShift Hub-managed target lists. */
-export function TargetKindSwitch({ active }: { active: "docker" | "openshift" }) {
+/** Spec 104: switches between the combined, Docker and OpenShift Hub-managed target lists. */
+export function TargetKindSwitch({ active }: { active: "all" | "docker" | "openshift" }) {
   const items = [
+    { key: "all", label: "All", href: ux("/targets") },
     { key: "docker", label: "Docker", href: ux("/docker-targets") },
     { key: "openshift", label: "OpenShift", href: ux("/openshift-targets") },
   ] as const;

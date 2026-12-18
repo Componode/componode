@@ -69,6 +69,14 @@ test.describe.serial('openshift hub targets (spec 104)', () => {
     expect((docker.body.data as any[]).some((t) => t.targetId === targetId)).toBe(false);
     const viaDocker = await api('GET', `/api/v1/docker-targets/${target.id}`);
     expect(viaDocker.status).toBe(404);
+    // The combined read-only list shows the target with its kind and narrows by kind.
+    const combined = await api('GET', '/api/v1/hub-targets?pageSize=100');
+    expect(combined.status).toBe(200);
+    expect((combined.body.data as any[]).find((t) => t.targetId === targetId)?.kind).toBe('OPENSHIFT');
+    const dockerOnly = await api('GET', '/api/v1/hub-targets?kind=DOCKER&pageSize=100');
+    expect((dockerOnly.body.data as any[]).some((t) => t.targetId === targetId)).toBe(false);
+    const openshiftOnly = await api('GET', '/api/v1/hub-targets?kind=OPENSHIFT&pageSize=100');
+    expect((openshiftOnly.body.data as any[]).some((t) => t.targetId === targetId)).toBe(true);
   });
 
   test('imports through the target with the same Source as an address-carrying config', async () => {
@@ -141,6 +149,9 @@ test.describe.serial('openshift hub targets (spec 104)', () => {
 
   test('admin UI lists the target and exposes its detail with usage', async ({ page }) => {
     await loginPage(page, 'ADMIN');
+    await page.goto('/targets?kind=OPENSHIFT');
+    await expect(page.getByRole('heading', { name: 'Targets' })).toBeVisible();
+    await expect(page.getByRole('link', { name: `PW ${tag}` })).toBeVisible();
     await page.goto('/openshift-targets');
     await expect(page.getByRole('heading', { name: 'OpenShift targets' })).toBeVisible();
     await expect(page.getByRole('link', { name: `PW ${tag}` })).toBeVisible();
@@ -158,6 +169,7 @@ test.describe.serial('openshift hub targets (spec 104)', () => {
       expect(create.status, `${role} create`).toBe(403);
       const del = await r('DELETE', `/api/v1/openshift-targets/${target.id}`);
       expect(del.status, `${role} delete`).toBe(403);
+      expect((await r('GET', '/api/v1/hub-targets')).status, `${role} combined list`).toBe(403);
     }
   });
 

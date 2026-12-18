@@ -343,6 +343,7 @@ same fields plus `lifecycle`.
 | GET | `/api/v1/importer-sources/:id/collection-scope` | Rehydrate a collection scope draft from a source's memberships (spec 058) | Authenticated |
 | POST | `/api/v1/importer-sources/:id/retire` | Explicitly retire an importer source | `importer:source:retire` |
 | POST | `/api/v1/importer-sources/:id/reactivate` | Reverse source retirement | `importer:source:reactivate` |
+| GET | `/api/v1/hub-targets` | List Hub-managed targets of every kind (read-only, paginated, spec 104) | `importer:target:read` |
 | GET | `/api/v1/openshift-targets` | List Hub-managed OpenShift targets (paginated, spec 104) | `importer:target:read` |
 | POST | `/api/v1/openshift-targets` | Create an OpenShift target | `importer:target:create` |
 | GET | `/api/v1/openshift-targets/:id` | Get an OpenShift target and how many importer configs use it | `importer:target:read` |
