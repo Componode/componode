@@ -440,7 +440,7 @@ describe("registry credential (spec 103)", () => {
     });
     const result = await fetchImageBom(REF, { credential: credential(["registry.example.com"]) });
     expect(result.marker.status).toBe("ERROR");
-    expect(seen.every((s) => !s.url.includes("evil.example.net"))).toBe(true);
+    expect(seen.every((s) => new URL(s.url).hostname !== "evil.example.net")).toBe(true);
   });
 
   it("reports a rejected credential as an authentication failure without leaking it", async () => {
