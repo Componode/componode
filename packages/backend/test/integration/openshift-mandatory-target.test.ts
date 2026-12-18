@@ -29,7 +29,7 @@ function clusterAsset(identity: string): DiscoveredAsset {
 function fakeImporter(rec: { resolved: unknown[]; testCalls: unknown[] }, opts: { hang?: boolean } = {}) {
   return {
     name: "openshift",
-    version: "1.7.0",
+    version: "1.8.0",
     async *run(config: Record<string, unknown>, _s: Record<string, string>, context: any) {
       if (typeof config.targetId === "string") rec.resolved.push(context.resolveTarget(config.targetId));
       await context.reportSourceIdentity({ externalIdentity: "cid-1" });
@@ -183,13 +183,73 @@ describe("mandatory Hub-managed OpenShift target setting (spec 105)", () => {
     expect(comps.every((c) => c.lifecycle === "ACTIVE")).toBe(true);
   });
 
-  it("exempts Agent-bound configs and evaluates an Agent to Hub switch as a new connection", async () => {
+  // Spec 106: the Agent exemption of spec 105 is gone — Agent-run configs select
+  // an ID from the Agent's registry like Hub-run ones select a Hub target.
+  const agentCredential = async (label: string) => {
+    const res = await post("/api/v1/credentials", { kind: "AGENT_MANAGED", label, secretRefMap: { token: { env: "OS_TOKEN" } } });
+    expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    return res.json().credential.id as string;
+  };
+
+  it("refuses a typed address on an Agent-bound config and accepts an Agent registry ID", async () => {
+    const agentId = await insertAgent();
+    const credentialIds = [await agentCredential("am-new")];
+    await enable();
+    const typed = await createConfig({ endpoint: EP }, { agentId, credentialIds });
+    expect(typed.statusCode).toBe(400);
+    expect(typed.json().code).toBe("TARGET_REQUIRED");
+    const viaId = await createConfig({ targetId: "agent-prod" }, { agentId, credentialIds });
+    expect(viaId.statusCode, JSON.stringify(viaId.json())).toBe(201);
+  });
+
+  it("grandfathers an existing Agent-bound typed config: edits work, a changed address is refused, it is counted", async () => {
+    const agentId = await insertAgent();
+    const credentialIds = [await agentCredential("am-old")];
+    const cfg = (await createConfig({ endpoint: EP }, { agentId, credentialIds })).json().config;
+    await enable();
+    expect((await policy()).json().policy).toEqual({ requireOpenshiftTarget: true, nonCompliantConfigCount: 1 });
+    const rename = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ label: "renamed", enabled: false }) });
+    expect(rename.statusCode, JSON.stringify(rename.json())).toBe(200);
+    const same = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ scope: { endpoint: EP } }) });
+    expect(same.statusCode).toBe(200);
+    const changed = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ scope: { endpoint: "https://other.example.com:6443" } }) });
+    expect(changed.statusCode).toBe(400);
+    expect(changed.json().code).toBe("TARGET_REQUIRED");
+    const convert = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ scope: { targetId: "agent-prod" } }) });
+    expect(convert.statusCode, JSON.stringify(convert.json())).toBe(200);
+    expect((await policy()).json().policy.nonCompliantConfigCount).toBe(0);
+  });
+
+  it("counts Hub-run and Agent-run typed configs together, and audits that count", async () => {
+    const agentId = await insertAgent();
+    await createConfig({ endpoint: EP }, { credentialIds: [await createCredential()] });
+    await createConfig({ endpoint: "https://agent.example.com:6443" }, { agentId, credentialIds: [await agentCredential("am-count")] });
+    await enable();
+    expect((await policy()).json().policy.nonCompliantConfigCount).toBe(2);
+    const rows = await testDb!.db.selectFrom("entity_changes").select("changes").where("entityType", "=", "settings").execute();
+    const on = rows.map((r) => r.changes as Record<string, unknown>).find((c) => c.requireOpenshiftTarget === true);
+    expect(on).toMatchObject({ nonCompliantOpenshiftConfigs: 2 });
+  });
+
+  it("evaluates a Hub to Agent switch that carries a typed address as a new connection", async () => {
+    const cred = await createCredential();
+    const cfg = (await createConfig({ endpoint: EP }, { credentialIds: [cred] })).json().config;
     const agentId = await insertAgent();
     await enable();
-    const amCred = await post("/api/v1/credentials", { kind: "AGENT_MANAGED", label: "am", secretRefMap: { token: { env: "OS_TOKEN" } } });
-    expect(amCred.statusCode).toBe(201);
-    const agentCfg = await createConfig({ endpoint: EP }, { agentId, credentialIds: [amCred.json().credential.id] });
+    const toAgent = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/importer-configs/${cfg.id}`,
+      ...authed({ agentId, secretRefs: [], credentialIds: [await agentCredential("am-switch")] }),
+    });
+    expect(toAgent.statusCode, JSON.stringify(toAgent.json())).toBe(400);
+    expect(toAgent.json().code).toBe("TARGET_REQUIRED");
+  });
+
+  it("evaluates an Agent to Hub switch that carries a typed address as a new connection", async () => {
+    const agentId = await insertAgent();
+    const agentCfg = await createConfig({ endpoint: EP }, { agentId, credentialIds: [await agentCredential("am")] });
     expect(agentCfg.statusCode, JSON.stringify(agentCfg.json())).toBe(201);
+    await enable();
     const cred = await createCredential();
     const toHub = await app.inject({
       method: "PATCH",
@@ -203,10 +263,10 @@ describe("mandatory Hub-managed OpenShift target setting (spec 105)", () => {
   it("accepts an Agent to Hub switch that selects a target", async () => {
     const agentId = await insertAgent();
     await createTarget();
-    await enable();
     const amCred = await post("/api/v1/credentials", { kind: "AGENT_MANAGED", label: "am2", secretRefMap: { token: { env: "OS_TOKEN" } } });
     const agentCfg = await createConfig({ endpoint: EP }, { agentId, credentialIds: [amCred.json().credential.id] });
     expect(agentCfg.statusCode, JSON.stringify(agentCfg.json())).toBe(201);
+    await enable();
     const cred = await createCredential();
     const toHub = await app.inject({
       method: "PATCH",

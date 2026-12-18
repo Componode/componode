@@ -400,24 +400,6 @@ export async function getImporterConfig(id: string) {
   return attachAgentFields(attachCredentialFields(maskRowSecretRefs(row), credMap), agentMap);
 }
 
-/**
- * Spec 104 / ADR-138 Amendment 9: a Hub-managed OpenShift target is a Hub
- * registry entry — an Agent-bound config never consults the registry, so it
- * must keep carrying its own endpoint.
- */
-function assertNoHubTargetOnAgent(
-  importerName: string,
-  scope: Record<string, unknown> | null | undefined,
-  agentId: string | null,
-) {
-  if (importerName === "openshift" && agentId && scope && scope.targetId !== undefined) {
-    throw Object.assign(
-      new Error("Hub-managed OpenShift targets cannot be used by an Agent-bound config; enter the cluster endpoint instead"),
-      { statusCode: 400, code: "VALIDATION_FAILED" },
-    );
-  }
-}
-
 export async function createImporterConfig(
   input: CreateImporterConfigInput,
   actor: Actor,
@@ -425,7 +407,6 @@ export async function createImporterConfig(
   await validateScopeForImporter(input.importerName, input.scope);
   assertValidSchedule(input.schedule);
   await assertAgentRequirement(input.importerName, input.agentId ?? null);
-  assertNoHubTargetOnAgent(input.importerName, input.scope, input.agentId ?? null);
 
   const id = uuidv7();
   const now = new Date().toISOString();
@@ -544,7 +525,6 @@ export async function updateImporterConfig(
   const effectiveAgentId =
     input.agentId !== undefined ? input.agentId : (existing.agentId ?? null);
   await assertAgentRequirement(importerName, effectiveAgentId);
-  assertNoHubTargetOnAgent(importerName, scope, effectiveAgentId);
 
   updates.updatedBy = actor.id;
   updates.updatedAt = new Date().toISOString();

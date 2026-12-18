@@ -54,7 +54,7 @@ export const openshiftConfigBase = z
       .min(1)
       .max(200)
       .optional()
-      .describe("Hub-managed OpenShift target to connect through instead of typing an API address"),
+      .describe("Registered OpenShift target to connect through instead of typing an API address: a Hub-managed target for Hub-run configurations, or an entry in the Agent's openshift-targets.json for Agent-run ones"),
     sourceKey: z
       .string()
       .trim()

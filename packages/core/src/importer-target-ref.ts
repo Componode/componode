@@ -23,12 +23,20 @@ export function isOptionalTargetRefAbsent(manifest: TargetRefManifest, targetId:
 }
 
 /**
- * The scope key an Agent must resolve in its local registry: an optional
- * reference is never required on an Agent (the Hub registry is Hub-only).
+ * The scope key an Agent must resolve in its local registry. A required
+ * reference is always resolved; an optional one (spec 104) is resolved only
+ * when the config scope carries it (spec 106, ADR-138 Amendment 11) — an
+ * address-carrying Agent config has nothing to resolve.
  */
-export function agentTargetRefKey(manifest: TargetRefManifest | null | undefined): string | null {
-  if (!manifest || manifest.targetRefOptional) return null;
-  return manifest.targetRefKey ?? null;
+export function agentTargetRefKey(
+  manifest: TargetRefManifest | null | undefined,
+  scope?: Record<string, unknown> | null,
+): string | null {
+  const key = manifest?.targetRefKey;
+  if (!manifest || !key) return null;
+  if (!manifest.targetRefOptional) return key;
+  const value = scope?.[key];
+  return value === undefined || value === null ? null : key;
 }
 
 /** Registry name of the OpenShift importer (spec 105 policy applies to it only). */

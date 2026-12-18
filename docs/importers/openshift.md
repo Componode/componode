@@ -472,37 +472,93 @@ identity comes from the cluster ID, not from how the address was entered.
   the target label; entries never contain secret values.
 
 Existing configurations that carry their own `endpoint` keep working with no
-migration. **Agent-run configurations** do not use the Hub registry — they keep
-their own `endpoint`; selecting a target on an agent-bound configuration is
-rejected, and switching a configuration between Hub and Agent clears its target
-and credential selection.
+migration. **Agent-run configurations** do not use the Hub registry — they use
+the Agent's own registry, described next. Switching a configuration between Hub
+and Agent clears its target and credential selection, because the same ID can
+mean a different address on each side.
 
-## Requiring Hub-managed targets (optional)
+## Using an Agent-local target (optional)
+
+An Import Agent can hold its own allowlist of cluster addresses, so an
+Agent-run configuration selects an **ID** instead of typing an address — the
+same model as the Docker importer's `docker-targets.json`. The Hub never stores
+or sees these addresses.
+
+**Provision the registry** on the Agent host as
+`${SECRETS_DIR}/openshift-targets.json` (default `/run/secrets`), read-only:
+
+```json
+{
+  "version": 1,
+  "targets": {
+    "prod-ocp": { "endpoint": "https://api.prod.example.com:6443" }
+  }
+}
+```
+
+- The entries are the **complete allowlist**: an ID that is not in the file is
+  refused. The file is read fresh for every run and credential test, so adding
+  an entry needs no Agent restart.
+- Each profile is only `endpoint` — an `https://` address with no user name,
+  password, query or fragment, the same rule as a typed address. The
+  ServiceAccount token and CA certificate stay in an **agent-managed
+  credential** (`AGENT_MANAGED`), never in this file.
+- IDs are **immutable**: to point an ID at a different address, add a new ID and
+  move configurations to it. IDs are per Agent; two Agents may use the same ID
+  for different clusters.
+
+**Use it:** in the importer form choose **Execution → your Agent**, then
+**Connection → Agent registry target** and enter the ID. The Hub checks only
+that it is 1–200 characters; it cannot see the Agent's file, so an unknown ID
+shows up when you run **Test** on the credential (or on the first run) as a
+`TARGET_RESOLUTION_FAILED` message. A configuration has exactly one connection
+source — `targetId` *or* `endpoint`. Moving a configuration from a typed address
+to an ID for the same cluster keeps its Source, Components and history.
+
+**Failures** (all fail only that run or test, name no file path or address, and
+never take the Agent down):
+
+| Message | Cause |
+| --- | --- |
+| `target registry is not provisioned` | `openshift-targets.json` is missing or unreadable on the Agent. |
+| `target registry is not valid JSON` / `target registry is malformed` | The file is not the format above. |
+| `target "<id>" is not allowlisted` | The ID is not in the file. |
+
+An Agent built before this capability is refused when it connects, because the
+Hub and Agent must carry the same importer versions; upgrade the Agent image.
+
+## Requiring registered targets (optional)
 
 By default a configuration may carry a typed cluster address. An administrator
 can make registered targets mandatory under **Settings → Workspace → Importers →
 Require Hub-managed targets for OpenShift** (off by default; administrators only).
+The policy covers both executors: a Hub-managed target for Hub-run
+configurations, an [Agent registry ID](#using-an-agent-local-target-optional) for
+Agent-run ones.
 
 With the setting on:
 
-- Creating or changing a **Hub-run** OpenShift configuration to use a typed
-  address is refused with `TARGET_REQUIRED`; select an enabled target instead.
-  The importer form offers only the target picker and says so; if no enabled
-  target exists it asks you to have an administrator register one under
+- Creating or changing an OpenShift configuration — Hub-run **or Agent-run** — to
+  use a typed address is refused with `TARGET_REQUIRED`. Hub-run: select an
+  enabled target. Agent-run: enter an ID from the Agent's registry. Switching
+  between Hub and Agent while carrying a typed address counts as a new address
+  and is refused too.
+  The importer form offers only the target option and says so; for Hub-run, if
+  no enabled target exists it asks you to have an administrator register one under
   **Administration → Targets**.
-- **Agent-run** configurations and all other importers are not affected (Agents
-  have no target registry).
+- Other importers are not affected.
 - Existing configurations that carry a typed address **keep running**. They are
   flagged *Typed address — not allowed by workspace policy* in the importer list
-  and detail, and the settings screen shows how many there are. Label, schedule,
-  pause and filter edits still save; only changing the address is refused.
+  and detail, and the settings screen shows how many there are (Hub-run and
+  Agent-run together). Label, schedule, pause and filter edits still save; only
+  changing the address is refused.
 
-**Converting a flagged configuration:** edit it, pick the registered target for
-the same cluster, and save. Source identity is the cluster ID, so the Source,
-Components and run history continue unchanged. Turning the setting off restores
-typed addresses and changes no configuration. Every change of the setting appears
-in **Activity** with who changed it, the previous value and the number of typed
-configurations at that moment.
+**Converting a flagged configuration:** edit it, pick the registered target (or
+enter the Agent registry ID) for the same cluster, and save. Source identity is
+the cluster ID, so the Source, Components and run history continue unchanged.
+Turning the setting off restores typed addresses and changes no configuration.
+Every change of the setting appears in **Activity** with who changed it, the
+previous value and the number of typed configurations at that moment.
 
 ## Credentials
 
@@ -531,7 +587,7 @@ the configured `endpoint` host — redirects are never followed.
 | Field | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `endpoint` | URL | no | — | OpenShift API server URL (https only), e.g. https://api.cluster.example.com:6443. Leave empty when selecting a Hub-managed target |
-| `targetId` | string | no | — | Hub-managed OpenShift target to connect through instead of typing an API address |
+| `targetId` | string | no | — | Registered OpenShift target to connect through instead of typing an API address: a Hub-managed target for Hub-run configurations, or an entry in the Agent's openshift-targets.json for Agent-run ones |
 | `sourceKey` | string | no | — | Optional identity pin used when the cluster ID cannot be read; takes precedence over the endpoint |
 | `projectInclude` | string[] | no | `[]` | Project name globs (`*`, `?`) to import; empty imports all Projects |
 | `projectExclude` | string[] | no | `[]` | Project name globs to skip; exclusion wins over inclusion |
@@ -607,7 +663,8 @@ reports. Set `autoGroup: false` to freeze them.
 | Private-registry images have no packages although a registry credential is set | `podImageSbom` says `registry credential configuration is incomplete` (one secret missing, or secrets without `registryCredentialHosts`, or hosts without secrets) or `registry authentication failed for <host>` (wrong credential, or the registry host is not listed exactly as the pod's image names it) | Set both secrets and list the exact `host[:port]` from the image reference; for the internal registry use a ServiceAccount token with `system:image-puller`. |
 | `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom`, `trackRouteCertificates` or `importPlatformObjects` | Turn on one of them as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |
-| Saving fails with `TARGET_REQUIRED` | The workspace requires Hub-managed targets and the configuration carries a typed address | Select an enabled target (ask an administrator to [register one](#using-a-hub-managed-target-optional) if the list is empty). |
+| Saving fails with `TARGET_REQUIRED` | The workspace requires registered targets and the configuration carries a typed address | Hub-run: select an enabled target (ask an administrator to [register one](#using-a-hub-managed-target-optional) if the list is empty). Agent-run: enter an ID from the Agent's [registry](#using-an-agent-local-target-optional). |
+| A run or credential test fails with `TARGET_RESOLUTION_FAILED` | The Agent could not resolve the target ID: registry file missing or malformed, or the ID is not in it | Provision `openshift-targets.json` on the Agent as [described above](#using-an-agent-local-target-optional) and check the ID. |
 | Saving a configuration fails with `TARGET_NOT_FOUND` or `TARGET_DISABLED` | The selected target does not exist, is disabled, or is a Docker target | Pick an enabled OpenShift target, or ask an administrator to enable or register one. |
 | Saving fails with `CREDENTIAL_MISSING_KEY` after choosing a target | The linked stored credential has no `token` key | Link a credential that contains `token` (and `caCert` for a private CA). |
 | A run fails with `TARGET_DISABLED` | The target was disabled after the configuration was saved | Re-enable the target, or move the configuration to another target. |

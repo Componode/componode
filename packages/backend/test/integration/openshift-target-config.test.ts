@@ -29,7 +29,7 @@ function clusterAsset(identity: string): DiscoveredAsset {
 function fakeImporter(rec: { resolved: unknown[]; testCalls: unknown[] }, opts: { hang?: boolean } = {}) {
   return {
     name: "openshift",
-    version: "1.7.0",
+    version: "1.8.0",
     async *run(config: Record<string, unknown>, _s: Record<string, string>, context: any) {
       if (typeof config.targetId === "string") rec.resolved.push(context.resolveTarget(config.targetId));
       await context.reportSourceIdentity({ externalIdentity: "cid-1" });
@@ -157,11 +157,60 @@ describe("OpenShift configs selecting a Hub target (spec 104)", () => {
       expect((await createConfig({})).statusCode).toBe(400);
     });
 
-    it("rejects a target on an Agent-bound config", async () => {
-      await createTarget();
-      const res = await createConfig({ targetId: "prod" }, { agentId: uuidv7() });
-      expect(res.statusCode).toBe(400);
-      expect(res.json().code).toBe("VALIDATION_FAILED");
+    // Spec 106 / ADR-138 Amendment 11: an Agent-bound config selects an ID from
+    // the Agent's own registry; the Hub validates its shape only.
+    async function insertAgent() {
+      const id = uuidv7();
+      const now = new Date().toISOString();
+      await testDb!.db
+        .insertInto("import_agents")
+        .values({ id, name: `agent-${id.slice(-6)}`, allowedImporters: JSON.stringify([]), revokedAt: null, createdAt: now, updatedAt: now })
+        .execute();
+      return id;
+    }
+    const agentCredential = async () => {
+      const res = await post("/api/v1/credentials", { kind: "AGENT_MANAGED", label: `am-${uuidv7().slice(-6)}`, secretRefMap: { token: { env: "OS_TOKEN" } } });
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+      return res.json().credential.id as string;
+    };
+
+    it("accepts an Agent-bound config selecting an Agent registry ID, with no Hub target needed", async () => {
+      const agentId = await insertAgent();
+      const res = await createConfig({ targetId: "agent-only-id" }, { agentId, credentialIds: [await agentCredential()] });
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+      expect(res.json().config.scope).toEqual({ targetId: "agent-only-id" });
+      expect(res.json().config.agentId).toBe(agentId);
+    });
+
+    it("still rejects an Agent-bound config carrying both, neither, or an invalid ID", async () => {
+      const agentId = await insertAgent();
+      const credentialIds = [await agentCredential()];
+      for (const scope of [{ endpoint: EP, targetId: "x" }, {}, { targetId: "" }, { targetId: "a".repeat(201) }]) {
+        const res = await createConfig(scope, { agentId, credentialIds });
+        expect(res.statusCode, JSON.stringify(scope)).toBe(400);
+        expect(res.json().code).toBe("VALIDATION_FAILED");
+      }
+    });
+
+    it("does not consult the Hub registry for an Agent-bound ID, even when the same ID is a disabled Hub target", async () => {
+      const t = await createTarget({ targetId: "shared-id" });
+      await post(`/api/v1/openshift-targets/${t.id}/disable`);
+      const agentId = await insertAgent();
+      const res = await createConfig({ targetId: "shared-id" }, { agentId, credentialIds: [await agentCredential()] });
+      expect(res.statusCode, JSON.stringify(res.json())).toBe(201);
+    });
+
+    it("keeps the Hub-run target checks when an Agent-bound config switches back to the Hub", async () => {
+      const agentId = await insertAgent();
+      const created = await createConfig({ targetId: "ghost" }, { agentId, credentialIds: [await agentCredential()] });
+      expect(created.statusCode).toBe(201);
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/api/v1/importer-configs/${created.json().config.id}`,
+        ...authed({ agentId: null, secretRefs: [], credentialIds: [await createCredential()] }),
+      });
+      expect(res.statusCode).toBe(404);
+      expect(res.json().code).toBe("TARGET_NOT_FOUND");
     });
 
     it("keeps accepting address-carrying configs unchanged", async () => {

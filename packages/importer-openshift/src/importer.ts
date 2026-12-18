@@ -103,7 +103,7 @@ function outcomeMarker(outcome: PodImageOutcome): BomCapabilityMarker {
 
 export class OpenshiftImporter implements Importer {
   readonly name = "openshift";
-  readonly version = "1.7.0";
+  readonly version = "1.8.0";
 
   constructor(
     private readonly makeApi: ApiFactory = defaultFactory,

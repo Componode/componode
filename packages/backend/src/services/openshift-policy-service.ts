@@ -22,13 +22,12 @@ export async function getRequireOpenshiftTarget(executor: Executor = db): Promis
   return row?.value === true;
 }
 
-/** Hub-run OpenShift configurations that still carry a typed endpoint (derived, not stored). */
+/** OpenShift configurations (Hub-run or Agent-run) that still carry a typed endpoint (derived, not stored). */
 export async function countNonCompliantOpenshiftConfigs(executor: Executor = db): Promise<number> {
   const row = await executor
     .selectFrom("importer_configs")
     .select((eb) => eb.fn.countAll<string>().as("n"))
     .where("importerName", "=", OPENSHIFT_IMPORTER_NAME)
-    .where("agentId", "is", null)
     .where(sql`"importer_configs"."scope" ->> 'endpoint'`, "is not", null)
     .where(sql`"importer_configs"."scope" ->> 'endpoint'`, "<>", "")
     .executeTakeFirstOrThrow();
@@ -46,24 +45,29 @@ export function toOpenshiftConnection(row: { agentId?: string | null; scope?: un
 }
 
 /**
- * Save-time policy check (contracts/importer-config-enforcement.md). Applies
- * to Hub-run OpenShift configs only. With the setting on, a typed endpoint is
- * accepted solely when an existing Hub-run config keeps the same endpoint
- * (the connection is unchanged, so label/schedule/pause edits still save).
+ * Save-time policy check. Applies to every OpenShift config. With the setting
+ * on, a typed endpoint is accepted solely when an existing config keeps the
+ * same executor kind (Hub vs Agent) and the same endpoint — the connection is
+ * unchanged, so label/schedule/pause edits still save; an executor switch is a
+ * new connection.
  */
 export async function assertOpenshiftTargetPolicy(
   input: { importerName: string; before?: OpenshiftConnection | null; after: OpenshiftConnection },
   executor: Executor = db,
 ): Promise<void> {
-  if (input.importerName !== OPENSHIFT_IMPORTER_NAME || input.after.agentId) return;
+  if (input.importerName !== OPENSHIFT_IMPORTER_NAME) return;
   const endpoint = typedOpenshiftEndpoint(input.after.scope);
   if (endpoint === null) return; // a target (or nothing) is compliant
   if (!(await getRequireOpenshiftTarget(executor))) return;
   const before = input.before;
-  const unchanged = Boolean(before && !before.agentId && typedOpenshiftEndpoint(before.scope) === endpoint);
+  const unchanged = Boolean(
+    before &&
+      Boolean(before.agentId) === Boolean(input.after.agentId) &&
+      typedOpenshiftEndpoint(before.scope) === endpoint,
+  );
   if (unchanged) return;
   throw Object.assign(
-    new Error("This workspace requires a registered Hub-managed OpenShift target; select a target instead of typing the cluster address"),
+    new Error("This workspace requires a registered OpenShift target; select a target instead of typing the cluster address"),
     { statusCode: 400, code: "TARGET_REQUIRED" },
   );
 }

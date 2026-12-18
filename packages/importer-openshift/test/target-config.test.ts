@@ -41,7 +41,7 @@ describe("manifest declares an optional OpenShift target (spec 104)", () => {
     expect(manifest.targetKind).toBe("OPENSHIFT");
     expect(manifest.targetRefOptional).toBe(true);
     expect(manifest.targetProfileSchema).toBeDefined();
-    expect(manifest.version).toBe("1.7.0");
+    expect(manifest.version).toBe("1.8.0");
   });
 });
 

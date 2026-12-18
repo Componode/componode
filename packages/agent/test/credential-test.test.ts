@@ -399,4 +399,56 @@ describe("agent credential.test handling", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  // Spec 106: an OPTIONAL reference (OpenShift) is resolved on the Agent only
+  // when the scope carries it.
+  describe("optional target reference (OpenShift, spec 106)", () => {
+    const optionalManifest = { name: "openshift", targetRefKey: "targetId", targetRefOptional: true };
+
+    async function run(scope: Record<string, unknown>, registryFile?: unknown) {
+      const dir = mkdtempSync(join(tmpdir(), "cred-ocp-"));
+      try {
+        if (registryFile !== undefined) {
+          writeFileSync(join(dir, "openshift-targets.json"), JSON.stringify(registryFile));
+        }
+        const { log } = makeLog();
+        const probe = vi.fn(async () => ({ ok: true }));
+        const registry = makeRegistry({ name: "openshift", testSecrets: probe });
+        (registry.getManifest as ReturnType<typeof vi.fn>) = vi.fn(async () => optionalManifest);
+        const tx = captureSend();
+        await handleCredentialTest(
+          { testId, credentialId: "018c5e60-0000-7000-8000-000000000005", importerName: "openshift", scope, secretRefMap: {} },
+          { registry, log, send: tx.send, secretsDir: dir },
+        );
+        return { probe, reply: tx.last().payload, dir };
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+
+    it("resolves the registry entry and passes it to testSecrets", async () => {
+      const { probe, reply } = await run(
+        { targetId: "prod-ocp" },
+        { version: 1, targets: { "prod-ocp": { endpoint: "https://api.example.com:6443" } } },
+      );
+      expect(probe).toHaveBeenCalledWith({}, { targetId: "prod-ocp" }, { endpoint: "https://api.example.com:6443" });
+      expect(reply.ok).toBe(true);
+    });
+
+    it("fails closed and non-secret for an unknown id and for an unprovisioned registry", async () => {
+      const unknown = await run({ targetId: "nope" }, { version: 1, targets: {} });
+      expect(unknown.probe).not.toHaveBeenCalled();
+      expect(unknown.reply.ok).toBe(false);
+      expect(unknown.reply.error).toContain("TARGET_RESOLUTION_FAILED");
+      const missing = await run({ targetId: "nope" });
+      expect(missing.reply.error).toContain("TARGET_RESOLUTION_FAILED");
+      expect(missing.reply.error).not.toContain(missing.dir);
+    });
+
+    it("does not resolve anything for an address-carrying scope", async () => {
+      const { probe, reply } = await run({ endpoint: "https://api.example.com:6443" });
+      expect(probe).toHaveBeenCalledWith({}, { endpoint: "https://api.example.com:6443" }, undefined);
+      expect(reply.ok).toBe(true);
+    });
+  });
 });

@@ -269,6 +269,36 @@ describe("remote credential test", () => {
     ws.close();
   });
 
+  // Spec 106: an Agent-bound OpenShift config selects an Agent registry ID; the
+  // Hub forwards the scope untouched and relays the Agent's resolution failure.
+  it("forwards an OpenShift targetId scope to the Agent and relays TARGET_RESOLUTION_FAILED", async () => {
+    const { agent, enrollment } = await createAgent("edge-ocp");
+    const ws = await connectAgent(enrollment.token);
+    const cred = await createAgentManagedCredential("Agent OCP", { token: { env: "OS_TOKEN" } });
+    await bindConfig(cred.id, agent.id, "openshift");
+
+    const request = app.inject({
+      method: "POST",
+      url: `/api/v1/credentials/${cred.id}/test`,
+      ...authed({ importerName: "openshift", scope: { targetId: "prod-ocp" } }),
+    });
+    const frame = await onFrame(ws, "credential.test");
+    const payload = frame.payload as Record<string, unknown>;
+    expect(payload.importerName).toBe("openshift");
+    expect(payload.scope).toEqual({ targetId: "prod-ocp" });
+    ws.send(
+      JSON.stringify({
+        type: "credential.test.result",
+        payload: { testId: payload.testId, ok: false, error: 'TARGET_RESOLUTION_FAILED: target "prod-ocp" is not allowlisted' },
+      }),
+    );
+    const res = await request;
+    expect(res.statusCode).toBe(200);
+    expect(res.json().ok).toBe(false);
+    expect(res.json().error).toBe('TARGET_RESOLUTION_FAILED: target "prod-ocp" is not allowlisted');
+    ws.close();
+  });
+
   it("returns the agent's error in the result", async () => {
     const { agent, enrollment } = await createAgent("edge-err");
     const ws = await connectAgent(enrollment.token);

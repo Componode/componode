@@ -551,3 +551,27 @@ mapping, and env tunables are ratified there.
 The agent's lockstep importer set includes `@componode/importer-openshift` (manifest import only). The handshake requires the same set as the backend.
 
 **Amended by ADR-138**: see Amendment 9.
+
+## Amendment 10 — Optional profile transport; scope-aware Agent target resolution (spec 106)
+
+Refines Amendment 5 (Agent-local target registry) for the second adopter, OpenShift
+(ADR-138 Amendment 11).
+
+1. **Envelope.** The registry envelope's profile `transport` field becomes
+   **optional**. The envelope still guarantees shape only — `{ version: 1,
+   targets: { <id 1–200>: <object> } }`, unknown envelope keys rejected — and each
+   importer validates its own profile before any network use. Docker still requires
+   `transport`; OpenShift's profile is `{ endpoint }`.
+2. **Optional references.** An importer manifest's *optional* target reference
+   (`targetRefOptional`) is resolved on the Agent iff the config scope carries the
+   key (previously: never). The Hub's `agentTargetRefKey(manifest, scope)` is the
+   single definition used by the Agent job preflight, the Agent credential-test
+   preflight and the Hub dispatch gate. Required references (Docker) are unchanged.
+3. **Wire.** No new frame, NACK prefix or protocol version; `TARGET_RESOLUTION_FAILED`
+   (Amendment 6) covers the new failures. Old Agents are refused by the importer
+   version check at handshake.
+
+**Amends**: Amendment 5 (profile envelope), Amendment 6 (when a target is resolved).
+---
+
+**Amended by ADR-138 Amendment 11**: OpenShift is the second adopter; optional references resolve Agent-side when carried.

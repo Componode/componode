@@ -284,7 +284,11 @@ can register cluster API addresses under **Administration → OpenShift
 targets** so importer configurations select a Hub-managed target instead of
 typing an address; the ServiceAccount token and CA certificate stay stored
 credentials. See the [OpenShift importer guide](importers/openshift.md#using-a-hub-managed-target-optional).
-Agent-run OpenShift configurations are unaffected and keep their own address.
+Agent-run OpenShift configurations use the Agent's own registry instead: a
+read-only `${SECRETS_DIR}/openshift-targets.json` provisioned with the Agent
+(like `docker-targets.json`), whose entries Agent-run configurations select by
+ID. The Hub never stores those addresses. See
+[Using an Agent-local target](importers/openshift.md#using-an-agent-local-target-optional).
 
 ## Docker importer on the Hub (optional)
 

@@ -105,7 +105,7 @@ exception is `GET /metrics`, which is served at the root.
 | `TARGET_DISABLED` | Docker target is disabled — blocked for new configs, runs, and tests (409) |
 | `TARGET_IN_USE` | Docker target delete blocked by referencing importer configs (409) |
 | `TARGET_RESOLUTION_FAILED` | Target profile could not be resolved or is malformed (400) |
-| `TARGET_REQUIRED` | Workspace policy requires a registered Hub-managed OpenShift target; a typed endpoint was refused (400) |
+| `TARGET_REQUIRED` | Workspace policy requires a registered OpenShift target (Hub-managed, or an Agent registry ID for Agent-run configurations); a typed endpoint was refused (400) |
 | `URL_CHECK_NOT_FOUND` | URL check not found (404) |
 | `MONITORING_SETUP_NOT_FOUND` | Component monitoring setup not found (404) |
 | `URL_CHECK_WRITE_DEPRECATED` | Direct URL check writes are deprecated — manage checks through the ImporterConfig (410) |

@@ -11,6 +11,7 @@ const { RemoteRunService } = await import(
   "../../src/services/remote-run-service.js"
 );
 import type { RemoteJobContext } from "../../src/services/remote-run-service.js";
+const { agentTargetNeed } = await import("../../src/services/remote-run-service.js");
 
 function makeJob(runId: string, agentId: string): RemoteJobContext {
   return {
@@ -333,5 +334,34 @@ describe("RemoteRunService dispatch mechanics", () => {
     expect(done.patch.status).toBe("COMPLETED");
     // Suggestions still stage — the grouping failure is isolated.
     expect(store.stageSuggestions).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Spec 106: whether an Agent job must resolve a target, derived from the
+// manifest and the config scope (optional references only when carried).
+describe("agentTargetNeed", () => {
+  const optional = { targetRefKey: "targetId", targetRefOptional: true };
+  const required = { targetRefKey: "targetId" };
+
+  it("needs nothing for an optional reference the scope does not carry", () => {
+    expect(agentTargetNeed(optional, { endpoint: "https://a.example.com" })).toEqual({ targetRefKey: null, missingTarget: false });
+  });
+
+  it("names the key for an optional reference the scope carries", () => {
+    expect(agentTargetNeed(optional, { targetId: "prod-ocp" })).toEqual({ targetRefKey: "targetId", missingTarget: false });
+  });
+
+  it("flags a present-but-blank optional reference as missing", () => {
+    expect(agentTargetNeed(optional, { targetId: "  " })).toEqual({ targetRefKey: "targetId", missingTarget: true });
+    expect(agentTargetNeed(optional, { targetId: 5 })).toEqual({ targetRefKey: "targetId", missingTarget: true });
+  });
+
+  it("keeps a required reference required (Docker)", () => {
+    expect(agentTargetNeed(required, {})).toEqual({ targetRefKey: "targetId", missingTarget: true });
+    expect(agentTargetNeed(required, { targetId: "t1" })).toEqual({ targetRefKey: "targetId", missingTarget: false });
+  });
+
+  it("needs nothing for a manifest without a target reference", () => {
+    expect(agentTargetNeed({}, { targetId: "x" })).toEqual({ targetRefKey: null, missingTarget: false });
   });
 });
