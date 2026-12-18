@@ -9,7 +9,7 @@ export const manifest = {
   label: "OpenShift",
   description:
     "Import OpenShift clusters, Projects, workloads, Routes and volume claims.",
-  version: "1.3.0",
+  version: "1.4.0",
   implPath: "@componode/importer-openshift/importer",
   reportsSourceIdentity: true,
   autoGroups: "source" as const,

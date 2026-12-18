@@ -92,11 +92,13 @@ export const openshiftConfigBase = z
       ),
     // Spec 099 / ADR-136 + ADR-138 Amendment 4 — observed topology carrier 2.
     // The key name is read generically by the backend (write gate + visibility).
+    // Spec 101 / ADR-136 Amendment 4 + ADR-138 Amendment 6 add MOUNTS and RUNS_ON
+    // under the same switch; no new permission.
     importObservedTopology: z
       .boolean()
       .default(false)
       .describe(
-        "Report which Routes currently reach each workload as observed topology. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps.",
+        "Report observed topology for each workload: the Routes that currently reach it, the volume claims its running pods mount (with mount path), and the cluster it runs on. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps.",
       ),
     // Spec 100 / ADR-137 Amendment + ADR-138 Amendment 5 — Route TLS certificates.
     // Reads only the public certificate each Route declares in the Route

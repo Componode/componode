@@ -95,11 +95,28 @@ are the complete set.
 ### Optional: observed topology
 
 **`importObservedTopology`** is **off by default**. When on, each workload's
-Instance records which **Routes currently reach it**, shown on the workload's
-**Topology** tab ("attached to" the Route), on the Route's Topology tab (the
-workloads behind it) and under **Supporting infrastructure** on Products that
-depend on the workload. The importer follows the chain exactly as the cluster
-defines it:
+Instance reports three kinds of current evidence, shown on the workload's
+**Topology** tab, on the target's own Topology tab (the workloads behind a
+Route, mounting a claim, or running on the cluster) and under **Supporting
+infrastructure** on Products that depend on the workload:
+
+- **Runs on** — the **Cluster** the workload was discovered on. Every workload of
+  a fully-read Project reports it, including one scaled to zero. Nodes are not
+  imported, so placement is cluster-level only.
+- **Mounts** — each **PersistentVolumeClaim** that one of the workload's live
+  pods mounts, with the container **mount path** as the destination. The claim
+  must be one this run imported; ephemeral and non-claim volumes (emptyDir,
+  ConfigMap, Secret, projected, host path) are never reported, and sub-paths
+  and volume names are not stored. A mount path longer than 1024 characters
+  is treated like an unresolved claim (that workload keeps its prior facts).
+- **Attached to** — the **Routes currently reaching** the workload.
+
+No extra permission is needed for mounts or placement: they come from the pods
+and claims the importer already reads. A mounted claim the run did not import
+(for example in an excluded Project) leaves only that workload without an
+update this run, with an `observedTopology` marker; its existing facts are kept.
+
+The importer follows the Route chain exactly as the cluster defines it:
 
 1. a Route names one or more **Services** as backends (the primary target and any
    alternate backends; a backend with weight `0` receives no traffic and is
@@ -111,8 +128,7 @@ defines it:
    DeploymentConfig, Pod → Job → CronJob, or directly a StatefulSet or
    DaemonSet).
 
-Every reported attachment is `workload → Route`, and it is current evidence, not a
-dependency or an impact claim. What it is not:
+Every reported fact is current evidence, not a dependency or an impact claim. What it is not:
 
 - **Nothing is inferred.** Names, hosts, annotations, ports and traffic are never
   used, and pod readiness does not matter — a live pod that is not ready still
@@ -121,8 +137,8 @@ dependency or an impact claim. What it is not:
   no pods, so it reports no attachment until it runs again.
 - **Services are read, not imported.** They never become components, and
   nothing about their addresses or endpoints is read or stored.
-- **Only attachments are reported.** Storage mounts and cluster placement are not
-  part of this option.
+- **Mounts follow live pods.** A workload scaled to zero reports its placement
+  but no mounts until it runs again.
 
 If Services, pods or the controllers that own them cannot be read for a Project,
 **the run still succeeds and nothing is removed**: that Project's workloads carry
@@ -328,7 +344,7 @@ the configured `endpoint` host — redirects are never followed.
 | `autoGroup` | bool | no | — | Automatically maintain ComponentGroups for this source and each Project (default true) |
 | `includePodImageSbom` | bool | no | `false` | Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus anonymous pull access to the images' registries |
 | `importDeclaredEdges` | bool | no | `false` | Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later. |
-| `importObservedTopology` | bool | no | `false` | Report which Routes currently reach each workload as observed topology. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps. |
+| `importObservedTopology` | bool | no | `false` | Report observed topology for each workload: the Routes that currently reach it, the volume claims its running pods mount (with mount path), and the cluster it runs on. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps. |
 | `trackRouteCertificates` | bool | no | `false` | Record the public certificate each Route declares as a Certificate Component and flag when it changes. Reads only the Route resources already listed: it never reads private keys or Secrets and never connects to the Route's host. Routes that use the router's default certificate or passthrough have none to track. |
 <!-- /GENERATED:contract -->
 
@@ -386,7 +402,7 @@ reports. Set `autoGroup: false` to freeze them.
 | `Authentication failed (401)` | Expired or wrong token | Create a new token and update the credential. |
 | `forbidden: cannot list <kind> in <project>` | Missing ClusterRole rule | Add the rule from the ClusterRole above. |
 | Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
-| Workloads show no Routes although `importObservedTopology` is on | `observedTopology` marker says `FORBIDDEN` or `UNAVAILABLE` for services, pods or a controller, or no live pod matches a Route's Service selector | Grant `list` on `services` (plus the pod and controller rules above); check that the Route's backend Service has a selector matching running pods in the same Project. A workload scaled to zero reports no attachment. |
+| Workloads show no Routes, mounts or placement although `importObservedTopology` is on | `observedTopology` marker says `FORBIDDEN` or `UNAVAILABLE` for services, pods or a controller, or no live pod matches a Route's Service selector | Grant `list` on `services` (plus the pod and controller rules above); check that the Route's backend Service has a selector matching running pods in the same Project. A workload scaled to zero reports no attachment. |
 | A Route shows no certificate although `trackRouteCertificates` is on | The Route uses the router's default certificate or passthrough, or declares none; or its `routeCertificates` marker says `UNAVAILABLE` because the declared text could not be read | Nothing to fix for default/passthrough Routes. For an unreadable certificate, correct the PEM in the Route's `tls.certificate`. |
 | `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom` or `trackRouteCertificates` | Turn on one of them as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |

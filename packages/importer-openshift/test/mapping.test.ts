@@ -307,6 +307,15 @@ describe("workloadAsset topology (spec 099)", () => {
     expect(empty.instances[0]?.observedTopology).toEqual([]);
   });
 
+  it("accepts MOUNTS with a destination and RUNS_ON (spec 101)", () => {
+    const entries = [
+      { type: "RUNS_ON" as const, targetExternalId: "cluster-1::Cluster/cluster" },
+      { type: "MOUNTS" as const, targetExternalId: "cluster-1::shop:PersistentVolumeClaim/data", destination: "/var/lib/data" },
+    ];
+    const a = ok(workloadAsset(ctx, "shop", {}, deployment(), undefined, { entries }));
+    expect(a.instances[0]?.observedTopology).toEqual(entries);
+  });
+
   it("omits the field and records the marker when the chain was unreadable, keeping bomInventory", () => {
     const marker = { status: "FORBIDDEN" as const, message: "forbidden: cannot list services in shop" };
     const a = ok(
