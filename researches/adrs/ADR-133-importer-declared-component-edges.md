@@ -116,3 +116,5 @@ never reappear.
 **Amended by ADR-138**: Amendment 3 adds `importer-openshift` as the fifth declared-edge carrier (spec 098).
 
 **Amended by ADR-138**: Amendment 5 adds Route TLS certificates as an edge source for `importer-openshift` (spec 100); `importDeclaredEdges` is valid with `trackRouteCertificates` alone.
+
+**Amended by ADR-138**: Amendment 7 makes `importPlatformObjects` a further edge source for `importer-openshift` (spec 102); `importDeclaredEdges` is valid with it alone, and no new relation type is added.

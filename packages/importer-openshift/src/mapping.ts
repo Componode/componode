@@ -34,12 +34,12 @@ const MAX_CONTAINERS = 20;
 const MAX_DESCRIPTION = 1024;
 const MAX_TEXT = 256;
 
-type Labels = Record<string, string> | undefined;
+export type Labels = Record<string, string> | undefined;
 
-const str = (v: unknown, max = MAX_TEXT): string | null =>
+export const str = (v: unknown, max = MAX_TEXT): string | null =>
   typeof v === "string" && v !== "" ? v.slice(0, max) : null;
 
-function boundedLabels(labels: Labels): Record<string, string> {
+export function boundedLabels(labels: Labels): Record<string, string> {
   const out: Record<string, string> = {};
   for (const key of Object.keys(labels ?? {}).sort().slice(0, MAX_LABELS)) {
     const value = (labels as Record<string, unknown>)[key];
@@ -53,7 +53,7 @@ function nameOf(obj: K8sObject): string {
 }
 
 const nsName = (project: string, name: string) => `${project}/${name}`.slice(0, 255);
-const slugOf = (...parts: string[]) => slugify(parts.join("-"), 100);
+export const slugOf = (...parts: string[]) => slugify(parts.join("-"), 100);
 
 function commonDetails(project: string, kind: string, apiVersion: string, obj: K8sObject) {
   return {

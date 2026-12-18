@@ -34,8 +34,15 @@ import { startDataServer, startControlServer, makeScenarioStore, RequestLog, jso
 //   claim-unresolved - like `topology`, but pod `db-0` mounts a claim the run never
 //                      imports (`ghost-data`), so only that workload's topology is
 //                      withheld (spec 101)
+//   platform-objects - like `topology`, plus (spec 102) an OLM Subscription with its
+//                      installed ClusterServiceVersion in `pw-shop`, an ImageStream
+//                      `web` whose recorded digest the `web` pods run, a BuildConfig
+//                      `web-build` pushing to it (with canary secrets in every
+//                      secret-bearing field), and the `web` Deployment owned by
+//                      the ClusterServiceVersion. Subscriptions, ImageStreams and
+//                      BuildConfigs answer 404 (not served) in every other scenario.
 // Pod, controller and Service lists are empty in every other scenario.
-const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden', 'route-certs', 'route-certs-renewed', 'route-certs-removed', 'claim-unresolved'] as const;
+const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden', 'route-certs', 'route-certs-renewed', 'route-certs-removed', 'claim-unresolved', 'platform-objects'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 const store = makeScenarioStore<Scenario>([...SCENARIOS], 'baseline');
 const log = new RequestLog();
@@ -181,6 +188,30 @@ const SERVICES: Record<string, unknown[]> = {
   'pw-billing': [{ metadata: meta('api'), spec: { selector: { app: 'api' } } }],
 };
 
+// Spec 102 - platform objects (OLM, image and build API groups).
+export const PLATFORM_CANARY = 'PW-PLATFORM-CANARY-SECRET';
+const SUBSCRIPTIONS = [{
+  metadata: meta('pw-operator-sub', { namespace: 'pw-shop' }),
+  spec: { name: 'pw-operator', channel: 'stable', source: 'pw-catalog', sourceNamespace: 'openshift-marketplace', installPlanApproval: 'Automatic' },
+  status: { installedCSV: 'pw-operator.v1.0.0' },
+}];
+const CSV = { metadata: meta('pw-operator.v1.0.0', { namespace: 'pw-shop' }), spec: { version: '1.0.0' }, status: { phase: 'Succeeded' } };
+const IMAGESTREAMS = [{
+  metadata: meta('web'),
+  spec: { tags: [{ name: 'latest', from: { kind: 'DockerImage', name: `${REGISTRY}/pw-web:1.0` } }] },
+  status: { tags: [{ tag: 'latest', items: [{ image: `sha256:${'a'.repeat(64)}`, dockerImageReference: SBOM_REF }] }] },
+}];
+const BUILDCONFIGS = [{
+  metadata: meta('web-build'),
+  spec: {
+    source: { git: { uri: `https://ci-user:${PLATFORM_CANARY}@git.example.com/pw/web.git?token=${PLATFORM_CANARY}` }, sourceSecret: { name: PLATFORM_CANARY } },
+    strategy: { type: 'Docker', dockerStrategy: { env: [{ name: 'TOKEN', value: PLATFORM_CANARY }], pullSecret: { name: PLATFORM_CANARY } } },
+    output: { to: { kind: 'ImageStreamTag', name: 'web:latest' }, pushSecret: { name: PLATFORM_CANARY } },
+    triggers: [{ type: 'GitHub', github: { secret: PLATFORM_CANARY } }, { type: 'ConfigChange' }],
+  },
+  status: { lastVersion: 4 },
+}];
+
 const server = startDataServer({
   port: Number(env('MOCK_PORT', '6443')),
   tls: { certPath: env('MOCK_TLS_CERT', '/pw-private/certs/mock-openshift.crt'), keyPath: env('MOCK_TLS_KEY', '/pw-private/certs/mock-openshift.key') },
@@ -203,6 +234,12 @@ const server = startDataServer({
       if (s === 'no-cluster-info') return json(res, 403, status(403, 'forbidden'));
       return json(res, 200, { metadata: meta('cluster'), status: { infrastructureName: 'pw-ocp-abc12', platform: 'AWS', apiServerURL: 'https://api.pw.example.com:6443' } });
     }
+    if (p === '/apis/operators.coreos.com/v1alpha1/subscriptions') {
+      return s === 'platform-objects' ? json(res, 200, list(SUBSCRIPTIONS)) : json(res, 404, status(404, 'not served'));
+    }
+    if (p === '/apis/operators.coreos.com/v1alpha1/namespaces/pw-shop/clusterserviceversions/pw-operator.v1.0.0') {
+      return s === 'platform-objects' ? json(res, 200, CSV) : json(res, 404, status(404, 'not found'));
+    }
     if (p === '/apis/project.openshift.io/v1/projects') return json(res, 200, list(PROJECTS));
     // Namespaces are the importer's authoritative Project set; the Projects API only overlays metadata.
     if (p === '/api/v1/namespaces') return json(res, 200, list(PROJECTS));
@@ -215,6 +252,16 @@ const server = startDataServer({
         if (s === 'routes-forbidden') return json(res, 403, status(403, 'routes is forbidden'));
         if (s === 'routes-absent') return json(res, 404, status(404, 'the server could not find the requested resource'));
       }
+      if (resource === 'imagestreams' || resource === 'buildconfigs') {
+        if (s !== 'platform-objects') return json(res, 404, status(404, 'not served'));
+        if (decodeURIComponent(project) !== 'pw-shop') return json(res, 200, list([]));
+        return json(res, 200, list(resource === 'imagestreams' ? IMAGESTREAMS : BUILDCONFIGS));
+      }
+      if (s === 'platform-objects' && resource === 'deployments' && decodeURIComponent(project) === 'pw-shop') {
+        const owner = { apiVersion: 'operators.coreos.com/v1alpha1', kind: 'ClusterServiceVersion', name: 'pw-operator.v1.0.0' };
+        return json(res, 200, list((WORKLOADS['pw-shop']?.deployments ?? []).map((d: any) =>
+          d.metadata.name === 'web' ? { ...d, metadata: { ...d.metadata, ownerReferences: [owner] } } : d)));
+      }
       if (POD_RESOURCES.has(resource)) {
         if (s === 'pods-forbidden') return json(res, 403, status(403, `${resource} is forbidden`));
         if (s === 'claim-unresolved' && resource === 'pods' && decodeURIComponent(project) === 'pw-shop') {
@@ -224,7 +271,7 @@ const server = startDataServer({
             owned('nightly-28-x', 'Job', 'nightly-28', 'nightly'),
           ]));
         }
-        if (s === 'sbom' || s === 'topology' || s === 'services-forbidden' || s === 'claim-unresolved') {
+        if (s === 'sbom' || s === 'topology' || s === 'services-forbidden' || s === 'claim-unresolved' || s === 'platform-objects') {
           return json(res, 200, list(PODDATA[decodeURIComponent(project)]?.[resource] ?? []));
         }
         return json(res, 200, list([]));

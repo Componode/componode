@@ -26,6 +26,9 @@ only claims what Red Hat currently supports.
 | Route | `NETWORK` | Host, target Service and TLS termination mode. |
 | PersistentVolumeClaim | `STORAGE` | **Metadata only** — storage class, requested size, phase. |
 | Route certificate | `CERTIFICATE` | Optional ([`trackRouteCertificates`](#optional-route-tls-certificates)): the public certificate a Route declares, one per Route. |
+| Operator | `CONTAINER_ORCHESTRATION` | Optional ([`importPlatformObjects`](#optional-operators-imagestreams-and-buildconfigs)): one per OLM Subscription, with channel, catalog source, installed version and phase. |
+| ImageStream | `PACKAGE_REGISTRY` | Optional (`importPlatformObjects`): tags, each tag's source and current image digest. |
+| BuildConfig | `JOB` | Optional (`importPlatformObjects`): strategy, trigger types, output and input ImageStream, Git source (credentials removed), latest build number. |
 
 Each workload gets **one aggregate Instance** — pods are never imported as
 Instances. Its operational status comes from replica availability:
@@ -74,11 +77,12 @@ What the importer reads and what it never does:
   most clusters — or that has no SBOM attestation simply contributes nothing, and
   a marker says why. Only attestations already published to the registry are
   read; the importer never generates an SBOM.
-- **ImageStreams are not read.** ImageStream, ImageStreamTag and BuildConfig
-  objects are never requested. An image that came through an ImageStream is
-  handled from the digest its pods report; if that registry is reachable
-  anonymously and serves referrers it resolves, otherwise it degrades like any
-  other registry failure.
+- **ImageStreams are not read for SBOMs.** An image that came through an
+  ImageStream is handled from the digest its pods report; if that registry is
+  reachable anonymously and serves referrers it resolves, otherwise it degrades
+  like any other registry failure. (ImageStreams themselves are only imported
+  when [`importPlatformObjects`](#optional-operators-imagestreams-and-buildconfigs)
+  is on; ImageStreamTag objects and individual Builds are never requested.)
 - **The Hub (or Import Agent) must reach the registries** over HTTPS. Redirects
   are not followed, every request has a timeout and a response size cap, and at
   most 500 distinct images are read per run.
@@ -206,10 +210,70 @@ record is left untouched, and the Route's (and the Cluster's)
 normal reconciliation for the Certificate Components. Notifications and expiry
 warnings are not part of this option — **Needs attention** is the only surface.
 
+### Optional: Operators, ImageStreams and BuildConfigs
+
+**`importPlatformObjects`** is **off by default**. When on, the importer also
+imports:
+
+- **Operators** — one Component per OLM **Subscription** (what an administrator
+  installs), identified by package and namespace so an upgrade keeps the same
+  Component. The Subscription's installed **ClusterServiceVersion** supplies the
+  installed version and phase: `Succeeded` is `RUNNING`; a failed, replacing,
+  pending or otherwise unhealthy phase is `ERROR`; a Subscription with no
+  installed version yet is `STOPPED`. Operators are normally installed in
+  `openshift-operators`, so Subscriptions are **exempt from the default
+  system-Project exclusion**; an explicit `projectInclude` / `projectExclude`
+  still applies to the Subscription's namespace. The per-namespace copies of an
+  Operator's ClusterServiceVersion are never listed.
+- **ImageStreams** — one Component per ImageStream in a selected Project, with
+  each tag's source reference and current image digest (a tag with no image yet
+  is marked unresolved).
+- **BuildConfigs** — one Component per BuildConfig in a selected Project: build
+  strategy, trigger **types** (never webhook secrets), output kind, the
+  ImageStream it builds into and the one it builds from, its Git source URL with
+  any credentials, query and fragment removed, and its latest build number.
+  Individual Builds and build logs are never read.
+
+**Relationships** are recorded only where the cluster states them:
+
+- A workload whose own `ownerReferences` name a ClusterServiceVersion shows that
+  **Operator** as its manager.
+- A workload shows an **ImageStream** when a live pod of the workload reports an
+  image digest that exactly one ImageStream **in the same Project** has recorded.
+  A digest held by two ImageStreams, or by none, links nothing.
+- A workload's Operator and ImageStream links appear only when the workload's
+  own Project is selected. Operators install into `openshift-operators` by
+  default, which is a platform Project, so the workloads they run there need
+  `includeSystemProjects` (or are simply not imported).
+- A BuildConfig links to the ImageStream it builds from and the one it builds
+  into. An Operator whose Subscription reports an unhealthy catalog source shows
+  `catalogSourceHealthy: false` in its details.
+
+These are always visible in the Component's details (`managedBy`, `imageStreams`,
+`inputImageStream`, `outputImageStream`, `gitSource`). They become catalog
+**dependency edges** only when [`importDeclaredEdges`](#optional-pod-image-sboms-and-declared-edges)
+is also on — the same consent as every other imported dependency (added without
+review, hideable). Because that switch declares the full set each run, an edge
+whose evidence is no longer found (for example when pods cannot be read) is
+retired by the next completed run; when pods cannot be read the Cluster's
+`platformObjects` marker says so.
+
+**Not read:** Secrets, ConfigMaps, webhook and pull/push secret references,
+build environment variables, individual Builds and build logs, ImageStreamTags,
+CatalogSources, OperatorGroups, InstallPlans and Operator-provided custom
+resources. Finding the images behind workloads reuses the pod reads described
+above (no registry is contacted). An API group the cluster does not serve (for
+example OLM is not installed) imports as empty and sets the Cluster's
+`platformObjects` marker to `UNAVAILABLE`; a group that is served but forbidden
+fails the run and retires nothing.
+
+This option needs three **extra read-only rules** in the ClusterRole below
+(`operators.coreos.com`, `image.openshift.io`, `build.openshift.io`) plus the
+pod and controller rules.
+
 ### Not imported yet
 
-Follow-up specs cover Operators / ImageStreams /
-BuildConfigs, storage-mount and placement topology, and an explicit registry
+Follow-up specs cover Hub-managed OpenShift targets and an explicit registry
 credential for private registries.
 
 ## Set up in OpenShift
@@ -264,6 +328,19 @@ credential for private registries.
      - apiGroups: [""]
        resources: ["services"]
        verbs: ["list"]
+     # Only needed when importPlatformObjects is on (see below).
+     - apiGroups: ["operators.coreos.com"]
+       resources: ["subscriptions"]
+       verbs: ["list"]
+     - apiGroups: ["operators.coreos.com"]
+       resources: ["clusterserviceversions"]
+       verbs: ["get"]
+     - apiGroups: ["image.openshift.io"]
+       resources: ["imagestreams"]
+       verbs: ["list"]
+     - apiGroups: ["build.openshift.io"]
+       resources: ["buildconfigs"]
+       verbs: ["list"]
    ---
    apiVersion: rbac.authorization.k8s.io/v1
    kind: ClusterRoleBinding
@@ -280,10 +357,12 @@ credential for private registries.
    ```
 
    There is deliberately **no rule for `secrets` or `configmaps`** (nor for
-   `serviceaccounts`, `imagestreams` or `buildconfigs`). The `pods`,
+   `serviceaccounts`, `builds` or `imagestreamtags`). The `pods`,
    `replicationcontrollers`, `replicasets` and `jobs` rules are **only used when
-   `includePodImageSbom` or `importObservedTopology` is on**; leave them out if
-   you enable neither. The `services` rule is **only used when
+   `includePodImageSbom`, `importObservedTopology` or `importPlatformObjects` is
+   on**; leave them out if you enable none. The `operators.coreos.com`,
+   `image.openshift.io` and `build.openshift.io` rules are **only used when
+   `importPlatformObjects` is on**. The `services` rule is **only used when
    `importObservedTopology` is on**. `trackRouteCertificates` needs **no additional rule**: it only reads the Routes already listed. Without these rules an opted-in run still
    succeeds, but no workload gets SBOM or topology data.
    `namespaces` is **required**: the OpenShift `projects` API returns only the
@@ -346,6 +425,7 @@ the configured `endpoint` host — redirects are never followed.
 | `importDeclaredEdges` | bool | no | `false` | Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later. |
 | `importObservedTopology` | bool | no | `false` | Report observed topology for each workload: the Routes that currently reach it, the volume claims its running pods mount (with mount path), and the cluster it runs on. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps. |
 | `trackRouteCertificates` | bool | no | `false` | Record the public certificate each Route declares as a Certificate Component and flag when it changes. Reads only the Route resources already listed: it never reads private keys or Secrets and never connects to the Route's host. Routes that use the router's default certificate or passthrough have none to track. |
+| `importPlatformObjects` | bool | no | `false` | Import OpenShift Operators (from Subscriptions), ImageStreams and BuildConfigs, and record which Operator manages a workload and which ImageStream its image came from. Needs read access to the operators.coreos.com, image.openshift.io and build.openshift.io API groups, plus pods and their controllers (replicasets, replicationcontrollers, jobs) to link workloads to ImageStreams. Never reads Secrets, build logs or individual Builds. |
 <!-- /GENERATED:contract -->
 
 ### Scoping Projects
@@ -404,6 +484,7 @@ reports. Set `autoGroup: false` to freeze them.
 | Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
 | Workloads show no Routes, mounts or placement although `importObservedTopology` is on | `observedTopology` marker says `FORBIDDEN` or `UNAVAILABLE` for services, pods or a controller, or no live pod matches a Route's Service selector | Grant `list` on `services` (plus the pod and controller rules above); check that the Route's backend Service has a selector matching running pods in the same Project. A workload scaled to zero reports no attachment. |
 | A Route shows no certificate although `trackRouteCertificates` is on | The Route uses the router's default certificate or passthrough, or declares none; or its `routeCertificates` marker says `UNAVAILABLE` because the declared text could not be read | Nothing to fix for default/passthrough Routes. For an unreadable certificate, correct the PEM in the Route's `tls.certificate`. |
-| `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom` or `trackRouteCertificates` | Turn on one of them as well. |
+| Operators, ImageStreams or BuildConfigs are missing although `importPlatformObjects` is on | The Cluster's `platformObjects` marker says `UNAVAILABLE` (the API group is not served, for example OLM is not installed), the Subscription's namespace is excluded by `projectInclude` / `projectExclude`, or a Subscription has no installed version yet | Install OLM / check the marker; adjust the Project filters. A forbidden group fails the run instead — add the three extra ClusterRole rules. |
+| `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom`, `trackRouteCertificates` or `importPlatformObjects` | Turn on one of them as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |
 | Platform Projects missing | Filtered by default | Set `includeSystemProjects` to `true`. |
