@@ -88,8 +88,8 @@ describe("openshiftConfigSchema", () => {
     expect(openshiftConfigBase.shape.includePodImageSbom.description).toMatch(/anonymous/i);
   });
 
-  it("still has no registry-credential, TLS-skip or target-registry field", () => {
-    for (const key of ["registryAuth", "registryToken", "pullSecret", "insecureRegistry", "targetId"]) {
+  it("has no registry-token, pull-secret, TLS-skip or target-registry config field", () => {
+    for (const key of ["registryAuth", "registryToken", "pullSecret", "insecureRegistry", "registryUsername", "registryPassword", "targetId"]) {
       expect(openshiftConfigSchema.safeParse({ ...base, [key]: "x" }).success).toBe(false);
     }
   });
@@ -98,7 +98,7 @@ describe("openshiftConfigSchema", () => {
 describe("manifest", () => {
   it("declares the ADR-138 surface", () => {
     expect(manifest.name).toBe("openshift");
-    expect(manifest.version).toBe("1.5.0");
+    expect(manifest.version).toBe("1.6.0");
     expect(manifest.implPath).toBe("@componode/importer-openshift/importer");
     expect(manifest.reportsSourceIdentity).toBe(true);
     expect(manifest.autoGroups).toBe("source");
@@ -106,6 +106,8 @@ describe("manifest", () => {
     expect(manifest.secrets).toEqual([
       { key: "token", label: "ServiceAccount token", required: true },
       { key: "caCert", label: "CA certificate (private CA, PEM)", required: false },
+      { key: "registryUsername", label: "Registry username (private-registry SBOMs)", required: false },
+      { key: "registryPassword", label: "Registry password or token (private-registry SBOMs)", required: false },
     ]);
   });
 
@@ -144,8 +146,8 @@ describe("importObservedTopology (spec 099)", () => {
     expect(openshiftConfigBase.partial().safeParse({ importObservedTopology: true }).success).toBe(true);
   });
 
-  it("adds no secret, TLS-skip, registry or target field", () => {
-    const keys = Object.keys(openshiftConfigBase.shape);
+  it("adds no secret, TLS-skip or target field (the only registry key is the spec 103 host list)", () => {
+    const keys = Object.keys(openshiftConfigBase.shape).filter((k) => k !== "registryCredentialHosts");
     for (const k of keys) expect(k).not.toMatch(/insecure|skipVerify|registry|target|password|secret/i);
   });
 
@@ -198,5 +200,38 @@ describe("importPlatformObjects (spec 102)", () => {
       openshiftConfigSchema.safeParse({ ...base, importPlatformObjects: true, importDeclaredEdges: true }).success,
     ).toBe(true);
     expect(openshiftConfigSchema.safeParse({ ...base, importDeclaredEdges: true }).success).toBe(false);
+  });
+});
+
+describe("registryCredentialHosts (spec 103)", () => {
+  it("defaults to an empty list", () => {
+    expect(openshiftConfigSchema.parse(base).registryCredentialHosts).toEqual([]);
+  });
+
+  it("accepts hosts with an optional port and trims them", () => {
+    const parsed = openshiftConfigSchema.parse({
+      ...base,
+      registryCredentialHosts: [" registry.example.com ", "image-registry.openshift-image-registry.svc:5000"],
+    });
+    expect(parsed.registryCredentialHosts).toEqual(["registry.example.com", "image-registry.openshift-image-registry.svc:5000"]);
+  });
+
+  it.each(["https://registry.example.com", "registry.example.com/path", "user@registry.example.com", "*.example.com", "", "bad host", "a".repeat(254)])(
+    "rejects %j",
+    (host) => {
+      expect(openshiftConfigSchema.safeParse({ ...base, registryCredentialHosts: [host] }).success).toBe(false);
+    },
+  );
+
+  it("accepts bracketed IPv6 literals and rejects ports above 65535", () => {
+    expect(openshiftConfigSchema.safeParse({ ...base, registryCredentialHosts: ["[::1]:5000", "10.0.0.5:5000"] }).success).toBe(true);
+    for (const bad of ["registry.example.com:65536", "registry.example.com:99999"]) {
+      expect(openshiftConfigSchema.safeParse({ ...base, registryCredentialHosts: [bad] }).success).toBe(false);
+    }
+  });
+
+  it("rejects more than 20 hosts", () => {
+    const hosts = Array.from({ length: 21 }, (_, i) => `r${i}.example.com`);
+    expect(openshiftConfigSchema.safeParse({ ...base, registryCredentialHosts: hosts }).success).toBe(false);
   });
 });

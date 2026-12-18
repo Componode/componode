@@ -42,7 +42,7 @@ import { startDataServer, startControlServer, makeScenarioStore, RequestLog, jso
 //                      the ClusterServiceVersion. Subscriptions, ImageStreams and
 //                      BuildConfigs answer 404 (not served) in every other scenario.
 // Pod, controller and Service lists are empty in every other scenario.
-const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden', 'route-certs', 'route-certs-renewed', 'route-certs-removed', 'claim-unresolved', 'platform-objects'] as const;
+const SCENARIOS = ['baseline', 'routes-forbidden', 'routes-absent', 'unauthorized', 'no-cluster-info', 'sbom', 'pods-forbidden', 'topology', 'services-forbidden', 'route-certs', 'route-certs-renewed', 'route-certs-removed', 'claim-unresolved', 'platform-objects', 'sbom-private'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 const store = makeScenarioStore<Scenario>([...SCENARIOS], 'baseline');
 const log = new RequestLog();
@@ -271,7 +271,7 @@ const server = startDataServer({
             owned('nightly-28-x', 'Job', 'nightly-28', 'nightly'),
           ]));
         }
-        if (s === 'sbom' || s === 'topology' || s === 'services-forbidden' || s === 'claim-unresolved' || s === 'platform-objects') {
+        if (s === 'sbom' || s === 'topology' || s === 'services-forbidden' || s === 'claim-unresolved' || s === 'platform-objects' || s === 'sbom-private') {
           return json(res, 200, list(PODDATA[decodeURIComponent(project)]?.[resource] ?? []));
         }
         return json(res, 200, list([]));

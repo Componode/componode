@@ -70,13 +70,16 @@ What the importer reads and what it never does:
 - **Pods are read for digests only.** Only image references and the digests
   the container runtime reports are used — never environment variables,
   commands, volumes, pull secrets or any other pod field.
-- **Registries are reached anonymously.** The importer never reads image pull
-  Secrets or any registry credential from the cluster, and there is no field for
-  one. An image in a registry that requires authentication — including the
+- **Registries are reached anonymously unless you supply a registry
+  credential.** The importer never reads image pull Secrets or any registry
+  credential from the cluster, and it never sends its own ServiceAccount token to
+  a registry. An image in a registry that requires authentication — including the
   OpenShift internal registry (`image-registry.openshift-image-registry.svc`) in
   most clusters — or that has no SBOM attestation simply contributes nothing, and
-  a marker says why. Only attestations already published to the registry are
-  read; the importer never generates an SBOM.
+  a marker says why, unless you configure
+  [a registry credential](#optional-private-registries). Only attestations
+  already published to the registry are read; the importer never generates an
+  SBOM.
 - **ImageStreams are not read for SBOMs.** An image that came through an
   ImageStream is handled from the digest its pods report; if that registry is
   reachable anonymously and serves referrers it resolves, otherwise it degrades
@@ -95,6 +98,46 @@ reason. A workload that is scaled to zero or has no pods behaves the same way.
 If a workload runs several images and one stops resolving while another still
 does, the missing image's packages and edges are retired — the resolved images
 are the complete set.
+
+### Optional: private registries
+
+Registries that require sign-in can be read with **one explicit registry
+credential** that you create for this purpose. It only applies when
+`includePodImageSbom` is on, and it has three parts:
+
+- the secrets **`registryUsername`** and **`registryPassword`** (a password or
+  token) on the importer credential — both or neither;
+- **`registryCredentialHosts`**: the registry hosts (`host` or `host:port`, up to
+  20) the credential may be used with.
+
+The credential is sent **only** to a registry whose host exactly matches one of
+the listed hosts (case-insensitive, no wildcards; the port must match, and
+Docker Hub is only credentialed when you list it (`docker.io` or `registry-1.docker.io`)).
+For registries that use a token service, it is presented to that service only
+when the service URL is `https` without embedded credentials. Redirects are
+never followed, so the credential cannot be forwarded. Images from any other
+registry stay anonymous. If you set only one of the secrets, or the secrets
+without hosts (or hosts without the secrets), the credential is ignored and the
+Cluster's `podImageSbom` marker reports that the configuration is incomplete. A
+rejected credential degrades like any other registry failure — the run still
+succeeds, nothing is removed, and the marker says `registry authentication
+failed for <host>` without naming the credential.
+
+**Reading the OpenShift internal registry.** Create a dedicated read-only
+ServiceAccount rather than reusing the importer's token:
+
+```bash
+oc create serviceaccount componode-registry-reader -n <project>
+oc adm policy add-cluster-role-to-user system:image-puller \
+  system:serviceaccount:<project>:componode-registry-reader
+oc create token componode-registry-reader -n <project> --duration=8760h
+```
+
+Use any non-empty username (for example `componode`) and the token as
+`registryPassword`, and list `image-registry.openshift-image-registry.svc:5000`
+(or your registry's exposed route host) in `registryCredentialHosts`. Grant
+`system:image-puller` per Project instead of cluster-wide if you only want some
+images read, and rotate the token before it expires.
 
 ### Optional: observed topology
 
@@ -273,8 +316,7 @@ pod and controller rules.
 
 ### Not imported yet
 
-Follow-up specs cover Hub-managed OpenShift targets and an explicit registry
-credential for private registries.
+A follow-up spec covers Hub-managed OpenShift targets.
 
 ## Set up in OpenShift
 
@@ -399,15 +441,19 @@ Create a credential (Settings → Credentials) with:
 | --- | --- | --- |
 | `token` | yes | The ServiceAccount token. |
 | `caCert` | no | PEM CA bundle for a private CA. When set it **replaces** the system trust store for this connection, so include the full chain you need. |
+| `registryUsername` | no | Registry user name for [private-registry SBOMs](#optional-private-registries). Set together with `registryPassword`. |
+| `registryPassword` | no | Registry password or token. Used only for the hosts in `registryCredentialHosts`. |
 
-The **Test** action sends one authenticated `GET /version`. Credentials are
+The **Test** action sends one authenticated `GET /version` (and only checks that
+the two registry fields are set together — it never contacts a registry).
+Credentials are
 encrypted at rest and write-only over the API. The token is only ever sent to
 the configured `endpoint` host — redirects are never followed.
 
 ## Configuration
 
 <!-- GENERATED:contract -->
-**Secrets:** `token` (required), `caCert`
+**Secrets:** `token` (required), `caCert`, `registryUsername`, `registryPassword`
 **Execution:** hub or Import Agent
 **Source identity:** `context.reportSourceIdentity()`
 
@@ -421,8 +467,9 @@ the configured `endpoint` host — redirects are never followed.
 | `environmentLabel` | string | no | `environment` | Label key read for environment mapping (object labels first, then its Project's labels) |
 | `environmentMap` | record | no | `{}` | Map of label value to environment; unmapped values fall back to OTHER |
 | `autoGroup` | bool | no | — | Automatically maintain ComponentGroups for this source and each Project (default true) |
-| `includePodImageSbom` | bool | no | `false` | Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus anonymous pull access to the images' registries |
+| `includePodImageSbom` | bool | no | `false` | Read the SBOM of each container image running in workloads' pods and attach it to the workload's bill of materials. Needs read access to pods, replicasets, replicationcontrollers and jobs, plus network access to the images' registries (anonymous pull, or the optional registry credential for the hosts in registryCredentialHosts) |
 | `importDeclaredEdges` | bool | no | `false` | Import declared dependencies as catalog edges. Imported dependencies are added to the catalog without review. You can hide any edge later. |
+| `registryCredentialHosts` | string[] | no | `[]` | Registry hosts (host or host:port) the registry username and password may be used with when reading image SBOMs. The credential is sent only to these exact hosts. Requires includePodImageSbom and both registry secrets |
 | `importObservedTopology` | bool | no | `false` | Report observed topology for each workload: the Routes that currently reach it, the volume claims its running pods mount (with mount path), and the cluster it runs on. Reads Services, and the pods and controllers needed to map them to workloads (pods, replicasets, replicationcontrollers, jobs). Does not read Secrets or ConfigMaps. |
 | `trackRouteCertificates` | bool | no | `false` | Record the public certificate each Route declares as a Certificate Component and flag when it changes. Reads only the Route resources already listed: it never reads private keys or Secrets and never connects to the Route's host. Routes that use the router's default certificate or passthrough have none to track. |
 | `importPlatformObjects` | bool | no | `false` | Import OpenShift Operators (from Subscriptions), ImageStreams and BuildConfigs, and record which Operator manages a workload and which ImageStream its image came from. Needs read access to the operators.coreos.com, image.openshift.io and build.openshift.io API groups, plus pods and their controllers (replicasets, replicationcontrollers, jobs) to link workloads to ImageStreams. Never reads Secrets, build logs or individual Builds. |
@@ -481,10 +528,11 @@ reports. Set `autoGroup: false` to freeze them.
 | `TLS verification failed` | Private CA not trusted | Add the CA bundle as `caCert`. |
 | `Authentication failed (401)` | Expired or wrong token | Create a new token and update the credential. |
 | `forbidden: cannot list <kind> in <project>` | Missing ClusterRole rule | Add the rule from the ClusterRole above. |
-| Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
+| Workloads have no packages although `includePodImageSbom` is on | `bomInventory` / `podImageSbom` marker says `FORBIDDEN` for pods, or `UNAVAILABLE`/`FORBIDDEN` for a registry | Grant `list` on `pods`, `replicationcontrollers`, `replicasets` and `jobs`; make sure the image's registry allows anonymous pull (or that a registry credential is set for it) and holds a CycloneDX or SPDX attestation, and that the Hub or Agent can reach it. |
 | Workloads show no Routes, mounts or placement although `importObservedTopology` is on | `observedTopology` marker says `FORBIDDEN` or `UNAVAILABLE` for services, pods or a controller, or no live pod matches a Route's Service selector | Grant `list` on `services` (plus the pod and controller rules above); check that the Route's backend Service has a selector matching running pods in the same Project. A workload scaled to zero reports no attachment. |
 | A Route shows no certificate although `trackRouteCertificates` is on | The Route uses the router's default certificate or passthrough, or declares none; or its `routeCertificates` marker says `UNAVAILABLE` because the declared text could not be read | Nothing to fix for default/passthrough Routes. For an unreadable certificate, correct the PEM in the Route's `tls.certificate`. |
 | Operators, ImageStreams or BuildConfigs are missing although `importPlatformObjects` is on | The Cluster's `platformObjects` marker says `UNAVAILABLE` (the API group is not served, for example OLM is not installed), the Subscription's namespace is excluded by `projectInclude` / `projectExclude`, or a Subscription has no installed version yet | Install OLM / check the marker; adjust the Project filters. A forbidden group fails the run instead — add the three extra ClusterRole rules. |
+| Private-registry images have no packages although a registry credential is set | `podImageSbom` says `registry credential configuration is incomplete` (one secret missing, or secrets without `registryCredentialHosts`, or hosts without secrets) or `registry authentication failed for <host>` (wrong credential, or the registry host is not listed exactly as the pod's image names it) | Set both secrets and list the exact `host[:port]` from the image reference; for the internal registry use a ServiceAccount token with `system:image-puller`. |
 | `importDeclaredEdges` is rejected on save | It requires `includePodImageSbom`, `trackRouteCertificates` or `importPlatformObjects` | Turn on one of them as well. |
 | `unexpected redirect` | API URL points at a proxy or console | Use the cluster API URL, not the web console. |
 | Platform Projects missing | Filtered by default | Set `includeSystemProjects` to `true`. |

@@ -75,9 +75,57 @@ export interface RegistryClient {
 export const REGISTRY_TIMEOUT_MS = 15_000;
 export const REGISTRY_MAX_BYTES = 8 * 1024 * 1024;
 
+/**
+ * Spec 103 / ADR-138 Amendment 8 — an explicit, user-supplied registry
+ * credential. It is presented only to a registry whose host is listed in
+ * `hosts` (exact match), and for Bearer challenges only to the https token
+ * realm that listed registry named. It is never logged or returned.
+ */
+export interface RegistryCredential {
+  username: string;
+  secret: string;
+  hosts: readonly string[];
+}
+
 export interface RegistryFetchOptions {
   /** Run-level abort signal; combined with the per-request timeout. */
   signal?: AbortSignal;
+  /** Optional credential for the listed registry hosts; anonymous otherwise. */
+  credential?: RegistryCredential;
+}
+
+/**
+ * `host` or `host:port` → the canonical `URL.host` form (lowercase, default
+ * port dropped), or null when it carries a scheme, userinfo, path, query,
+ * fragment or wildcard.
+ */
+export function normalizeRegistryHost(host: string): string | null {
+  if (typeof host !== "string" || host === "" || /[/?#@*\\\s]/.test(host)) return null;
+  try {
+    const url = new URL(`https://${host}`);
+    return url.host === "" ? null : url.host;
+  } catch {
+    return null;
+  }
+}
+
+// Docker Hub is addressed as `registry-1.docker.io` by the resolver; the
+// names people write for it are accepted as aliases of that one host.
+function canonicalRegistryHost(host: string): string | null {
+  const normalized = normalizeRegistryHost(host);
+  if (normalized === "docker.io" || normalized === "index.docker.io") return DOCKER_HUB_API;
+  return normalized;
+}
+
+/** True when `registry` (as parsed from an image reference) is one of the credential's listed hosts. */
+export function credentialAppliesTo(
+  credential: RegistryCredential | undefined,
+  registry: string,
+): boolean {
+  if (!credential) return false;
+  const target = canonicalRegistryHost(registry);
+  if (!target) return false;
+  return credential.hosts.some((h) => canonicalRegistryHost(h) === target);
 }
 
 type StatusError = Error & { status?: number };
@@ -169,14 +217,24 @@ function isSafeRealm(realm: string): boolean {
 }
 
 // Minimal registry GET with the Docker v2 Bearer dance: a 401 carrying
-// `WWW-Authenticate: Bearer realm=…,service=…,scope=…` is answered by an
-// anonymous token fetch and one retry. Credentials beyond anonymous pulls
-// are out of scope — a failed auth surfaces as a degraded marker.
+// `WWW-Authenticate: Bearer realm=…,service=…,scope=…` is answered by a token
+// fetch and one retry — anonymous unless the registry host is listed on the
+// optional credential (spec 103), in which case the token request carries
+// Basic credentials; a `Basic` challenge from a listed host is answered with
+// Basic over https. A failed auth surfaces as a degraded marker.
 export function makeRegistryClient(
   registry: string,
   options?: RegistryFetchOptions,
 ): RegistryClient {
   let token: string | null = null;
+  let basicDirect = false;
+  // True when the request in flight (or the token it carries) used the credential.
+  let credentialSent = false;
+  let tokenFromCredential = false;
+  const credential = options?.credential;
+  const basicAuthHeader = credentialAppliesTo(credential, registry) && credential
+    ? `Basic ${Buffer.from(`${credential.username}:${credential.secret}`).toString("base64")}`
+    : null;
   let registryHost: string | null = null;
   try {
     registryHost = new URL(`https://${registry}`).host;
@@ -188,13 +246,22 @@ export function makeRegistryClient(
     const headers: Record<string, string> = {};
     if (accept) headers.Accept = accept;
     // The token is only ever sent to the registry host it was issued for.
-    if (token && registryHost && new URL(url).host === registryHost) {
+    const sameHost = registryHost !== null && new URL(url).host === registryHost;
+    if (token && sameHost) {
       headers.Authorization = `Bearer ${token}`;
+      if (tokenFromCredential) credentialSent = true;
+    } else if (basicDirect && basicAuthHeader && sameHost) {
+      headers.Authorization = basicAuthHeader;
+      credentialSent = true;
     }
     return boundedFetch(url, { headers }, options);
   };
 
   const authenticate = async (challenge: string): Promise<boolean> => {
+    if (basicAuthHeader && /^\s*Basic\b/i.test(challenge)) {
+      basicDirect = true;
+      return true;
+    }
     const m =
       /Bearer\s+realm="([^"]+)"(?:\s*,\s*service="([^"]*)")?(?:\s*,\s*scope="([^"]*)")?/i.exec(
         challenge,
@@ -203,13 +270,19 @@ export function makeRegistryClient(
     const params = new URLSearchParams();
     if (m[2]) params.set("service", m[2]);
     if (m[3]) params.set("scope", m[3]);
-    const resp = await boundedFetch(`${m[1]}?${params}`, {}, options);
+    const tokenHeaders: Record<string, string> = {};
+    if (basicAuthHeader) {
+      tokenHeaders.Authorization = basicAuthHeader;
+      credentialSent = true;
+    }
+    const resp = await boundedFetch(`${m[1]}?${params}`, { headers: tokenHeaders }, options);
     if (!resp.ok) return false;
     const body = (await readJsonBounded(resp, options)) as {
       token?: string;
       access_token?: string;
     };
     token = body.token ?? body.access_token ?? null;
+    tokenFromCredential = basicAuthHeader !== null && token !== null;
     return token !== null;
   };
 
@@ -224,6 +297,7 @@ export function makeRegistryClient(
 
   return {
     async getJson(url, accept) {
+      credentialSent = false;
       await hubPreAuth();
       let resp = await request(url, accept);
       if (resp.status === 401) {
@@ -233,6 +307,9 @@ export function makeRegistryClient(
         }
       }
       if (!resp.ok) {
+        if (credentialSent && (resp.status === 401 || resp.status === 403)) {
+          throw statusError(`registry authentication failed for ${registry}`, resp.status);
+        }
         throw statusError(`registry GET ${url} → ${resp.status}`, resp.status);
       }
       return readJsonBounded(resp, options);

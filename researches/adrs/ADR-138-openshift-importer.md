@@ -229,7 +229,7 @@ and Kubernetes, to attach container-image SBOMs to workloads (ADR-131).
    ServiceAccount token is never sent to a registry. Private registries,
    including the OpenShift internal registry in most clusters, degrade with a
    marker. An explicit, user-supplied registry credential is a recorded
-   follow-up with its own credential schema.
+   follow-up with its own credential schema (ratified by Amendment 8).
 6. **ImageStreams.** ImageStream, ImageStreamTag and BuildConfig objects remain
    not imported (item 7 unchanged). Images that came through an ImageStream are
    in scope only through the digest their pods report.
@@ -473,3 +473,52 @@ new opt-in.
 
 **Amends**: decision 7 (not-imported list) and Amendment 3 item 6. **Refines**:
 ADR-133 (sixth declared-edge producer, no new relation type).
+
+## Amendment 8 - Explicit registry credential (2026-12-18, spec 103)
+
+Amendment 3 items 1 and 5 kept registries anonymous and recorded an explicit,
+user-supplied registry credential as a follow-up with its own credential
+schema. This amendment ratifies it. Everything else in Amendment 3 stands.
+
+1. **Surface and version.** Two optional integration secrets, `registryUsername`
+   and `registryPassword` (both or neither), and one config key
+   `registryCredentialHosts` (array of `host` or `host:port`, at most 20, each
+   at most 253 characters, no scheme, path, userinfo or wildcard; default `[]`).
+   Manifest and importer version move to `1.6.0`. The credential is used only
+   when `includePodImageSbom` is on. It is a user-supplied integration secret
+   (ADR-107): encrypted in the `credentials` table, write-only over the API,
+   never read from the cluster, never logged or copied to assets or markers.
+   Amendment 3 item 1's "no registry-credential field" now reads: no field other
+   than these.
+2. **Where it may be sent.** A registry host is credentialed only when it
+   exactly matches (case-insensitive, canonical `host[:port]`, default port
+   dropped, no wildcards) a listed host. For a `Bearer` challenge the credential
+   is presented as `Basic` authorization to the token realm the listed
+   registry named, and only when that realm is `https` and carries no userinfo;
+   the issued token is then sent to the registry host only. For a `Basic`
+   challenge from a listed registry it is presented to that registry over
+   `https`. Redirects are never followed, so it cannot be forwarded. Docker
+   Hub's hard-coded token realm is credentialed only when Docker Hub is listed
+   (`registry-1.docker.io`, with `docker.io` and `index.docker.io` accepted as
+   aliases of that host). Residual risk: a listed registry chooses its own https
+   token service, so a compromised listed registry can direct the credential to
+   that service; list only registries you trust with it. The importer's own ServiceAccount token is still never sent to a
+   registry (Amendment 3 item 5 stands for it).
+3. **Shared resolver (extends Amendment 3 item 7).** `RegistryFetchOptions` in
+   `packages/core` gains an optional `credential` (`{ username, secret, hosts }`)
+   and core exports `normalizeRegistryHost` and `credentialAppliesTo`. Without a
+   credential, requests are byte-for-byte as before; the Docker and Kubernetes
+   importers pass none.
+4. **Failure policy.** A rejected credential (401/403 after it was presented)
+   is an authentication failure surfaced as `FORBIDDEN` with the message
+   `registry authentication failed for {registry}`; it follows Amendment 3 item
+   4 (enrichment only - the run completes and nothing is retired). An incomplete
+   configuration (one secret, secrets without hosts, hosts without secrets)
+   leaves registries anonymous and sets the Cluster `podImageSbom` marker to
+   `UNAVAILABLE` with `registry credential configuration is incomplete`.
+   `testSecrets` rejects exactly one of the two secrets and never contacts a
+   registry.
+5. **Not changed.** No new RBAC, no new endpoint, no schema change, one
+   credential per configuration, no per-host credentials and no credential
+   discovery from `imagePullSecrets`. Hub-managed OpenShift targets remain a
+   separate follow-up.

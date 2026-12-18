@@ -718,6 +718,17 @@ file tracks shipped and upcoming work — update it when a spec completes.
   alters a prior record. Core gains an offline summarizer, nullable trust, and
   report-only `CERTIFICATE` assets.
 
+- `103-openshift-registry-credential` — `importer-openshift` can read SBOM
+  attestations from private registries, including the OpenShift internal
+  registry, with one explicit registry credential (`registryUsername` /
+  `registryPassword` secrets plus `registryCredentialHosts`; ADR-138 Amendment
+  8). The credential is presented only to the exactly listed registry hosts (and
+  the https token service they name), never read from the cluster, never sent
+  with the importer's own token and never forwarded across redirects; an
+  incomplete configuration or a rejected credential degrades with a marker. The
+  shared core resolver gains an additive `credential` option; Docker and
+  Kubernetes importers are unchanged.
+
 - `102-openshift-operators-imagestreams-builds` — `importer-openshift` imports
   OpenShift Operators, ImageStreams and BuildConfigs behind the opt-in
   `importPlatformObjects` (ADR-138 Amendment 7): one Operator Component per OLM
@@ -759,9 +770,8 @@ Next steps, in order (full gap entries in
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
-3. **OpenShift follow-ups** (from ADR-138) — each its own spec:
-   Hub-managed OpenShift targets, and an explicit registry
-   credential for private-registry image SBOMs (ADR-138 Amendment 3).
+3. **OpenShift follow-up** (from ADR-138): Hub-managed OpenShift targets,
+   as its own spec.
 
 Further deferred entries — kept here as the standing reference so
 future planning/discussion can surface them directly:

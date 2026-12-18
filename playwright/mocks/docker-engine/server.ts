@@ -11,7 +11,7 @@ import { startDataServer, startControlServer, makeScenarioStore, RequestLog, jso
 // `sbom-reduced` serves the same document minus the express → accepts
 // dependency, so a second run retires exactly that one edge (T015).
 
-const SCENARIOS = ['baseline', 'swarm', 'old-api', 'empty', 'malformed', 'error', 'sbom', 'sbom-reduced'] as const;
+const SCENARIOS = ['baseline', 'swarm', 'old-api', 'empty', 'malformed', 'error', 'sbom', 'sbom-reduced', 'sbom-private'] as const;
 type Scenario = (typeof SCENARIOS)[number];
 const store = makeScenarioStore([...SCENARIOS], 'baseline');
 const log = new RequestLog();
@@ -263,6 +263,9 @@ const DF_VOLUMES = [
 // which `parseRepoDigest` classifies by the `:` in the first segment.
 const REGISTRY_PORT = env('MOCK_REGISTRY_PORT', '5000');
 const REGISTRY_REPO = 'pw-web';
+// Spec 103 - the `sbom-private` scenario's registry credential (test data only).
+const PRIVATE_USER = 'pw-registry-user';
+const PRIVATE_SECRET = 'pw-registry-secret-canary';
 const SBOM_DIGEST = `sha256:${'a'.repeat(64)}`;
 const SBOM_MANIFEST_DIGEST = `sha256:${'b'.repeat(64)}`;
 const SBOM_BLOB_DIGEST = `sha256:${'c'.repeat(64)}`;
@@ -414,7 +417,20 @@ const registry = startDataServer({
     const p = (req.url ?? '/').split('?')[0]!;
     log.add({ method: req.method ?? 'GET', path: p, scenario: store.current });
     const sc = store.current;
-    if (sc !== 'sbom' && sc !== 'sbom-reduced') return json(res, 404, { message: 'mock-registry: no routes outside sbom scenarios' });
+    if (sc !== 'sbom' && sc !== 'sbom-reduced' && sc !== 'sbom-private') return json(res, 404, { message: 'mock-registry: no routes outside sbom scenarios' });
+    // Spec 103 - `sbom-private`: the registry demands Basic credentials, either
+    // directly or on its Bearer token service. The log records only the
+    // outcome class (never the header) so specs can assert who was credentialed.
+    if (sc === 'sbom-private') {
+      const auth = req.headers.authorization ?? '';
+      const expected = `Basic ${Buffer.from(`${PRIVATE_USER}:${PRIVATE_SECRET}`).toString('base64')}`;
+      const outcome = auth === '' ? 'anonymous' : auth === expected ? 'basic-ok' : 'basic-denied';
+      log.add({ method: req.method ?? 'GET', path: p, action: outcome, scenario: sc });
+      if (outcome !== 'basic-ok') {
+        res.setHeader('www-authenticate', 'Basic realm="pw-private-registry"');
+        return json(res, 401, { errors: [{ code: 'UNAUTHORIZED' }] });
+      }
+    }
     const m = p.match(/^\/v2\/(.+)\/(referrers|manifests|blobs)\/([^/]+)$/);
     if (!m) return json(res, 404, { message: `mock-registry: no route ${p}` });
     const [, repo, kind, digest] = m;
