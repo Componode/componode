@@ -38,6 +38,7 @@ import {
 } from "./url-check-service.js";
 import { assertHubDockerConfig } from "./docker-target-service.js";
 import { assertHubOpenshiftConfig } from "./openshift-target-service.js";
+import { assertOpenshiftTargetPolicy } from "./openshift-policy-service.js";
 
 function assertValidSchedule(schedule: string | null | undefined): void {
   if (!schedule) return;
@@ -445,6 +446,11 @@ export async function createImporterConfig(
     if (input.importerName === "openshift" && !input.agentId) {
       await assertHubOpenshiftConfig(input.scope, input.credentialIds ?? [], trx);
     }
+    // Spec 105: workspace policy — a new Hub-run OpenShift config must select a target.
+    await assertOpenshiftTargetPolicy(
+      { importerName: input.importerName, after: { agentId: input.agentId ?? null, scope: input.scope } },
+      trx,
+    );
 
     await trx
       .insertInto("importer_configs")
@@ -580,6 +586,18 @@ export async function updateImporterConfig(
     ) {
       await assertHubOpenshiftConfig(scope, effectiveCredentialIds, trx);
     }
+    // Spec 105: workspace policy — only an unchanged typed endpoint on an existing Hub-run config is grandfathered.
+    await assertOpenshiftTargetPolicy(
+      {
+        importerName,
+        before:
+          existing.importerName === "openshift"
+            ? { agentId: existing.agentId ?? null, scope: existing.scope as Record<string, unknown> | null }
+            : null,
+        after: { agentId: effectiveAgentId, scope: scope as Record<string, unknown> | null },
+      },
+      trx,
+    );
 
     if (Object.keys(updates).length > 0) {
       await trx

@@ -1,0 +1,238 @@
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
+import { randomBytes } from "crypto";
+import { uuidv7 } from "uuidv7";
+import type { DiscoveredAsset } from "@componode/core";
+
+vi.mock("../../src/services/importer-registry.js", async () => {
+  const actual = await vi.importActual<any>("../../src/services/importer-registry.js");
+  return { ...actual, getImporter: vi.fn() };
+});
+import { getImporter } from "../../src/services/importer-registry.js";
+import { startTestDb, type TestDb } from "../helpers/testcontainers.js";
+import { loginAs, SESSION_COOKIE_NAME, csrfCookie, csrfHeader } from "../helpers/api.js";
+
+const EP = "https://api.prod.example.com:6443";
+const TOKEN_VALUE = "sha256~super-secret-token-value";
+
+function clusterAsset(identity: string): DiscoveredAsset {
+  return {
+    externalId: `${identity}::cluster`,
+    name: "prod-abc",
+    category: "CONTAINER_ORCHESTRATION",
+    provider: "OPENSHIFT",
+    resourceType: "Cluster",
+    instances: [{ externalId: `${identity}::cluster`, environment: "OTHER", status: "RUNNING" }],
+  };
+}
+
+/** Fake OpenShift importer: records `resolveTarget` use and reports a fixed identity. */
+function fakeImporter(rec: { resolved: unknown[]; testCalls: unknown[] }, opts: { hang?: boolean } = {}) {
+  return {
+    name: "openshift",
+    version: "1.7.0",
+    async *run(config: Record<string, unknown>, _s: Record<string, string>, context: any) {
+      if (typeof config.targetId === "string") rec.resolved.push(context.resolveTarget(config.targetId));
+      await context.reportSourceIdentity({ externalIdentity: "cid-1" });
+      if (opts.hang) {
+        await new Promise<void>((resolve) => {
+          context.signal.addEventListener("abort", () => resolve());
+        });
+        return;
+      }
+      yield clusterAsset("cid-1");
+    },
+    async testSecrets(secrets: unknown, config: unknown, profile: unknown) {
+      rec.testCalls.push({ secrets, config, profile });
+      return { ok: true };
+    },
+  };
+}
+
+
+describe("mandatory Hub-managed OpenShift target setting (spec 105)", () => {
+  let testDb: TestDb | null = null;
+  let app: any;
+  let adminSession: string | undefined;
+  let savedUrl: string | undefined;
+  let savedKey: string | undefined;
+  const rec = { resolved: [] as unknown[], testCalls: [] as unknown[] };
+
+  beforeEach(async () => {
+    savedUrl = process.env.DATABASE_URL;
+    savedKey = process.env.COMPONODE_SECRETS_KEY;
+    testDb = await startTestDb();
+    process.env.DATABASE_URL = testDb.container.getConnectionUri();
+    process.env.NODE_ENV = "test";
+    process.env.BOOTSTRAP_ADMIN_USERNAME = "admin";
+    process.env.BOOTSTRAP_ADMIN_PASSWORD = "admin-password-123";
+    process.env.COMPONODE_SECRETS_KEY = randomBytes(32).toString("base64");
+    vi.resetModules();
+    vi.clearAllMocks();
+    rec.resolved = [];
+    rec.testCalls = [];
+    const { resetKeyringCache } = await import("../../src/utils/credential-crypto.js");
+    resetKeyringCache();
+    const { bootstrapAdmin } = await import("../../src/services/bootstrap-service.js");
+    await bootstrapAdmin();
+    const { buildApp } = await import("../../src/app.js");
+    app = await buildApp();
+    await app.ready();
+    adminSession = await loginAs(app, "admin", "admin-password-123");
+    vi.mocked(getImporter).mockImplementation(async () => fakeImporter(rec) as any);
+  });
+  afterEach(async () => {
+    if (app) await app.close();
+    if (testDb) await testDb.cleanup();
+    if (savedUrl !== undefined) process.env.DATABASE_URL = savedUrl;
+    if (savedKey !== undefined) process.env.COMPONODE_SECRETS_KEY = savedKey;
+    else delete process.env.COMPONODE_SECRETS_KEY;
+    vi.resetModules();
+  });
+
+  const authed = (payload?: unknown) => ({
+    cookies: { [SESSION_COOKIE_NAME]: adminSession, ...csrfCookie },
+    headers: csrfHeader,
+    payload,
+  });
+  const post = (url: string, payload?: unknown) => app.inject({ method: "POST", url, ...authed(payload) });
+  const createTarget = async (over: Record<string, unknown> = {}) =>
+    (await post("/api/v1/openshift-targets", { targetId: "prod", label: "Prod", profile: { endpoint: EP }, ...over })).json().target;
+  const createCredential = async (secrets: Record<string, string> = { token: TOKEN_VALUE }) => {
+    const res = await post("/api/v1/credentials", { kind: "STORED", label: `c-${uuidv7().slice(-8)}`, secrets });
+    expect(res.statusCode).toBe(201);
+    return res.json().credential.id as string;
+  };
+  const createConfig = (scope: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+    post("/api/v1/importer-configs", { importerName: "openshift", label: `os-${uuidv7().slice(-6)}`, scope, ...extra });
+  async function runOnce(id: string) {
+    const res = await post(`/api/v1/importer-configs/${id}/trigger`);
+    if (res.statusCode >= 300) return { httpStatus: res.statusCode, body: res.json() };
+    const { runId } = res.json();
+    for (let i = 0; i < 100; i++) {
+      const r = await app.inject({ method: "GET", url: `/api/v1/importer-configs/${id}/runs/${runId}`, cookies: { [SESSION_COOKIE_NAME]: adminSession } });
+      const run = r.json().run;
+      if (["COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(run.status)) return run;
+      await new Promise((s) => setTimeout(s, 100));
+    }
+    throw new Error("run did not terminate");
+  }
+
+  const patchSettings = (payload: unknown) => app.inject({ method: "PATCH", url: "/api/v1/settings", ...authed(payload) });
+  const policy = () => app.inject({ method: "GET", url: "/api/v1/settings/importer-policy", ...authed() });
+  const enable = async () => expect((await patchSettings({ requireOpenshiftTarget: true })).statusCode).toBe(200);
+  async function insertAgent() {
+    const id = uuidv7();
+    const now = new Date().toISOString();
+    await testDb!.db
+      .insertInto("import_agents")
+      .values({ id, name: `agent-${id.slice(-6)}`, allowedImporters: JSON.stringify([]), revokedAt: null, createdAt: now, updatedAt: now })
+      .execute();
+    return id;
+  }
+
+  it("defaults off and leaves typed addresses working", async () => {
+    const got = await app.inject({ method: "GET", url: "/api/v1/settings", ...authed() });
+    expect(got.json().settings.requireOpenshiftTarget).toBe(false);
+    expect((await policy()).json()).toEqual({ policy: { requireOpenshiftTarget: false, nonCompliantConfigCount: 0 } });
+    const cred = await createCredential();
+    expect((await createConfig({ endpoint: EP }, { credentialIds: [cred] })).statusCode).toBe(201);
+  });
+
+  it("refuses a typed address on create and accepts a target", async () => {
+    await createTarget();
+    const cred = await createCredential();
+    await enable();
+    const typed = await createConfig({ endpoint: EP }, { credentialIds: [cred] });
+    expect(typed.statusCode).toBe(400);
+    expect(typed.json().code).toBe("TARGET_REQUIRED");
+    const viaTarget = await createConfig({ targetId: "prod" }, { credentialIds: [cred] });
+    expect(viaTarget.statusCode).toBe(201);
+  });
+
+  it("grandfathers an existing config: runs, unrelated edits and same-address saves still work", async () => {
+    const cred = await createCredential();
+    const cfg = (await createConfig({ endpoint: EP }, { credentialIds: [cred] })).json().config;
+    await enable();
+    expect((await policy()).json().policy).toEqual({ requireOpenshiftTarget: true, nonCompliantConfigCount: 1 });
+
+    const run = await runOnce(cfg.id);
+    expect(run.status).toBe("COMPLETED");
+
+    const rename = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ label: "renamed", enabled: false }) });
+    expect(rename.statusCode).toBe(200);
+    const sameScope = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ scope: { endpoint: EP } }) });
+    expect(sameScope.statusCode).toBe(200);
+    const changed = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ scope: { endpoint: "https://other.example.com:6443" } }) });
+    expect(changed.statusCode).toBe(400);
+    expect(changed.json().code).toBe("TARGET_REQUIRED");
+  });
+
+  it("converts a non-compliant config to a target without a duplicate Source", async () => {
+    const cred = await createCredential();
+    const cfg = (await createConfig({ endpoint: EP }, { credentialIds: [cred] })).json().config;
+    expect((await runOnce(cfg.id)).status).toBe("COMPLETED");
+    await createTarget();
+    await enable();
+    const convert = await app.inject({ method: "PATCH", url: `/api/v1/importer-configs/${cfg.id}`, ...authed({ scope: { targetId: "prod" } }) });
+    expect(convert.statusCode).toBe(200);
+    expect((await runOnce(cfg.id)).status).toBe("COMPLETED");
+    const sources = await testDb!.db.selectFrom("importer_sources").select("id").where("importerName", "=", "openshift").execute();
+    expect(sources).toHaveLength(1);
+    expect((await policy()).json().policy.nonCompliantConfigCount).toBe(0);
+    const comps = await testDb!.db.selectFrom("components").select("lifecycle").execute();
+    expect(comps.every((c) => c.lifecycle === "ACTIVE")).toBe(true);
+  });
+
+  it("exempts Agent-bound configs and evaluates an Agent to Hub switch as a new connection", async () => {
+    const agentId = await insertAgent();
+    await enable();
+    const amCred = await post("/api/v1/credentials", { kind: "AGENT_MANAGED", label: "am", secretRefMap: { token: { env: "OS_TOKEN" } } });
+    expect(amCred.statusCode).toBe(201);
+    const agentCfg = await createConfig({ endpoint: EP }, { agentId, credentialIds: [amCred.json().credential.id] });
+    expect(agentCfg.statusCode, JSON.stringify(agentCfg.json())).toBe(201);
+    const cred = await createCredential();
+    const toHub = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/importer-configs/${agentCfg.json().config.id}`,
+      ...authed({ agentId: null, secretRefs: [], credentialIds: [cred] }),
+    });
+    expect(toHub.statusCode).toBe(400);
+    expect(toHub.json().code).toBe("TARGET_REQUIRED");
+  });
+
+  it("does not affect other importers", async () => {
+    await enable();
+    const res = await post("/api/v1/importer-configs", { importerName: "docker", label: "d", scope: {} });
+    expect(res.json().code).not.toBe("TARGET_REQUIRED");
+  });
+
+  it("audits the toggle with the previous value and non-compliant count, and turning off restores typed addresses", async () => {
+    const cred = await createCredential();
+    await createConfig({ endpoint: EP }, { credentialIds: [cred] });
+    await enable();
+    await patchSettings({ requireOpenshiftTarget: false });
+    const rows = await testDb!.db
+      .selectFrom("entity_changes")
+      .select(["changes"])
+      .where("entityType", "=", "settings")
+      .orderBy("createdAt", "asc")
+      .execute();
+    const changes = rows.map((r) => r.changes as Record<string, unknown>).filter((c) => "requireOpenshiftTarget" in c);
+    expect(changes).toHaveLength(2);
+    expect(changes[0]).toMatchObject({ requireOpenshiftTarget: true, requireOpenshiftTargetPrevious: false, nonCompliantOpenshiftConfigs: 1 });
+    expect(changes[1]).toMatchObject({ requireOpenshiftTarget: false, requireOpenshiftTargetPrevious: true, nonCompliantOpenshiftConfigs: 1 });
+    expect((await createConfig({ endpoint: "https://again.example.com:6443" }, { credentialIds: [cred] })).statusCode).toBe(201);
+  });
+
+  it("restricts the policy read and the setting to administrators", async () => {
+    const anon = await app.inject({ method: "GET", url: "/api/v1/settings/importer-policy" });
+    expect(anon.statusCode).toBe(401);
+    const { createPersonInDb, createSessionInDb } = await import("../helpers/api.js");
+    const viewerId = await createPersonInDb(testDb!.db, { username: "pol-viewer", role: "VIEWER" });
+    const { token } = await createSessionInDb(testDb!.db, viewerId);
+    const viewer = { cookies: { [SESSION_COOKIE_NAME]: token, ...csrfCookie }, headers: csrfHeader };
+    expect((await app.inject({ method: "GET", url: "/api/v1/settings/importer-policy", ...viewer })).statusCode).toBe(403);
+    expect((await app.inject({ method: "PATCH", url: "/api/v1/settings", ...viewer, payload: { requireOpenshiftTarget: true } })).statusCode).toBe(403);
+    expect((await app.inject({ method: "PATCH", url: "/api/v1/settings", ...authed({ requireOpenshiftTarget: "yes" }) })).statusCode).toBe(400);
+  });
+});

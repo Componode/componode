@@ -718,6 +718,16 @@ file tracks shipped and upcoming work — update it when a spec completes.
   alters a prior record. Core gains an offline summarizer, nullable trust, and
   report-only `CERTIFICATE` assets.
 
+- `105-openshift-mandatory-target` — an administrator can require
+  Hub-managed targets for OpenShift (ADR-138 Amendment 10): the workspace
+  setting `requireOpenshiftTarget` (default off) makes saving a Hub-run
+  OpenShift configuration with a typed address fail with `TARGET_REQUIRED`
+  while selecting a registered target works. Existing address-carrying
+  configurations keep running and accept unrelated edits; they are flagged and
+  counted (`GET /settings/importer-policy`) so they can be converted without
+  losing the Source. Agent-run configurations are exempt. Setting changes are
+  audited with the previous value and the non-compliant count.
+
 - `104-openshift-hub-targets` — the Hub-managed target registry now holds
   OpenShift targets alongside Docker ones (ADR-122 Amendment 2, ADR-138
   Amendment 9). Administrators register a cluster's HTTPS API address under
@@ -787,9 +797,10 @@ Next steps, in order (full gap entries in
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
-3. **OpenShift hardening** (optional follow-ups from ADR-138 Amendment 9):
-   an administrator setting that makes a Hub-managed target mandatory (no
-   typed endpoints), and an Agent-local OpenShift registry.
+3. **OpenShift hardening** (optional follow-up from ADR-138 Amendment 9):
+   an Agent-local OpenShift registry, so Agent-run configurations can also use
+   registered targets (the mandatory-target policy of spec 105 exempts them
+   until then).
 
 4. **Hub target consolidation** (to be grilled, then specified, after the
    OpenShift specs are finished): fold the per-kind near-duplicate layers left

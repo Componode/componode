@@ -12,6 +12,8 @@ import {
 import { useDashboardSummary } from "@/api/hooks/dashboard";
 import { importerProvider, mapImporterConfig } from "@/api/mappers/operations";
 import { ImporterCard } from "@/ux/components/importers/importer-card";
+import { useImporterPolicy } from "@/api/hooks/settings";
+import { isNonCompliantOpenshift } from "@/ux/lib/importer-policy";
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header";
 import { ListPagination } from "@/ux/components/patterns/list-pagination";
 import { ListSortSelect, type ListSortOption } from "@/ux/components/patterns/list-sort-select";
@@ -59,6 +61,8 @@ export function UxImportersPage() {
   });
   const [query, setQuery] = useListSearch(list);
   const configs = useImporterConfigs(importerConfigsListParams(list));
+  const policy = useImporterPolicy();
+  const requireOpenshiftTarget = policy.data?.policy.requireOpenshiftTarget ?? false;
   useClampPage(list, configs.data?.pagination);
   const credentials = useCredentials();
   const summary = useDashboardSummary();
@@ -171,7 +175,7 @@ export function UxImportersPage() {
         <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {items.map((i) => (
             <li key={i.id}>
-              <ImporterCard importer={i} />
+              <ImporterCard importer={i} nonCompliant={isNonCompliantOpenshift(i, requireOpenshiftTarget)} />
             </li>
           ))}
         </ul>

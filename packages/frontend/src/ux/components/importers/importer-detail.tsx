@@ -10,6 +10,7 @@ import { ProviderMark } from "@/ux/components/patterns/provider-mark"
 import { ListPagination } from "@/ux/components/patterns/list-pagination"
 import { SortableTableHead } from "@/ux/components/patterns/sortable-header"
 import { RunStatusBadge, StatusBadge } from "@/ux/components/patterns/status-badge"
+import { NON_COMPLIANT_LABEL } from "@/ux/lib/importer-policy"
 import { TitleWithSummary } from "@/ux/components/patterns/title-with-summary"
 import { Alert, AlertDescription, AlertTitle } from "@/ux/components/ui/alert"
 import { Button } from "@/ux/components/ui/button"
@@ -73,12 +74,15 @@ function ProfilesCard({ scope }: { scope: unknown }) {
 
 export function ImporterDetail({
   importer: i,
+  nonCompliant = false,
   runs,
   lastRun,
   runsList,
   runsPagination,
 }: {
   importer: ImporterConfig
+  /** Spec 105: typed OpenShift address while the workspace requires Hub-managed targets. */
+  nonCompliant?: boolean
   runs: ImportRun[]
   /**
    * The newest run across ALL history (spec 068 review T063) — fetched
@@ -110,6 +114,7 @@ export function ImporterDetail({
         media={<ProviderMark provider={i.importerName} size="lg" />}
         title={i.label}
         description={`${PROVIDER_META[i.importerName].label} · ${i.scheduleLabel}`}
+        meta={nonCompliant ? <StatusBadge tone="warning" label={NON_COMPLIANT_LABEL} /> : undefined}
         actions={
           <>
             <Button variant="outline" asChild>

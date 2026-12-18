@@ -51,3 +51,7 @@ URL Check write attempts rejected by the importer-managed authoring model.
 **Amended by ADR-129**: the error-code set gains `GROUP_AUTO_MANAGED`
 (409) — controlled conflict for lifecycle/delete writes on
 system-provisioned ComponentGroups (spec 067).
+
+**Amended by ADR-138 Amendment 10**: the error-code set gains `TARGET_REQUIRED`
+(400) — a workspace policy requires a registered Hub-managed OpenShift target
+(spec 105).

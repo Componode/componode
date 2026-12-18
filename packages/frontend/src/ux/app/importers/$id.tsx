@@ -12,6 +12,8 @@ import { useUsers } from "@/api/hooks/users";
 import { mapImporterConfig, mapImportRun } from "@/api/mappers/operations";
 import { useLeafCrumb } from "@/ux/components/app/app-header";
 import { ImporterDetail } from "@/ux/components/importers/importer-detail";
+import { useImporterPolicy } from "@/api/hooks/settings";
+import { isNonCompliantOpenshift } from "@/ux/lib/importer-policy";
 import { PageContainer } from "@/ux/components/patterns/page-header";
 import { ErrorState, ForbiddenState, NotFoundState, TableSkeleton } from "@/ux/components/patterns/states";
 import { Card } from "@/ux/components/ui/card";
@@ -29,6 +31,7 @@ const RUNS_FILTERS: { [K in ImporterRunsFilterKey]: ListFilterConfig } = {
 };
 
 export function UxImporterDetailPage() {
+  const policy = useImporterPolicy();
   const { id } = useParams<{ id: string }>();
   const config = useImporterConfig(id ?? null);
   // Server-paginated run history — state lives in the URL (spec 068).
@@ -94,9 +97,11 @@ export function UxImporterDetailPage() {
   const userNames = new Map(
     (users.data?.users ?? []).map((u) => [u.id, u.displayName ?? u.username]),
   );
+  const detailImporter = mapImporterConfig(config.data.config, credentials.data?.credentials ?? []);
   return (
     <ImporterDetail
-      importer={mapImporterConfig(config.data.config, credentials.data?.credentials ?? [])}
+      importer={detailImporter}
+      nonCompliant={isNonCompliantOpenshift(detailImporter, policy.data?.policy.requireOpenshiftTarget ?? false)}
       runs={(runs.data?.data ?? []).map((r) => mapImportRun(r, userNames))}
       lastRun={
         latestRun.data?.data[0] ? mapImportRun(latestRun.data.data[0], userNames) : null

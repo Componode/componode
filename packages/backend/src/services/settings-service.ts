@@ -1,12 +1,14 @@
 import { db } from "../db/connection.js";
 import type { UpdateSettingsInput, UpdateOidcConfigInput } from "@componode/core";
 import { writeEntityChange, type Actor } from "./audit-service.js";
+import { countNonCompliantOpenshiftConfigs, getRequireOpenshiftTarget } from "./openshift-policy-service.js";
 
 const DEFAULT_SETTINGS = {
   allowSelfRegistration: false,
   sessionIdleTimeoutMs: 1440000, // 4 hours
   sessionAbsoluteTimeoutMs: 43200000, // 12 hours
   defaultUserRole: "VIEWER" as const,
+  requireOpenshiftTarget: false,
 };
 
 const ENV_OVERRIDE_NAMES: Record<string, string> = {
@@ -125,6 +127,9 @@ export async function updateSettings(input: UpdateSettingsInput, actor: Actor) {
   const changes: Record<string, unknown> = {};
 
   await db.transaction().execute(async (trx) => {
+    // Spec 105 FR-003: read the previous value inside the transaction, before the upsert.
+    const previousRequireOpenshiftTarget =
+      input.requireOpenshiftTarget !== undefined ? await getRequireOpenshiftTarget(trx) : undefined;
     for (const [key, value] of Object.entries(input)) {
       if (value === undefined) continue;
       changes[key] = value;
@@ -136,6 +141,13 @@ export async function updateSettings(input: UpdateSettingsInput, actor: Actor) {
           oc.column("key").doUpdateSet({ value: jsonValue, updatedAt: now }),
         )
         .execute();
+    }
+
+    if (input.requireOpenshiftTarget !== undefined) {
+      // Spec 105 FR-003: record the previous value (read before this update) and
+      // the non-compliant configuration count at this moment.
+      changes.requireOpenshiftTargetPrevious = previousRequireOpenshiftTarget;
+      changes.nonCompliantOpenshiftConfigs = await countNonCompliantOpenshiftConfigs(trx);
     }
 
     if (Object.keys(changes).length > 0) {

@@ -66,7 +66,7 @@ token or an Alibaba AccessKey pair).
 
 ## Hub-managed targets
 
-Administrators (the `importer:target:*` permissions are ADMIN-only) can register connection targets under **Administration → Targets** (one list for Docker and OpenShift targets, filterable by kind). A target stores only a non-secret route (a Docker transport profile, or an OpenShift `https` API address); tokens, certificates and keys always stay in the credential store and are selected on the importer configuration. See the [OpenShift importer guide](./importers/openshift#using-a-hub-managed-target-optional).
+Administrators (the `importer:target:*` permissions are ADMIN-only) can register connection targets under **Administration → Targets** (one list for Docker and OpenShift targets, filterable by kind). Administrators can also require registered targets for Hub-run OpenShift importers with the workspace setting **Require Hub-managed targets for OpenShift** — see the [OpenShift importer guide](./importers/openshift#requiring-hub-managed-targets-optional). A target stores only a non-secret route (a Docker transport profile, or an OpenShift `https` API address); tokens, certificates and keys always stay in the credential store and are selected on the importer configuration. See the [OpenShift importer guide](./importers/openshift#using-a-hub-managed-target-optional).
 
 ## Rules of thumb
 

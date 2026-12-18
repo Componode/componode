@@ -619,6 +619,7 @@ paths:
                 sessionIdleTimeoutMs: { type: integer, minimum: 60000 }
                 sessionAbsoluteTimeoutMs: { type: integer, minimum: 60000 }
                 defaultUserRole: { $ref: "#/components/schemas/Role" }
+                requireOpenshiftTarget: { type: boolean }
       responses:
         "200":
           description: Updated settings
@@ -629,6 +630,34 @@ paths:
                 properties:
                   settings: { $ref: "#/components/schemas/AppSettings" }
         "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /settings/importer-policy:
+    get:
+      tags: [Settings]
+      summary: Read the importer policy (spec 105)
+      x-permission: "settings:update"
+      description: >-
+        Requires the `settings:update` role (Admin). Returns the
+        `requireOpenshiftTarget` setting and the derived number of Hub-run
+        OpenShift configurations that still carry a typed endpoint
+        (`nonCompliantConfigCount`, always 0 while the setting is off).
+        Side-effect free.
+      responses:
+        "200":
+          description: Importer policy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [policy]
+                properties:
+                  policy:
+                    type: object
+                    required: [requireOpenshiftTarget, nonCompliantConfigCount]
+                    properties:
+                      requireOpenshiftTarget: { type: boolean }
+                      nonCompliantConfigCount: { type: integer, minimum: 0 }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
   /settings/oidc:
@@ -6012,6 +6041,7 @@ components:
             - TARGET_DISABLED
             - TARGET_IN_USE
             - TARGET_RESOLUTION_FAILED
+            - TARGET_REQUIRED
             - URL_CHECK_NOT_FOUND
             - MONITORING_SETUP_NOT_FOUND
             - URL_CHECK_WRITE_DEPRECATED
@@ -6151,6 +6181,12 @@ components:
         sessionIdleTimeoutMs: { type: integer }
         sessionAbsoluteTimeoutMs: { type: integer }
         defaultUserRole: { $ref: "#/components/schemas/Role" }
+        requireOpenshiftTarget:
+          type: boolean
+          description: >-
+            Spec 105: when true, a Hub-run OpenShift importer configuration must
+            select a registered target — a typed `scope.endpoint` is refused with
+            `TARGET_REQUIRED` (existing configurations keep running).
     OidcConfig:
       type: object
       properties:

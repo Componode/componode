@@ -5,4 +5,6 @@ export interface AppSettings {
   sessionIdleTimeoutMs: number;
   sessionAbsoluteTimeoutMs: number;
   defaultUserRole: Role;
+  /** Spec 105: Hub-run OpenShift configurations must select a registered target. */
+  requireOpenshiftTarget: boolean;
 }

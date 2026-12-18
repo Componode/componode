@@ -6,6 +6,8 @@ export const updateSettingsSchema = z
     sessionIdleTimeoutMs: z.number().int().min(60000).max(86400000).optional(),
     sessionAbsoluteTimeoutMs: z.number().int().min(300000).max(604800000).optional(),
     defaultUserRole: z.enum(["ADMIN", "EDITOR", "VIEWER"]).optional(),
+    // Spec 105: Hub-run OpenShift configs must select a registered target.
+    requireOpenshiftTarget: z.boolean().optional(),
   })
   .refine(
     (data) =>

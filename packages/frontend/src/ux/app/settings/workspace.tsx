@@ -5,13 +5,18 @@ import { ErrorState } from "@/ux/components/patterns/states";
 import { Skeleton } from "@/ux/components/ui/skeleton";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/ux/components/ui/select";
 import { Switch } from "@/ux/components/ui/switch";
-import { useSettings, useUpdateSettings } from "@/api/hooks/settings";
+import { Link } from "react-router-dom";
+import { useAllOpenshiftTargets } from "@/api/hooks/openshift-targets";
+import { useImporterPolicy, useSettings, useUpdateSettings } from "@/api/hooks/settings";
+import { ux } from "@/ux/lib/paths";
 import { errorMessage } from "@/ux/lib/api-state";
 import { flags } from "@/ux/lib/flags";
 
 export function UxSettingsWorkspacePage() {
   const settings = useSettings();
   const update = useUpdateSettings();
+  const policy = useImporterPolicy();
+  const openshiftTargets = useAllOpenshiftTargets();
 
   if (settings.isPending) {
     return <Skeleton className="h-48 w-full" />;
@@ -30,7 +35,10 @@ export function UxSettingsWorkspacePage() {
       },
     );
 
+  const nonCompliant = policy.data?.policy.nonCompliantConfigCount ?? 0;
+
   return (
+    <>
     <SettingsSection title="Sign-up" description="Control who can create an account in this workspace.">
       <SettingRow
         id="open-signup"
@@ -73,5 +81,39 @@ export function UxSettingsWorkspacePage() {
         </Alert>
       )}
     </SettingsSection>
+    <SettingsSection title="Importers" description="Workspace policy for importer configurations.">
+      <SettingRow
+        id="require-openshift-target"
+        label="Require Hub-managed targets for OpenShift"
+        description="Hub-run OpenShift configurations must select a registered target; typing a cluster address is refused. Existing configurations keep running and are flagged for conversion. Agent-run configurations are exempt."
+        control={
+          <Switch
+            id="require-openshift-target"
+            checked={s.requireOpenshiftTarget ?? false}
+            onCheckedChange={(v) => save({ requireOpenshiftTarget: v })}
+            disabled={update.isPending}
+          />
+        }
+      />
+      {(s.requireOpenshiftTarget ?? false) && openshiftTargets.data && !openshiftTargets.data.some((t) => t.enabled) && (
+        <Alert variant="destructive" data-testid="no-openshift-target">
+          <AlertDescription>
+            No enabled OpenShift target is registered, so new Hub-run OpenShift importers cannot be created. Register one under Administration → Targets.
+          </AlertDescription>
+        </Alert>
+      )}
+      {(s.requireOpenshiftTarget ?? false) && nonCompliant > 0 && (
+        <Alert data-testid="non-compliant-count">
+          <AlertDescription>
+            {nonCompliant} OpenShift configuration{nonCompliant === 1 ? "" : "s"} still use{nonCompliant === 1 ? "s" : ""} a typed address.{" "}
+            <Link className="underline" to={ux("/importers")}>Review importers</Link> and switch them to a Hub-managed target.
+          </AlertDescription>
+        </Alert>
+      )}
+      <p className="text-sm text-muted-foreground">
+        Register targets under <Link className="underline" to={ux("/targets")}>Administration → Targets</Link>.
+      </p>
+    </SettingsSection>
+    </>
   );
 }
