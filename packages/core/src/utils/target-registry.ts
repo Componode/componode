@@ -9,7 +9,10 @@ import { z } from "zod";
  */
 export const targetProfileSchema = z
   .object({
-    transport: z.string().min(1).max(50),
+    // Optional since spec 106: the envelope guarantees shape only; each
+    // importer's own profile schema decides whether it needs a transport
+    // (Docker does, OpenShift's profile is just `{ endpoint }`).
+    transport: z.string().min(1).max(50).optional(),
   })
   .loose();
 

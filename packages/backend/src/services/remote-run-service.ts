@@ -245,6 +245,22 @@ const DEFAULT_CAPACITY = 1;
 // rather than treated as protocol violations (bounded — FIFO evict).
 const DEAD_RUN_CAP = 512;
 
+/**
+ * Whether an Agent job must resolve a target, and whether the scope's value is
+ * unusable (spec 104/106). The Hub only checks the value's shape: the Agent's
+ * own registry is the allowlist and the sole authority on whether it exists.
+ */
+export function agentTargetNeed(
+  manifest: Parameters<typeof agentTargetRefKey>[0],
+  scope: Record<string, unknown> | null | undefined,
+): { targetRefKey: string | null; missingTarget: boolean } {
+  const targetRefKey = agentTargetRefKey(manifest, scope);
+  const missingTarget =
+    targetRefKey !== null &&
+    (typeof scope?.[targetRefKey] !== "string" || (scope[targetRefKey] as string).trim() === "");
+  return { targetRefKey, missingTarget };
+}
+
 export class RemoteRunService implements RemoteRunHandler {
   private pendingByAgent = new Map<string, string[]>();
   private queuedJobs = new Map<string, RemoteJobContext>();
@@ -1153,13 +1169,9 @@ export function createDbRemoteRunStore(): RemoteRunStore {
       const missingSecretKeys = (manifest.secrets ?? [])
         .filter((d) => d.required && !(secretRefMap && d.key in secretRefMap))
         .map((d) => d.key);
-      // Spec 104: an OPTIONAL target reference is a Hub-registry alternative;
-      // an Agent never uses the Hub registry, so it declares no target need.
-      const targetRefKey = agentTargetRefKey(manifest);
-      const missingTarget =
-        targetRefKey !== null &&
-        (typeof config.scope[targetRefKey] !== "string" ||
-          (config.scope[targetRefKey] as string).trim() === "");
+      // Spec 104/106: an OPTIONAL target reference (OpenShift) is needed on the
+      // Agent only when the scope carries it; the Agent's registry resolves it.
+      const { targetRefKey, missingTarget } = agentTargetNeed(manifest, config.scope);
 
       // Spec 073: sbom-file's componentSlug must resolve here so the dedup
       // triple travels inside the job payload — an unresolvable slug fails

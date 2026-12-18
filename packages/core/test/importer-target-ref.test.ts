@@ -18,10 +18,20 @@ describe("importer target reference helpers", () => {
     expect(isOptionalTargetRefAbsent(required, undefined)).toBe(false);
   });
 
-  it("never requires an optional reference on an Agent", () => {
-    expect(agentTargetRefKey({ targetRefKey: "targetId", targetRefOptional: true })).toBeNull();
+  it("requires a required reference on an Agent and resolves an optional one only when the scope carries it", () => {
+    const optional = { targetRefKey: "targetId", targetRefOptional: true };
     expect(agentTargetRefKey({ targetRefKey: "targetId" })).toBe("targetId");
+    expect(agentTargetRefKey({ targetRefKey: "targetId" }, {})).toBe("targetId");
+    expect(agentTargetRefKey(optional)).toBeNull();
+    expect(agentTargetRefKey(optional, {})).toBeNull();
+    expect(agentTargetRefKey(optional, { endpoint: "https://a.example.com" })).toBeNull();
+    expect(agentTargetRefKey(optional, { targetId: null })).toBeNull();
+    expect(agentTargetRefKey(optional, null)).toBeNull();
+    expect(agentTargetRefKey(optional, { targetId: "prod-ocp" })).toBe("targetId");
+    // present-but-blank is still "carried": the Agent must fail it closed
+    expect(agentTargetRefKey(optional, { targetId: "" })).toBe("targetId");
     expect(agentTargetRefKey({})).toBeNull();
     expect(agentTargetRefKey(undefined)).toBeNull();
+    expect(agentTargetRefKey(null, { targetId: "x" })).toBeNull();
   });
 });

@@ -718,6 +718,21 @@ file tracks shipped and upcoming work — update it when a spec completes.
   alters a prior record. Core gains an offline summarizer, nullable trust, and
   report-only `CERTIFICATE` assets.
 
+- `106-openshift-agent-local-targets` — Agent-run OpenShift configurations can
+  select a registered target too (ADR-138 Amendment 11, ADR-116 Amendment 10).
+  An Import Agent resolves `scope.targetId` from its own read-only
+  `${SECRETS_DIR}/openshift-targets.json` allowlist (`{ endpoint }` profiles,
+  like `docker-targets.json`); the Hub validates only the ID's shape and never
+  sees the address. An unknown ID or a missing/malformed registry fails the run
+  or credential test with `TARGET_RESOLUTION_FAILED`, with no path or address
+  in the message. The mandatory-target policy of spec 105 no longer exempts
+  Agent-run configurations: a typed address is refused `TARGET_REQUIRED`,
+  existing Agent-run typed configurations keep running and are flagged and
+  counted with the Hub-run ones, and a Hub↔Agent switch is a new connection.
+  The importer form takes a free-text Agent target ID. No wire-protocol change
+  (the OpenShift manifest moves to 1.8.0, so an older Agent is refused at
+  handshake); no migration, endpoint or permission change.
+
 - `105-openshift-mandatory-target` — an administrator can require
   Hub-managed targets for OpenShift (ADR-138 Amendment 10): the workspace
   setting `requireOpenshiftTarget` (default off) makes saving a Hub-run
@@ -725,7 +740,7 @@ file tracks shipped and upcoming work — update it when a spec completes.
   while selecting a registered target works. Existing address-carrying
   configurations keep running and accept unrelated edits; they are flagged and
   counted (`GET /settings/importer-policy`) so they can be converted without
-  losing the Source. Agent-run configurations are exempt. Setting changes are
+  losing the Source. Agent-run configurations were exempt until spec 106. Setting changes are
   audited with the previous value and the non-compliant count.
 
 - `104-openshift-hub-targets` — the Hub-managed target registry now holds
@@ -797,12 +812,7 @@ Next steps, in order (full gap entries in
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
-3. **OpenShift hardening** (optional follow-up from ADR-138 Amendment 9):
-   an Agent-local OpenShift registry, so Agent-run configurations can also use
-   registered targets (the mandatory-target policy of spec 105 exempts them
-   until then).
-
-4. **Hub target consolidation** (to be grilled, then specified, after the
+3. **Hub target consolidation** (to be grilled, then specified, now that the
    OpenShift specs are finished): fold the per-kind near-duplicate layers left
    by spec 104 — routes, core schemas, frontend hooks/pages/forms, the Docker
    facade's argument order and the importer form's per-kind branches — behind

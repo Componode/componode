@@ -135,8 +135,9 @@ export class JobExecutor {
     } catch {
       manifest = null;
     }
-    // Spec 104: an optional target reference is Hub-registry only (ADR-138 A9).
-    job.targetRefKey = agentTargetRefKey(manifest);
+    // Spec 104/106: an optional target reference (OpenShift) is resolved from
+    // the agent-local registry only when the scope carries it (ADR-138 A11).
+    job.targetRefKey = agentTargetRefKey(manifest, payload.scope);
     job.reportsSourceIdentity = manifest?.reportsSourceIdentity === true;
     if (job.targetRefKey) {
       const targetId = payload.scope?.[job.targetRefKey];

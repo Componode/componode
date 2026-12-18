@@ -86,7 +86,7 @@ export function UxSettingsWorkspacePage() {
         <SettingRow
           id="require-openshift-target"
           label="Require Hub-managed targets for OpenShift"
-          description="Hub-run OpenShift configurations must select a registered target; typing a cluster address is refused. Existing configurations keep running and are flagged for conversion. Agent-run configurations are exempt."
+          description="OpenShift configurations must select a registered target (a Hub-managed target, or an entry in the Agent's own registry for Agent-run configurations); typing a cluster address is refused. Existing configurations keep running and are flagged for conversion."
           control={
             <Switch
               id="require-openshift-target"

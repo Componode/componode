@@ -568,6 +568,8 @@ amendment lets an OpenShift configuration use it.
 **Amends**: Amendment 1 item 1; ADR-056 A1 / ADR-116 A5 usage (an optional
 `targetRefKey` is now declared by OpenShift).
 
+**Amended by ADR-138 Amendment 11**: Agent-bound configs may now carry `targetId`, resolved from the Agent-local registry (spec 106).
+
 
 ## Amendment 10 — Workspace policy: mandatory Hub-managed target (spec 105)
 
@@ -605,6 +607,50 @@ need to close that door, so this amendment adds an opt-in workspace policy.
    follow-ups.
 
 **Amends**: Amendment 9 item 1; refines ADR-071 (error-code set).
+
+**Amended by ADR-138 Amendment 11** (below): the policy now also covers Agent-run configurations (spec 106).
+
+## Amendment 11 — Agent-local OpenShift target registry (spec 106)
+
+Amendment 9 item 2 kept Agent-run configurations on a typed `endpoint` because an
+Agent never reads the Hub registry, and Amendment 10 item 2 exempted them from the
+workspace policy. This amendment gives Agents the allowlist model Docker already
+has (ADR-116 A5), so both exemptions end.
+
+1. **Agent registry.** An Agent resolves OpenShift target IDs from
+   `${SECRETS_DIR}/openshift-targets.json` — `{ "version": 1, "targets": { "<id>":
+   { "endpoint": "https://…" } } }` — read-only, read fresh per job and per
+   credential test; its keys are the complete allowlist. The profile is the same
+   strict `{ endpoint }` as a Hub OpenShift target (Amendment 9 item 2); the
+   importer re-validates it with the same schema and Amendment 1 safeguards before
+   any network use. The Hub never stores, receives or logs these addresses.
+2. **Agent-bound `targetId`.** The "Agent-bound configs may not carry `targetId`"
+   rule of Amendment 9 item 2 is removed. An Agent-bound config carries exactly one
+   of `endpoint` or `targetId`; for `targetId` the Hub validates the shape only
+   (trimmed, 1–200 chars) and never consults the Hub registry. Hub-run checks
+   (exists, enabled, kind) are unchanged.
+3. **Scope-aware Agent resolution.** An *optional* manifest target reference
+   (`targetRefOptional`) is resolved on the Agent iff the config scope carries it;
+   an address-carrying Agent config resolves nothing. A required reference
+   (Docker) is unchanged. A present-but-blank value, a missing/unreadable/
+   malformed file and an unknown ID all fail with `TARGET_RESOLUTION_FAILED`
+   (job NACK and credential-test reply), non-secret, without taking the Agent
+   down. The Hub dispatch gate mirrors the blank-value check before enqueue.
+4. **No protocol change.** `AGENT_PROTOCOL_VERSION` stays 5; the manifest version
+   becomes 1.8.0, so the lockstep handshake refuses an Agent that predates this
+   behavior instead of letting it ignore the ID.
+5. **Policy covers both executors.** With `requireOpenshiftTarget` on, saving an
+   Agent-run config with a typed endpoint is refused `400 TARGET_REQUIRED`; a
+   typed endpoint is accepted only when an existing config keeps the **same
+   executor kind and the same endpoint** (so Hub↔Agent switches are new
+   connections). The derived non-compliant count, the importer list/detail flag
+   and the audit field `nonCompliantOpenshiftConfigs` now include Agent-run
+   configs. Existing Agent-run typed configs keep running (grandfathered).
+6. **Not changed.** No new permission, endpoint, schema or migration; target
+   consolidation and multi-cluster discovery remain separate follow-ups.
+
+**Amends**: Amendment 9 item 2; Amendment 10 items 2 and 6; refines ADR-116 A5
+(profile envelope — see ADR-116 Amendment 10).
 ---
 
 **Amended by ADR-122 Amendment 2**: OpenShift targets share the Hub registry through a `kind` discriminator.

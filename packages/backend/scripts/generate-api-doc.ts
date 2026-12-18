@@ -102,7 +102,7 @@ const CODE_MEANINGS: Record<string, string> = {
   TARGET_RESOLUTION_FAILED:
     "Target profile could not be resolved or is malformed (400)",
   TARGET_REQUIRED:
-    "Workspace policy requires a registered Hub-managed OpenShift target; a typed endpoint was refused (400)",
+    "Workspace policy requires a registered OpenShift target (Hub-managed, or an Agent registry ID for Agent-run configurations); a typed endpoint was refused (400)",
 };
 
 interface Operation {

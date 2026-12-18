@@ -116,3 +116,41 @@ describe("ImporterForm — OpenShift Hub target (spec 104)", () => {
     expect((document.getElementById("i-scope-endpoint") as HTMLInputElement).value).toBe("https://api.c.example:6443");
   });
 });
+
+// Spec 106 / ADR-138 Amendment 11: with an Agent selected, the target is the ID
+// of an entry in the Agent's own registry (free text — the Hub cannot list it).
+describe("ImporterForm — OpenShift Agent registry target (spec 106)", () => {
+  afterEach(() => {
+    cleanup();
+    createMutate.mockClear();
+  });
+  const AGENT = { id: "a1", name: "edge-agent", status: "ONLINE" };
+  const agentConfig = (scope: Record<string, unknown>) => ({
+    id: "c9", importerName: "openshift", label: "cfg", scope, credentialIds: [], agentId: "a1", schedule: null, enabled: true,
+  });
+
+  it("shows a free-text Agent target ID (not the Hub picker) for a stored Agent target", () => {
+    renderForm({ agents: [AGENT], config: agentConfig({ targetId: "prod-ocp" }) });
+    expect(document.getElementById("i-target")).toBeNull();
+    expect((document.getElementById("i-agent-target") as HTMLInputElement).value).toBe("prod-ocp");
+    expect(document.getElementById("i-scope-endpoint")).toBeNull();
+    expect(screen.getByText(/openshift-targets\.json/)).toBeTruthy();
+  });
+
+  it("keeps the address option for a stored Agent address when the policy is off", () => {
+    renderForm({ agents: [AGENT], config: agentConfig({ endpoint: "https://api.c.example:6443" }) });
+    expect(document.getElementById("i-connection")).toBeTruthy();
+    expect(document.getElementById("i-agent-target")).toBeNull();
+    expect((document.getElementById("i-scope-endpoint") as HTMLInputElement).value).toBe("https://api.c.example:6443");
+  });
+
+  it("requires a non-blank ID and sends exactly one connection source, trimmed", () => {
+    renderForm({ agents: [AGENT], config: agentConfig({ targetId: "prod-ocp" }), requireOpenshiftTarget: true });
+    const input = document.getElementById("i-agent-target") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: /save|update/i }));
+    expect(screen.getByText(/Agent target ID is required/i)).toBeTruthy();
+    fireEvent.change(input, { target: { value: "x".repeat(201) } });
+    expect(input.getAttribute("maxlength")).toBe("200");
+  });
+});

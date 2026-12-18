@@ -114,7 +114,7 @@ interface ImporterFormProps {
   dockerTargets?: Pick<DockerTarget, "id" | "targetId" | "label" | "enabled" | "profile">[]
   /** Spec 104: Hub-managed OpenShift targets (empty when the viewer cannot list them). */
   openshiftTargets?: Pick<OpenshiftTarget, "id" | "targetId" | "label" | "enabled" | "profile">[]
-  /** Spec 105: workspace policy — Hub-run OpenShift configs must select a registered target. */
+  /** Spec 105/106: workspace policy — OpenShift configs (Hub-run or Agent-run) must select a registered target. */
   requireOpenshiftTarget?: boolean
 }
 
@@ -172,36 +172,42 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
   const targetKind = manifest?.targetKind ?? "DOCKER"
   const targetLabel = targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"
   const kindTargets = targetKind === "OPENSHIFT" ? openshiftTargets : dockerTargets
-  // Spec 105: with the workspace policy on, a Hub-run OpenShift config may only
-  // select a target. A config that already carries a typed address is
-  // grandfathered: it keeps the address option so unrelated edits still save.
-  const policyActive = requireOpenshiftTarget && importerName === OPENSHIFT_IMPORTER_NAME && targetOptional && !boundToAgent
+  // Spec 105/106: with the workspace policy on, an OpenShift config (Hub-run or
+  // Agent-run) may only select a target. A config that already carries a typed
+  // address on the same executor kind is grandfathered: it keeps the address
+  // option so unrelated edits still save.
+  const policyActive = requireOpenshiftTarget && importerName === OPENSHIFT_IMPORTER_NAME && targetOptional
   const hasTypedAddress =
     config !== undefined &&
     config.importerName === OPENSHIFT_IMPORTER_NAME &&
-    config.agentId == null &&
+    (config.agentId != null) === boundToAgent &&
     typedOpenshiftEndpoint(config.scope as Record<string, unknown> | null) !== null
   const targetOnly = policyActive && !hasTypedAddress
-  const connectionMode: ConnectionMode =
-    boundToAgent || !targetOptional
-      ? "address"
-      : targetOnly
-        ? "target"
-        : (connectionChoice ??
-          (config
-            ? config.scope && (config.scope as Record<string, unknown>).targetId
-              ? "target"
-              : "address"
-            : kindTargets.some((t) => t.enabled)
-              ? "target"
-              : "address"))
-  const hubTargetPicker = Boolean(targetRefKey) && !boundToAgent && (!targetOptional || connectionMode === "target")
+  const storedTargetId = Boolean(config?.scope && (config.scope as Record<string, unknown>).targetId)
+  const connectionMode: ConnectionMode = !targetOptional
+    ? "address"
+    : targetOnly
+      ? "target"
+      : (connectionChoice ??
+        (config
+          ? storedTargetId
+            ? "target"
+            : "address"
+          : // An Agent's registry cannot be listed, so a new Agent config defaults to the address.
+            !boundToAgent && kindTargets.some((t) => t.enabled)
+            ? "target"
+            : "address"))
+  const usesTarget = Boolean(targetRefKey) && (targetOptional ? connectionMode === "target" : !boundToAgent)
+  // Hub-run: pick from the Hub registry. Agent-run (spec 106): free-text ID of an
+  // entry in the Agent's own openshift-targets.json — the Hub cannot enumerate it.
+  const hubTargetPicker = usesTarget && !boundToAgent
+  const agentTargetInput = usesTarget && boundToAgent && targetOptional
   const renderedScopeFields = scopeFields.filter(
     (f) =>
       (!hubTargetPicker || f.key !== targetRefKey) &&
-      // Optional target: hide the unused side of the either/or pair.
-      !(targetOptional && !hubTargetPicker && f.key === targetRefKey) &&
-      !(targetOptional && hubTargetPicker && f.key === alternativeKey) &&
+      // Optional target: the target side has its own control; hide the unused side.
+      !(targetOptional && f.key === targetRefKey) &&
+      !(targetOptional && usesTarget && f.key === alternativeKey) &&
       // Spec 076 / FR-011 — the declared-edge opt-in is a bomImporterEdges
       // surface: flag-off hides the switch entirely, never disables it.
       (flags.bomImporterEdges || f.key !== manifest?.declaredEdgesConfigKey),
@@ -485,7 +491,15 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
       if (hubTargetPicker && !scopeValues[targetRefKey!]) {
         fieldErrs[targetRefKey!] = `${targetLabel} target is required.`
       }
-      if (targetOptional && !hubTargetPicker && alternativeKey) {
+      if (agentTargetInput) {
+        const v = scopeValues[targetRefKey!]
+        if (typeof v !== "string" || v.trim() === "") {
+          fieldErrs[targetRefKey!] = "Agent target ID is required."
+        } else if (v.trim().length > 200) {
+          fieldErrs[targetRefKey!] = "Agent target ID must be at most 200 characters."
+        }
+      }
+      if (targetOptional && !usesTarget && alternativeKey) {
         const v = scopeValues[alternativeKey]
         if (v === undefined || v === "") {
           fieldErrs[alternativeKey] = `${scopeFields.find((f) => f.key === alternativeKey)?.label ?? alternativeKey} is required.`
@@ -506,8 +520,9 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
       scope = typedScope()
       // Exactly one connection source is sent (spec 104, FR-007).
       if (targetOptional && targetRefKey && alternativeKey) {
-        if (hubTargetPicker) delete scope[alternativeKey]
+        if (usesTarget) delete scope[alternativeKey]
         else delete scope[targetRefKey]
+        if (agentTargetInput && typeof scope[targetRefKey] === "string") scope[targetRefKey] = (scope[targetRefKey] as string).trim()
       }
     }
     // JSON sub-editors / unrecognized-fields parse errors block submit —
@@ -657,6 +672,7 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
                   // Executor-local registries: the same targetId text can
                   // mean a different route on the other executor.
                   if (targetRefKey) setScopeValue(targetRefKey, undefined)
+                  setConnectionChoice(null)
                 }}
               >
                 <SelectTrigger id="i-agent" className="w-full">
@@ -799,14 +815,18 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
                 <Alert variant={hasTypedAddress ? "destructive" : "default"} data-testid="target-policy-note">
                   <AlertDescription>
                     {hasTypedAddress
-                      ? "This configuration still uses a typed address, which workspace policy no longer allows for new or changed addresses. Select a Hub-managed target to convert it; leaving the address unchanged is still allowed."
-                      : kindTargets.some((t) => t.enabled)
-                        ? "Workspace policy requires a registered Hub-managed target for OpenShift. Select one below."
-                        : "Workspace policy requires a registered Hub-managed target for OpenShift, and none is available yet. Ask an administrator to register one under Administration → Targets."}
+                      ? boundToAgent
+                        ? "This configuration still uses a typed address, which workspace policy no longer allows for new or changed addresses. Enter an Agent registry target ID to convert it; leaving the address unchanged is still allowed."
+                        : "This configuration still uses a typed address, which workspace policy no longer allows for new or changed addresses. Select a Hub-managed target to convert it; leaving the address unchanged is still allowed."
+                      : boundToAgent
+                        ? "Workspace policy requires a registered target for OpenShift. Enter the ID of a target in the selected Agent's OpenShift registry; ask the Agent's operator if you do not know it."
+                        : kindTargets.some((t) => t.enabled)
+                          ? "Workspace policy requires a registered Hub-managed target for OpenShift. Select one below."
+                          : "Workspace policy requires a registered Hub-managed target for OpenShift, and none is available yet. Ask an administrator to register one under Administration → Targets."}
                   </AlertDescription>
                 </Alert>
               )}
-              {targetOptional && !boundToAgent && !targetOnly && (
+              {targetOptional && !targetOnly && (
                 <Field>
                   <FieldLabel htmlFor="i-connection">Connection</FieldLabel>
                   <Select
@@ -823,13 +843,15 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="target">Hub-managed target</SelectItem>
+                      <SelectItem value="target">{boundToAgent ? "Agent registry target" : "Hub-managed target"}</SelectItem>
                       <SelectItem value="address">Type the API address</SelectItem>
                     </SelectContent>
                   </Select>
                   <FieldDescription>
                     {connectionMode === "target"
-                      ? kindTargets.length === 0
+                      ? boundToAgent
+                        ? "The Agent connects only to the address in its own OpenShift target registry; the Hub never sees it."
+                        : kindTargets.length === 0
                         ? "No targets are available to you. Ask an administrator to register one under Administration → OpenShift targets, or type the API address instead."
                         : "The Hub connects only to the address an administrator registered for the selected target."
                       : "The address is stored in this configuration. Prefer a Hub-managed target when one exists."}
@@ -862,7 +884,25 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
                   {scopeFieldErrors[targetRefKey!] && <FieldError>{scopeFieldErrors[targetRefKey!]}</FieldError>}
                 </Field>
               )}
-              {renderedScopeFields.length === 0 && !hubTargetPicker && (
+              {agentTargetInput && (
+                <Field data-invalid={scopeFieldErrors[targetRefKey!] ? true : undefined}>
+                  <FieldLabel htmlFor="i-agent-target">Agent target ID <span className="text-destructive"> *</span></FieldLabel>
+                  <Input
+                    id="i-agent-target"
+                    value={typeof scopeValues[targetRefKey!] === "string" ? String(scopeValues[targetRefKey!]) : ""}
+                    onChange={(e) => setScopeValue(targetRefKey!, e.target.value)}
+                    aria-invalid={scopeFieldErrors[targetRefKey!] ? true : undefined}
+                    placeholder="prod-ocp"
+                    maxLength={200}
+                    autoComplete="off"
+                  />
+                  <FieldDescription>
+                    The ID of an entry in the selected Agent&apos;s openshift-targets.json. The Hub cannot check it: an unknown ID fails the credential test and the run.
+                  </FieldDescription>
+                  {scopeFieldErrors[targetRefKey!] && <FieldError>{scopeFieldErrors[targetRefKey!]}</FieldError>}
+                </Field>
+              )}
+              {renderedScopeFields.length === 0 && !hubTargetPicker && !agentTargetInput && (
                 <p className="text-sm text-muted-foreground">
                   This importer has no configurable scope options.
                 </p>

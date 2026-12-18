@@ -73,15 +73,41 @@ describe("ImporterForm — mandatory OpenShift target (spec 105)", () => {
   });
 });
 
+describe("ImporterForm — mandatory OpenShift target on an Agent (spec 106)", () => {
+  const AGENT = { id: "a1", name: "edge-agent", status: "ONLINE" };
+  const agentCfg = (scope: Record<string, unknown>) => ({
+    id: "c3", importerName: "openshift", label: "cfg", scope, credentialIds: [], agentId: "a1", schedule: null, enabled: true,
+  });
+
+  it("offers only the Agent target ID entry and explains the policy", () => {
+    renderForm({ requireOpenshiftTarget: true, agents: [AGENT], config: agentCfg({ targetId: "prod-ocp" }) });
+    expect(document.getElementById("i-connection")).toBeNull();
+    expect(document.getElementById("i-agent-target")).toBeTruthy();
+    expect(document.getElementById("i-scope-endpoint")).toBeNull();
+    expect(screen.getByTestId("target-policy-note").textContent).toMatch(/Agent's OpenShift registry/);
+  });
+
+  it("keeps a typed-address Agent config editable with a conversion warning", () => {
+    renderForm({ requireOpenshiftTarget: true, agents: [AGENT], config: agentCfg({ endpoint: "https://api.old.example.com:6443" }) });
+    expect(screen.getByTestId("target-policy-note").textContent).toMatch(/Enter an Agent registry target ID to convert it/);
+    expect(document.getElementById("i-connection")).toBeTruthy();
+    expect((document.getElementById("i-scope-endpoint") as HTMLInputElement).value).toBe("https://api.old.example.com:6443");
+  });
+});
+
 describe("isNonCompliantOpenshift", () => {
   const base = { importerName: "OPENSHIFT" as const, scope: { endpoint: "https://a.example:6443" }, agent: null };
   it("flags a Hub-run OpenShift config with a typed endpoint only while the policy is on", () => {
     expect(isNonCompliantOpenshift(base, true)).toBe(true);
     expect(isNonCompliantOpenshift(base, false)).toBe(false);
   });
-  it("does not flag targets, Agent-run configs or other importers", () => {
+  it("flags an Agent-run OpenShift config with a typed endpoint too (spec 106)", () => {
+    expect(isNonCompliantOpenshift({ ...base, agent: { id: "a", name: "agent" } }, true)).toBe(true);
+    expect(isNonCompliantOpenshift({ ...base, agent: { id: "a", name: "agent" } }, false)).toBe(false);
+  });
+  it("does not flag targets or other importers", () => {
     expect(isNonCompliantOpenshift({ ...base, scope: { targetId: "prod" } }, true)).toBe(false);
-    expect(isNonCompliantOpenshift({ ...base, agent: { id: "a", name: "agent" } }, true)).toBe(false);
+    expect(isNonCompliantOpenshift({ ...base, agent: { id: "a", name: "agent" }, scope: { targetId: "prod-ocp" } }, true)).toBe(false);
     expect(isNonCompliantOpenshift({ ...base, importerName: "GITHUB" as never }, true)).toBe(false);
   });
 });
