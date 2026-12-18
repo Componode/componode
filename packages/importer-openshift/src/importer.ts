@@ -4,12 +4,14 @@ import {
   dependsOnRels,
   fetchImageBom as coreFetchImageBom,
   indexBomEntries,
+  normalizeRegistryHost,
   validateDiscoveredAsset,
   type BomCapabilityMarker,
   type DiscoveredBomEntry,
   type SpdxEdge,
   type CredentialTestResult,
   type DiscoveredAsset,
+  type RegistryCredential,
   type Importer,
   type ImporterContext,
 } from "@componode/core";
@@ -69,13 +71,32 @@ function emit(asset: DiscoveredAsset, what: string): DiscoveredAsset {
   return asset;
 }
 
+/**
+ * Spec 103: builds the registry credential from the two secrets and the host
+ * list. Returns a marker (never throws) when the configuration is partial, so
+ * a misconfiguration leaves registries anonymous instead of failing the run.
+ */
+function resolveRegistryCredential(
+  hosts: readonly string[],
+  secrets: Record<string, string>,
+): { credential?: RegistryCredential; marker?: BomCapabilityMarker } {
+  const username = secrets.registryUsername;
+  const secret = secrets.registryPassword;
+  if (!username && !secret && hosts.length === 0) return {};
+  const normalized = hosts.map(normalizeRegistryHost).filter((h): h is string => h !== null);
+  if (!username || !secret || normalized.length === 0) {
+    return { marker: { status: "UNAVAILABLE", message: "registry credential configuration is incomplete" } };
+  }
+  return { credential: { username, secret, hosts: [...new Set(normalized)] } };
+}
+
 function outcomeMarker(outcome: PodImageOutcome): BomCapabilityMarker {
   return { status: outcome.status, ...(outcome.message ? { message: outcome.message } : {}) };
 }
 
 export class OpenshiftImporter implements Importer {
   readonly name = "openshift";
-  readonly version = "1.5.0";
+  readonly version = "1.6.0";
 
   constructor(
     private readonly makeApi: ApiFactory = defaultFactory,
@@ -137,10 +158,18 @@ export class OpenshiftImporter implements Importer {
 
       // Spec 098 - pod-image SBOM enrichment. Never constructed when the
       // opt-in is off, so there is no pod or registry traffic at all.
+      // Spec 103 - the optional registry credential. Both secrets and at least
+      // one listed host are required; anything else leaves registries anonymous
+      // and is reported through the Cluster `podImageSbom` marker.
+      const registry = resolveRegistryCredential(parsed.registryCredentialHosts, secrets);
       const podSbom = parsed.includePodImageSbom
-        ? createPodSbomResolver({ fetchImageBom: this.fetchImageBom, signal: context.signal })
+        ? createPodSbomResolver({
+            fetchImageBom: this.fetchImageBom,
+            signal: context.signal,
+            ...(registry.credential ? { credential: registry.credential } : {}),
+          })
         : null;
-      let podMarker: BomCapabilityMarker = { status: "OK" };
+      let podMarker: BomCapabilityMarker = registry.marker ?? { status: "OK" };
       const podStats = { workloads: 0, degradedProjects: 0 };
       // Spec 099 / ADR-136 Amendment 3 - observed topology carrier 2. The
       // Cluster marker is the worst outcome across Projects; never fails a run.
@@ -463,6 +492,9 @@ export class OpenshiftImporter implements Importer {
     }
     if (!secrets.token) {
       return { ok: false, error: "A token credential is required" };
+    }
+    if (Boolean(secrets.registryUsername) !== Boolean(secrets.registryPassword)) {
+      return { ok: false, error: "Provide both the registry username and password, or neither" };
     }
     const api = this.makeApi(
       parsed.data as OpenshiftConfig,

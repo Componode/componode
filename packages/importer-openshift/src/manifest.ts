@@ -9,7 +9,7 @@ export const manifest = {
   label: "OpenShift",
   description:
     "Import OpenShift clusters, Projects, workloads, Routes, volume claims, and optionally Operators, ImageStreams and BuildConfigs.",
-  version: "1.5.0",
+  version: "1.6.0",
   implPath: "@componode/importer-openshift/importer",
   reportsSourceIdentity: true,
   autoGroups: "source" as const,
@@ -19,5 +19,9 @@ export const manifest = {
   secrets: [
     { key: "token", label: "ServiceAccount token", required: true },
     { key: "caCert", label: "CA certificate (private CA, PEM)", required: false },
+    // Spec 103 / ADR-138 Amendment 8: optional, both-or-neither, used only for
+    // the hosts listed in `registryCredentialHosts`.
+    { key: "registryUsername", label: "Registry username (private-registry SBOMs)", required: false },
+    { key: "registryPassword", label: "Registry password or token (private-registry SBOMs)", required: false },
   ],
 };

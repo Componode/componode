@@ -265,10 +265,13 @@ export {
 export {
   fetchImageBom,
   fetchReferrersBom,
+  credentialAppliesTo,
   makeRegistryClient,
+  normalizeRegistryHost,
   parseRepoDigest,
   REGISTRY_MAX_BYTES,
   REGISTRY_TIMEOUT_MS,
+  type RegistryCredential,
   type RegistryFetchOptions,
   stampImageLayerEvidence,
   type BomCapabilityMarker,

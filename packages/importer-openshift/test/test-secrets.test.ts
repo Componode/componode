@@ -47,4 +47,24 @@ describe("OpenshiftImporter.testSecrets", () => {
     const result = await new OpenshiftImporter().testSecrets!({ token: TOKEN }, { endpoint: "http://api.example.com" });
     expect(result.ok).toBe(false);
   });
+
+  it("rejects exactly one of the registry username and password without a network call", async () => {
+    cluster = await startCluster((_req, res) => json(res, 200, {}));
+    for (const secrets of [{ registryUsername: "u" }, { registryPassword: "CANARY-pw" }]) {
+      const result = await new OpenshiftImporter().testSecrets!({ token: TOKEN, caCert: pem("ca.crt"), ...secrets }, { endpoint: cluster.endpoint });
+      expect(result.ok).toBe(false);
+      expect(result.error).toMatch(/registry username and password/i);
+      expect(JSON.stringify(result)).not.toContain("CANARY-pw");
+    }
+    expect(cluster.requests).toHaveLength(0);
+  });
+
+  it("accepts both registry fields (probe is unchanged)", async () => {
+    cluster = await startCluster((_req, res) => json(res, 200, {}));
+    const result = await new OpenshiftImporter().testSecrets!(
+      { token: TOKEN, caCert: pem("ca.crt"), registryUsername: "u", registryPassword: "p" },
+      { endpoint: cluster.endpoint },
+    );
+    expect(result).toEqual({ ok: true });
+  });
 });

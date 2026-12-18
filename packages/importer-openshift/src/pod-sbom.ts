@@ -3,6 +3,7 @@ import {
   type BomCapabilityMarker,
   type DiscoveredBomEntry,
   type ImageBomResult,
+  type RegistryCredential,
   type SpdxEdge,
 } from "@componode/core";
 import { prefetchOrdered } from "./discovery.js";
@@ -20,7 +21,7 @@ export const IMAGE_CONCURRENCY = 4;
 
 export type FetchImageBom = (
   digestRef: string,
-  options: { signal: AbortSignal },
+  options: { signal: AbortSignal; credential?: RegistryCredential },
 ) => Promise<ImageBomResult>;
 
 /** Per-workload result — same shape as the Kubernetes importer's `PodImageBom`. */
@@ -60,6 +61,8 @@ export interface PodSbomResolver {
 export function createPodSbomResolver(opts: {
   fetchImageBom: FetchImageBom;
   signal: AbortSignal;
+  /** Spec 103 - optional registry credential, presented only to its listed hosts. */
+  credential?: RegistryCredential;
 }): PodSbomResolver {
   const cache = new Map<string, ImageBomResult>();
   let distinct = 0;
@@ -74,7 +77,10 @@ export function createPodSbomResolver(opts: {
     // Reserve the slot before the await so concurrent callers see it.
     cache.set(digestRef, { marker: { status: "ERROR", message: "pending" } });
     try {
-      cache.set(digestRef, await opts.fetchImageBom(digestRef, { signal: opts.signal }));
+      cache.set(digestRef, await opts.fetchImageBom(
+          digestRef,
+          opts.credential ? { signal: opts.signal, credential: opts.credential } : { signal: opts.signal },
+        ));
     } catch {
       // Whatever the error text holds (URLs, hosts, tokens), it is not reported.
       cache.set(digestRef, { marker: { status: "ERROR", message: "registry request failed" } });

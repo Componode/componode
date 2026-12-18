@@ -21,6 +21,10 @@ function isSafeEndpoint(value: string): boolean {
   }
 }
 
+// Spec 103 / ADR-138 Amendment 8 - a registry host the optional registry
+// credential may be presented to: `host` or `host:port`, nothing else.
+const REGISTRY_HOST = /^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$/;
+
 const projectGlobs = z.array(z.string().trim().min(1).max(253)).max(100);
 
 // Unrefined base — `testSecrets` parses `.partial()` configs, which Zod
@@ -94,6 +98,23 @@ export const openshiftConfigBase = z
     // The key name is read generically by the backend (write gate + visibility).
     // Spec 101 / ADR-136 Amendment 4 + ADR-138 Amendment 6 add MOUNTS and RUNS_ON
     // under the same switch; no new permission.
+    // Spec 103 / ADR-138 Amendment 8 - the hosts the optional registry
+    // credential (secrets `registryUsername` / `registryPassword`) may be
+    // presented to. Exact match; the credential is never sent anywhere else.
+    registryCredentialHosts: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(253)
+          .regex(REGISTRY_HOST, "must be a registry host or host:port, without scheme, path, userinfo or wildcard"),
+      )
+      .max(20)
+      .default([])
+      .describe(
+        "Registry hosts (host or host:port) the registry username and password may be used with when reading image SBOMs. The credential is sent only to these exact hosts. Requires includePodImageSbom and both registry secrets",
+      ),
     importObservedTopology: z
       .boolean()
       .default(false)
