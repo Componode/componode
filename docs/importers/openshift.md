@@ -433,14 +433,15 @@ pod and controller rules.
 
 By default each configuration carries its own cluster API address
 (`endpoint`). An administrator can instead register the cluster once as an
-**OpenShift target** under **Administration → OpenShift targets**, and
+**OpenShift target** under **Administration → Targets**, and
 importer configurations then *select* it. Targets are an allowlist: the Hub
 connects only to the address an administrator registered, and a user who can
 edit importer configurations never types or changes it.
 
-**Register a target** (Administration → Targets → New OpenShift target; the
-Targets page lists Docker and OpenShift targets together and can be filtered
-by kind):
+**Register a target** (Administration → Targets → New target → kind
+**OpenShift**; the Targets page lists every kind together and can be filtered
+by kind. The same operations are available through `/api/v1/hub-targets` and
+the `/api/v1/openshift-targets` alias):
 
 | Field | Meaning |
 | --- | --- |

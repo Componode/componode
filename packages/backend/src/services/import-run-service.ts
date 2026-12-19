@@ -58,7 +58,7 @@ import {
   reconcileSourceCheckMemberships,
   syncManagedCheck,
 } from "./url-check-service.js";
-import { resolveHubTargetProfile } from "./docker-target-service.js";
+import { resolveHubTargetProfile } from "./hub-target-service.js";
 import {
   deleteAbsentBomEntries,
   processBomEntries,
@@ -1266,7 +1266,7 @@ async function worker(runId: string): Promise<void> {
         if (typeof targetId !== "string" || !targetId) {
           throw Object.assign(new Error(`scope key "${targetRefKey}" must carry a targetId`), { code: "TARGET_RESOLUTION_FAILED" });
         }
-        resolvedTarget = (await resolveHubTargetProfile(targetId, undefined, manifestTargetKind(manifest))).profile;
+        resolvedTarget = (await resolveHubTargetProfile(manifestTargetKind(manifest), targetId)).profile;
       }
     }
 
@@ -1696,7 +1696,7 @@ export async function startRun(
     const kindLabel = HUB_TARGET_KIND_LABEL[gateKind];
     try {
       if (typeof targetId !== "string") throw Object.assign(new Error(`${kindLabel} targetId is required`), { code: "TARGET_RESOLUTION_FAILED" });
-      await resolveHubTargetProfile(targetId, undefined, gateKind);
+      await resolveHubTargetProfile(gateKind, targetId);
     } catch (e) {
       const code = (e as { code?: string }).code ?? "TARGET_RESOLUTION_FAILED";
       await updateRun(runId, { status: "FAILED", completedAt: new Date().toISOString(), currentPhase: "Failed", errorType: code, errorMessage: (e as Error).message });

@@ -45,7 +45,7 @@ The committed DB type map contains 35 application-owned tables plus two Kysely m
 - Catalog and organization: `digital_products`, `components`, `component_instances`, `component_groups`, `line_of_businesses`, `teams`.
 - Junctions: `product_composes`, `product_consumes_from`, `product_depends_on_component`, `product_depends_on_component_group`, `component_depends_on_component`, `component_sources_from`, `component_exposes`.
 - Identity/auth: `persons`, `sessions`, `password_reset_tokens`, `oidc_config`.
-- Importer/agent/source: `importer_configs`, `importer_config_credentials`, `credentials`, `import_agents`, `agent_sessions`, `import_runs`, `import_run_errors`, `importer_sources`, `source_component_memberships`, `source_instance_memberships`, `docker_targets`.
+- Importer/agent/source: `importer_configs`, `importer_config_credentials`, `credentials`, `import_agents`, `agent_sessions`, `import_runs`, `import_run_errors`, `importer_sources`, `source_component_memberships`, `source_instance_memberships`, `hub_targets`.
 - Audit/suggestions: `entity_changes`, `edge_changes`, `edge_suggestions`.
 - Monitoring: `component_monitoring_setups`, `url_checks`, `url_check_observations`.
 - Settings: `app_settings`.

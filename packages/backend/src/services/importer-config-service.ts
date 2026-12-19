@@ -36,8 +36,7 @@ import {
   pauseManagedChecksForConfig,
   resumeManagedChecksForConfig,
 } from "./url-check-service.js";
-import { assertHubDockerConfig } from "./docker-target-service.js";
-import { assertHubOpenshiftConfig } from "./openshift-target-service.js";
+import { assertHubTargetConfig } from "./hub-target-service.js";
 import { assertOpenshiftTargetPolicy, toOpenshiftConnection } from "./openshift-policy-service.js";
 
 function assertValidSchedule(schedule: string | null | undefined): void {
@@ -421,11 +420,8 @@ export async function createImporterConfig(
       trx,
       input.agentId ?? null,
     );
-    if (input.importerName === "docker" && !input.agentId) {
-      await assertHubDockerConfig(input.scope, input.credentialIds ?? [], trx);
-    }
-    if (input.importerName === "openshift" && !input.agentId) {
-      await assertHubOpenshiftConfig(input.scope, input.credentialIds ?? [], trx);
+    if (!input.agentId) {
+      await assertHubTargetConfig(input.importerName, input.scope as Record<string, unknown>, input.credentialIds ?? [], trx);
     }
     // Spec 105: workspace policy — a new Hub-run OpenShift config must select a target.
     await assertOpenshiftTargetPolicy(
@@ -553,18 +549,10 @@ export async function updateImporterConfig(
       (input.scope as Record<string, unknown> | undefined)?.targetId !==
         (existing.scope as Record<string, unknown> | undefined)?.targetId;
     if (
-      importerName === "docker" &&
       !effectiveAgentId &&
       (targetIdChanged || credentialIdsChanged || agentIdChanged || input.importerName !== undefined)
     ) {
-      await assertHubDockerConfig(scope, effectiveCredentialIds, trx);
-    }
-    if (
-      importerName === "openshift" &&
-      !effectiveAgentId &&
-      (targetIdChanged || credentialIdsChanged || agentIdChanged || input.importerName !== undefined)
-    ) {
-      await assertHubOpenshiftConfig(scope, effectiveCredentialIds, trx);
+      await assertHubTargetConfig(importerName, scope, effectiveCredentialIds, trx);
     }
     // Spec 105: workspace policy — only an unchanged typed endpoint on an existing Hub-run config is grandfathered.
     await assertOpenshiftTargetPolicy(

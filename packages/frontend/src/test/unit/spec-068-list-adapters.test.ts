@@ -36,10 +36,10 @@ import {
   IMPORTER_SOURCES_FILTER_KEYS,
 } from "@/api/hooks/importer-sources";
 import {
-  dockerTargetsListParams,
-  useDockerTargets,
-  DOCKER_TARGETS_SORT_KEYS,
-} from "@/api/hooks/docker-targets";
+  hubTargetsListParams,
+  useHubTargets,
+  HUB_TARGETS_SORT_KEYS,
+} from "@/api/hooks/hub-targets";
 import {
   importerConfigsListParams,
   importerRunsListParams,
@@ -336,27 +336,27 @@ describe("importerSourcesListParams (spec 068)", () => {
   });
 });
 
-// --- dockerTargetsListParams ------------------------------------------------
+// --- hubTargetsListParams (spec 107 replaces the per-kind adapters) ---------
 
-describe("dockerTargetsListParams (spec 068)", () => {
-  it("has no filters — only page/pageSize/sort/order/search", () => {
-    const p = dockerTargetsListParams(
-      state({ page: 2, pageSize: 50, sort: "createdAt", order: "desc", search: "prod", filters: { stray: "x" } }),
+describe("hubTargetsListParams (spec 107)", () => {
+  it("carries page/pageSize/sort/order/search and the kind facet", () => {
+    const p = hubTargetsListParams(
+      state({ page: 2, pageSize: 50, sort: "createdAt", order: "desc", search: "prod", filters: { kind: "OPENSHIFT" } }),
     );
     expect(p.page).toBe(2);
     expect(p.pageSize).toBe(50);
     expect(p.sort).toBe("createdAt");
     expect(p.order).toBe("desc");
     expect(p.search).toBe("prod");
-    expect("status" in p).toBe(false);
+    expect(p.kind).toBe("OPENSHIFT");
   });
 
   it("passes the contract sort whitelist and defaults to name", () => {
-    for (const sort of DOCKER_TARGETS_SORT_KEYS) {
-      expect(dockerTargetsListParams(state({ sort })).sort).toBe(sort);
+    for (const sort of HUB_TARGETS_SORT_KEYS) {
+      expect(hubTargetsListParams(state({ sort })).sort).toBe(sort);
     }
-    expect(dockerTargetsListParams(state({ sort: null })).sort).toBe("name");
-    expect(DOCKER_TARGETS_SORT_KEYS).toEqual(["name", "targetId", "enabled", "createdAt"]);
+    expect(hubTargetsListParams(state({ sort: null })).sort).toBe("name");
+    expect(HUB_TARGETS_SORT_KEYS).toEqual(["name", "targetId", "enabled", "createdAt", "kind"]);
   });
 });
 
@@ -749,11 +749,11 @@ describe("spec-068 page hooks — request URLs", () => {
     expect(qs.get("importerName")).toBe("github");
   });
 
-  it("useDockerTargets sends only contract params (no filter keys exist)", async () => {
+  it("useHubTargets sends only contract params", async () => {
     renderHook(
       () =>
-        useDockerTargets(
-          dockerTargetsListParams(
+        useHubTargets(
+          hubTargetsListParams(
             state({ page: 3, pageSize: 100, sort: "createdAt", order: "asc", search: "edge" }),
           ),
         ),
@@ -761,7 +761,7 @@ describe("spec-068 page hooks — request URLs", () => {
     );
     await waitFor(() => expect(api).toHaveBeenCalled());
     const url = requestedUrl();
-    expect(url).toContain("/docker-targets?");
+    expect(url).toContain("/hub-targets?");
     const qs = new URLSearchParams(url.split("?")[1]);
     expect(qs.get("page")).toBe("3");
     expect(qs.get("pageSize")).toBe("100");

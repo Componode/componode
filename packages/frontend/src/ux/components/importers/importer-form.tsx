@@ -6,8 +6,8 @@ import {
   useUpdateImporterConfig,
 } from "@/api/hooks/importers"
 import { apiFetch, fieldErrors, type ApiError } from "@/api/client"
-import type { Credential, DockerTarget, ImporterConfig, ImporterManifest, OpenshiftTarget } from "@/api/types"
-import { OPENSHIFT_IMPORTER_NAME, typedOpenshiftEndpoint, type ImportAgent } from "@componode/core"
+import type { Credential, HubTarget, ImporterConfig, ImporterManifest } from "@/api/types"
+import { HUB_TARGET_KIND_LABEL, OPENSHIFT_IMPORTER_NAME, typedOpenshiftEndpoint, type ImportAgent } from "@componode/core"
 import { FormPage, FormSection } from "@/ux/components/forms/form-shell"
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header"
 import { Alert, AlertDescription, AlertTitle } from "@/ux/components/ui/alert"
@@ -100,25 +100,26 @@ function seedScope(
   }
 }
 
-// Spec 104: importers whose target reference is an OPTIONAL alternative to a
-// typed connection field — the key that is exclusive with `targetRefKey`.
-const TARGET_ALTERNATIVE_KEY: Record<string, string> = { openshift: "endpoint" }
-
 type ConnectionMode = "target" | "address"
+
+/** One-line, non-secret route summary of a target profile (Docker transport, OpenShift endpoint, …). */
+function targetRouteSummary(profile: Record<string, unknown>): string {
+  const route = profile.transport ?? profile.endpoint ?? profile.host ?? profile.url
+  return route === undefined ? "" : String(route)
+}
 
 interface ImporterFormProps {
   config?: ImporterConfig
   manifests: ImporterManifest[]
   credentials: Credential[]
   agents: Pick<ImportAgent, "id" | "name" | "status">[]
-  dockerTargets?: Pick<DockerTarget, "id" | "targetId" | "label" | "enabled" | "profile">[]
-  /** Spec 104: Hub-managed OpenShift targets (empty when the viewer cannot list them). */
-  openshiftTargets?: Pick<OpenshiftTarget, "id" | "targetId" | "label" | "enabled" | "profile">[]
+  /** Spec 107: Hub-managed targets of every kind (empty when the viewer cannot list them); filtered by the manifest's `targetKind`. */
+  targets?: Pick<HubTarget, "id" | "kind" | "targetId" | "label" | "enabled" | "profile">[]
   /** Spec 105/106: workspace policy — OpenShift configs (Hub-run or Agent-run) must select a registered target. */
   requireOpenshiftTarget?: boolean
 }
 
-export function ImporterForm({ config, manifests, credentials, agents, dockerTargets = [], openshiftTargets = [], requireOpenshiftTarget = false }: ImporterFormProps) {
+export function ImporterForm({ config, manifests, credentials, agents, targets = [], requireOpenshiftTarget = false }: ImporterFormProps) {
   const navigate = useNavigate()
   const createConfig = useCreateImporterConfig()
   const updateConfig = useUpdateImporterConfig()
@@ -168,10 +169,11 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
   // Spec 104: an optional target reference sits next to a typed connection
   // field (OpenShift `endpoint`); the user picks one — exactly one is sent.
   const targetOptional = Boolean(manifest?.targetRefOptional)
-  const alternativeKey = targetOptional ? TARGET_ALTERNATIVE_KEY[importerName] : undefined
+  // Spec 107 / ADR-139: the typed alternative field is manifest-declared.
+  const alternativeKey = targetOptional ? manifest?.targetAlternativeKey : undefined
   const targetKind = manifest?.targetKind ?? "DOCKER"
-  const targetLabel = targetKind === "OPENSHIFT" ? "OpenShift" : "Docker"
-  const kindTargets = targetKind === "OPENSHIFT" ? openshiftTargets : dockerTargets
+  const targetLabel = HUB_TARGET_KIND_LABEL[targetKind] ?? targetKind
+  const kindTargets = targets.filter((t) => t.kind === targetKind)
   // Spec 105/106: with the workspace policy on, an OpenShift config (Hub-run or
   // Agent-run) may only select a target. A config that already carries a typed
   // address on the same executor kind is grandfathered: it keeps the address
@@ -852,7 +854,7 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
                       ? boundToAgent
                         ? "The Agent connects only to the address in its own OpenShift target registry; the Hub never sees it."
                         : kindTargets.length === 0
-                        ? "No targets are available to you. Ask an administrator to register one under Administration → OpenShift targets, or type the API address instead."
+                        ? "No targets are available to you. Ask an administrator to register one under Administration → Targets, or type the API address instead."
                         : "The Hub connects only to the address an administrator registered for the selected target."
                       : "The address is stored in this configuration. Prefer a Hub-managed target when one exists."}
                   </FieldDescription>
@@ -866,20 +868,20 @@ export function ImporterForm({ config, manifests, credentials, agents, dockerTar
                     onValueChange={(v) => setScopeValue(targetRefKey!, v)}
                   >
                     <SelectTrigger id="i-target" className="w-full" aria-invalid={scopeFieldErrors[targetRefKey!] ? true : undefined}>
-                      <SelectValue placeholder={`Select ${targetKind === "OPENSHIFT" ? "an" : "a"} ${targetLabel} target`} />
+                      <SelectValue placeholder={`Select ${/^[AEIOU]/i.test(targetLabel) ? "an" : "a"} ${targetLabel} target`} />
                     </SelectTrigger>
                     <SelectContent>
                       {kindTargets
                         .filter((t) => t.enabled || t.targetId === scopeValues[targetRefKey!])
                         .map((t) => (
                           <SelectItem key={t.id} value={t.targetId} disabled={!t.enabled}>
-                            {t.label} — {String((t.profile as Record<string, unknown>).transport ?? (t.profile as Record<string, unknown>).endpoint)}{t.enabled ? "" : " (disabled)"}
+                            {t.label} — {targetRouteSummary(t.profile as Record<string, unknown>)}{t.enabled ? "" : " (disabled)"}
                           </SelectItem>
                         ))}
                     </SelectContent>
                   </Select>
                   <FieldDescription>
-                    Hub-managed access route. Manage targets under Administration → {targetLabel} targets.
+                    Hub-managed access route. Manage targets under Administration → Targets.
                   </FieldDescription>
                   {scopeFieldErrors[targetRefKey!] && <FieldError>{scopeFieldErrors[targetRefKey!]}</FieldError>}
                 </Field>

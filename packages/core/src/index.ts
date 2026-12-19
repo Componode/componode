@@ -93,7 +93,14 @@ export {
 export type { CredentialKind } from "./constants/credential-kind.js";
 export { IMPORT_RUN_CANCEL_REASONS } from "./constants/import-run-cancel-reason.js";
 export type { ImportRunCancelReason } from "./constants/import-run-cancel-reason.js";
-export { HUB_TARGET_KINDS } from "./constants/hub-target-kind.js";
+export {
+  HUB_TARGET_KINDS,
+  registerHubTargetKind,
+  getHubTargetKindSpec,
+  getHubTargetKindSpecs,
+  isHubTargetKind,
+} from "./constants/hub-target-kind.js";
+export type { HubTargetKindSpec, BuiltInHubTargetKind } from "./constants/hub-target-kind.js";
 export {
   HUB_TARGET_KIND_LABEL,
   manifestTargetKind,
@@ -116,8 +123,23 @@ export type {
   ListOpenshiftTargetsQuery,
   OpenshiftTarget,
 } from "./schemas/openshift-target.js";
-export { listHubTargetsQuerySchema } from "./schemas/hub-target.js";
-export type { ListHubTargetsQuery, HubTarget } from "./schemas/hub-target.js";
+export {
+  listHubTargetsQuerySchema,
+  createHubTargetSchema,
+  updateHubTargetSchema,
+  testHubTargetSchema,
+  probeHubTargetSchema,
+} from "./schemas/hub-target.js";
+export type {
+  ListHubTargetsQuery,
+  HubTarget,
+  GenericHubTarget,
+  HubTargetKindInfo,
+  CreateHubTargetInput,
+  UpdateHubTargetInput,
+  TestHubTargetInput,
+  ProbeHubTargetInput,
+} from "./schemas/hub-target.js";
 export { ERROR_CODES } from "./constants/error-codes.js";
 export type { ErrorCode } from "./constants/error-codes.js";
 export {

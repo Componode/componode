@@ -184,3 +184,7 @@ registry to OpenShift cluster API addresses without a second table.
 ---
 
 **Amended by ADR-138 Amendment 9**: OpenShift configurations may select an `OPENSHIFT` target (spec 104).
+
+---
+
+**Amended by ADR-139**: the kind set is a core registry, the table is renamed `hub_targets`, and `/hub-targets` is the canonical management API with `/docker-targets*` kept as an alias (spec 107).

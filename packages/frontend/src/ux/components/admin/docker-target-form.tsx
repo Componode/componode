@@ -1,7 +1,6 @@
 import { Input } from "@/ux/components/ui/input";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/ux/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ux/components/ui/select";
-import { Textarea } from "@/ux/components/ui/textarea";
 
 export type Transport = "socket" | "tcp" | "ssh" | "context";
 
@@ -69,58 +68,37 @@ export function dockerFormErrors(v: DockerTargetFormValue): Record<string, strin
   return e;
 }
 
-export function DockerTargetForm({
+/** Docker's transport-variant profile fields (the per-kind form override, spec 107 / ADR-139). */
+export function DockerProfileFields({
   value,
   onChange,
   errors,
-  editing,
 }: {
   value: DockerTargetFormValue;
   onChange: (v: DockerTargetFormValue) => void;
   errors: Record<string, string>;
-  editing?: boolean;
 }) {
-  const set = (k: keyof DockerTargetFormValue, v: string) => onChange({ ...value, [k]: v });
   const setField = (k: string, v: string) => onChange({ ...value, fields: { ...value.fields, [k]: v } });
   return (
     <FieldGroup>
-      <Field data-invalid={errors.targetId ? true : undefined}>
-        <FieldLabel htmlFor="dt-id">Target ID <span className="text-destructive">*</span></FieldLabel>
-        <Input id="dt-id" value={value.targetId} disabled={editing} onChange={(e) => set("targetId", e.target.value)} placeholder="prod-docker-1" aria-invalid={errors.targetId ? true : undefined} />
-        <FieldDescription>Immutable selector referenced by importer configs. 1–200 characters.</FieldDescription>
-        {errors.targetId && <FieldError>{errors.targetId}</FieldError>}
-      </Field>
-      <Field data-invalid={errors.label ? true : undefined}>
-        <FieldLabel htmlFor="dt-label">Label <span className="text-destructive">*</span></FieldLabel>
-        <Input id="dt-label" value={value.label} onChange={(e) => set("label", e.target.value)} placeholder="Production Docker" aria-invalid={errors.label ? true : undefined} />
-        {errors.label && <FieldError>{errors.label}</FieldError>}
-      </Field>
       <Field>
-        <FieldLabel htmlFor="dt-desc">Description</FieldLabel>
-        <Textarea id="dt-desc" value={value.description} onChange={(e) => set("description", e.target.value)} rows={2} />
+        <FieldLabel htmlFor="dt-transport">Transport</FieldLabel>
+        <Select value={value.transport} onValueChange={(t) => onChange({ ...value, transport: t as Transport, fields: {} })}>
+          <SelectTrigger id="dt-transport" className="w-full"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {TRANSPORTS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <FieldDescription>{TRANSPORTS.find((t) => t.value === value.transport)?.description}</FieldDescription>
       </Field>
-      {!editing && (
-        <>
-          <Field>
-            <FieldLabel htmlFor="dt-transport">Transport</FieldLabel>
-            <Select value={value.transport} onValueChange={(t) => onChange({ ...value, transport: t as Transport, fields: {} })}>
-              <SelectTrigger id="dt-transport" className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {TRANSPORTS.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <FieldDescription>{TRANSPORTS.find((t) => t.value === value.transport)?.description}</FieldDescription>
-          </Field>
-          {TRANSPORT_FIELDS[value.transport].map((f) => (
-            <Field key={f.key} data-invalid={errors[`profile.${f.key}`] ? true : undefined}>
-              <FieldLabel htmlFor={`dt-f-${f.key}`}>{f.label}{f.required && <span className="text-destructive"> *</span>}</FieldLabel>
-              <Input id={`dt-f-${f.key}`} value={value.fields[f.key] ?? ""} onChange={(e) => setField(f.key, e.target.value)} placeholder={f.placeholder} aria-invalid={errors[`profile.${f.key}`] ? true : undefined} />
-              {f.hint && <FieldDescription>{f.hint}</FieldDescription>}
-              {errors[`profile.${f.key}`] && <FieldError>{errors[`profile.${f.key}`]}</FieldError>}
-            </Field>
-          ))}
-        </>
-      )}
+      {TRANSPORT_FIELDS[value.transport].map((f) => (
+        <Field key={f.key} data-invalid={errors[`profile.${f.key}`] ? true : undefined}>
+          <FieldLabel htmlFor={`dt-f-${f.key}`}>{f.label}{f.required && <span className="text-destructive"> *</span>}</FieldLabel>
+          <Input id={`dt-f-${f.key}`} value={value.fields[f.key] ?? ""} onChange={(e) => setField(f.key, e.target.value)} placeholder={f.placeholder} aria-invalid={errors[`profile.${f.key}`] ? true : undefined} />
+          {f.hint && <FieldDescription>{f.hint}</FieldDescription>}
+          {errors[`profile.${f.key}`] && <FieldError>{errors[`profile.${f.key}`]}</FieldError>}
+        </Field>
+      ))}
     </FieldGroup>
   );
 }

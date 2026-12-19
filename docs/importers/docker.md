@@ -264,7 +264,8 @@ reads) and **reactivate** it later.
 ## Setup in the external tool
 
 **Hub execution** (Execution = "Hub (in-process)"): admins manage targets
-under **Administration → Docker targets**. Each target stores a
+under **Administration → Targets** (choose kind **Docker**; the older
+`/docker-targets` page redirects there). Each target stores a
 non-secret route profile — the same typed schema below — keyed by an
 immutable `targetId` (1–200 chars). Transports reference credential *key
 names* only; the values come from the config's linked **STORED**

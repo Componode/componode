@@ -77,3 +77,7 @@ non-behavioral metadata property. `docs/api.md` must be regenerated via
 `GET /metrics` remains documented as an exception (no `/api/v1` prefix). If
 OpenAPI generation from route schemas is adopted later, this ADR is
 superseded, not silently dropped.
+
+---
+
+**Amended by ADR-139**: the canonical `/hub-targets` operations join the route-contract rules; `/docker-targets*` and `/openshift-targets*` are documented permanent aliases (spec 107).

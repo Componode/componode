@@ -273,7 +273,7 @@ describe("config agent binding (spec 027 US1)", () => {
     expect(unbound.json().code).toBe("TARGET_NOT_FOUND");
 
     // Seed a managed hub target — the same targetId now saves hub-bound.
-    await testDb!.db.insertInto("docker_targets").values({
+    await testDb!.db.insertInto("hub_targets").values({
       id: randomUUID(), targetId: "t1", label: "t1",
       description: null,
       profile: { transport: "socket", path: "/var/run/docker.sock" },

@@ -14,6 +14,12 @@ export const openshiftTargetProfileSchema = z
       .url()
       .refine(isSafeEndpoint, {
         message: "endpoint must be an https:// URL without credentials, query or fragment",
+      })
+      // Spec 107: the generated target form reads title/description from the JSON Schema.
+      .meta({
+        title: "Cluster API address",
+        description:
+          "https only, e.g. https://api.cluster.example.com:6443. The ServiceAccount token and optional CA certificate are stored credentials linked on the importer configuration.",
       }),
   })
   .strict();

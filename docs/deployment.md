@@ -280,8 +280,8 @@ published to the host from the shared namespace.
 
 The OpenShift importer connects over HTTPS only, so the Hub needs no host
 mounts for it — only network reachability to the cluster API. Administrators
-can register cluster API addresses under **Administration → OpenShift
-targets** so importer configurations select a Hub-managed target instead of
+can register cluster API addresses under **Administration → Targets**
+so importer configurations select a Hub-managed target instead of
 typing an address; the ServiceAccount token and CA certificate stay stored
 credentials. See the [OpenShift importer guide](importers/openshift.md#using-a-hub-managed-target-optional).
 Agent-run OpenShift configurations use the Agent's own registry instead: a
@@ -294,8 +294,8 @@ ID. The Hub never stores those addresses. See
 
 The Docker importer can run **in-process on the Hub** (Execution = "Hub
 (in-process)" on the importer config) as an alternative to an Import
-Agent. Hub-managed connection routes live under **Administration → Docker
-targets** — non-secret transport profiles (socket, mTLS TCP, pinned-key
+Agent. Hub-managed connection routes live under **Administration → Targets**
+(kind Docker) — non-secret transport profiles (socket, mTLS TCP, pinned-key
 SSH, named Docker context) whose `*Key` fields reference `STORED`
 credential keys. Agent-local `docker-targets.json` registries are
 unchanged and never synced to the Hub.

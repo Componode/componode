@@ -345,8 +345,17 @@ same fields plus `lifecycle`.
 | GET | `/api/v1/importer-sources/:id/collection-scope` | Rehydrate a collection scope draft from a source's memberships (spec 058) | Authenticated |
 | POST | `/api/v1/importer-sources/:id/retire` | Explicitly retire an importer source | `importer:source:retire` |
 | POST | `/api/v1/importer-sources/:id/reactivate` | Reverse source retirement | `importer:source:reactivate` |
-| GET | `/api/v1/hub-targets` | List Hub-managed targets of every kind (read-only, paginated, spec 104) | `importer:target:read` |
-| GET | `/api/v1/openshift-targets` | List Hub-managed OpenShift targets (paginated, spec 104) | `importer:target:read` |
+| GET | `/api/v1/hub-targets` | List Hub-managed targets of every kind (paginated) | `importer:target:read` |
+| POST | `/api/v1/hub-targets` | Create a Hub-managed target of any registered kind | `importer:target:create` |
+| GET | `/api/v1/hub-targets/kinds` | List registered Hub target kinds with their capabilities and profile schema | `importer:target:read` |
+| POST | `/api/v1/hub-targets/probe` | Probe a prospective target profile without persisting anything | `importer:target:test` |
+| GET | `/api/v1/hub-targets/:id` | Get a target of any kind and how many importer configs use it | `importer:target:read` |
+| PATCH | `/api/v1/hub-targets/:id` | Edit a target's label or description (route fields are immutable) | `importer:target:update` |
+| DELETE | `/api/v1/hub-targets/:id` | Delete a target that no importer config references | `importer:target:delete` |
+| POST | `/api/v1/hub-targets/:id/enable` | Enable a target | `importer:target:update` |
+| POST | `/api/v1/hub-targets/:id/disable` | Disable a target (cancels active Hub runs that use it) | `importer:target:update` |
+| POST | `/api/v1/hub-targets/:id/test` | Test a target's connectivity | `importer:target:test` |
+| GET | `/api/v1/openshift-targets` | List Hub-managed OpenShift targets (paginated; permanent alias of `/hub-targets` for OPENSHIFT) | `importer:target:read` |
 | POST | `/api/v1/openshift-targets` | Create an OpenShift target | `importer:target:create` |
 | GET | `/api/v1/openshift-targets/:id` | Get an OpenShift target and how many importer configs use it | `importer:target:read` |
 | PATCH | `/api/v1/openshift-targets/:id` | Update an OpenShift target's display metadata | `importer:target:update` |
@@ -354,7 +363,7 @@ same fields plus `lifecycle`.
 | POST | `/api/v1/openshift-targets/:id/enable` | Re-enable an OpenShift target | `importer:target:update` |
 | POST | `/api/v1/openshift-targets/:id/disable` | Disable an OpenShift target and request cancellation of active Hub work | `importer:target:update` |
 | POST | `/api/v1/openshift-targets/:id/test` | Test an OpenShift target (one authenticated GET /version, no inventory) | `importer:target:test` |
-| GET | `/api/v1/docker-targets` | List Hub-managed Docker targets (paginated, spec 068) | `importer:target:read` |
+| GET | `/api/v1/docker-targets` | List Hub-managed Docker targets (paginated, spec 068) (permanent alias of `/hub-targets` for DOCKER) | `importer:target:read` |
 | POST | `/api/v1/docker-targets` | Create a Docker target | `importer:target:create` |
 | GET | `/api/v1/docker-targets/:id` | Get a Docker target | `importer:target:read` |
 | PATCH | `/api/v1/docker-targets/:id` | Update a Docker target's display metadata | `importer:target:update` |

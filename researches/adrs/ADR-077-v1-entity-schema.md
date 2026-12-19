@@ -178,3 +178,7 @@ Source→URL Check memberships; existing observation records remain unchanged.
 ---
 
 **Amended by ADR-122 Amendment 2**: `docker_targets` gains `kind` (`DOCKER`|`OPENSHIFT`, default `DOCKER`, CHECK from core `HUB_TARGET_KINDS`) and an index on it (spec 104, migration 041).
+
+---
+
+**Amended by ADR-139**: `docker_targets` is renamed `hub_targets` (migration 042, spec 107).

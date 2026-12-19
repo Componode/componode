@@ -508,7 +508,7 @@ const DOCKER = {
   },
 };
 
-const DOCKER_TARGET = { id: "t1", targetId: "prod", label: "Prod engine", enabled: true, profile: { transport: "socket" } };
+const DOCKER_TARGET = { id: "t1", kind: "DOCKER", targetId: "prod", label: "Prod engine", enabled: true, profile: { transport: "socket" } };
 
 describe("ImporterForm — advanced scope disclosure (spec 063)", () => {
   afterEach(() => {
@@ -518,7 +518,7 @@ describe("ImporterForm — advanced scope disclosure (spec 063)", () => {
   });
 
   it("hides docker advanced keys until expanded; primary fields stay visible", () => {
-    renderForm({ dockerTargets: [DOCKER_TARGET] }, [DOCKER]);
+    renderForm({ targets: [DOCKER_TARGET] }, [DOCKER]);
     pickImporter("Docker");
     expect(document.getElementById("i-scope-componentIdLabel")).toBeNull();
     expect(document.getElementById("i-scope-sourceKey")).toBeNull();
@@ -536,7 +536,7 @@ describe("ImporterForm — advanced scope disclosure (spec 063)", () => {
   it("preserves stored advanced values when editing", () => {
     renderForm(
       {
-        dockerTargets: [DOCKER_TARGET],
+        targets: [DOCKER_TARGET],
         config: {
           id: "c1",
           importerName: "docker",

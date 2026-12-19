@@ -1,6 +1,7 @@
 import { sql, type SelectQueryBuilder } from "kysely";
 import { db } from "../db/connection.js";
 import type { DB } from "../db/types.js";
+import { getHubTargetKindSpecs } from "@componode/core";
 import { isUuid } from "../utils/ids.js";
 import { paginateQuery, paginationMeta, sortTarget, type OrderTarget } from "../utils/pagination.js";
 import type {
@@ -22,7 +23,7 @@ type NameTable =
   | "teams"
   | "line_of_businesses"
   | "import_agents"
-  | "docker_targets";
+  | "hub_targets";
 
 async function fetchNames(
   table: NameTable | "importer_configs" | "credentials",
@@ -56,9 +57,6 @@ async function namesFor(
       return fetchNames("line_of_businesses", ids);
     case "import_agent":
       return fetchNames("import_agents", ids);
-    case "openshift_target": // spec 104: same registry table, kind OPENSHIFT
-    case "docker_target":
-      return fetchNames("docker_targets", ids, "label");
     case "importer_source": {
       const rows = await db
         .selectFrom("importer_sources")
@@ -140,6 +138,11 @@ async function namesFor(
       );
     }
     default:
+      // Spec 107 / ADR-139: every Hub target kind (docker_target,
+      // openshift_target, <kind>_target) shares the hub_targets table.
+      if (getHubTargetKindSpecs().some((k) => k.entityType === entityType)) {
+        return fetchNames("hub_targets", ids, "label");
+      }
       return new Map();
   }
 }

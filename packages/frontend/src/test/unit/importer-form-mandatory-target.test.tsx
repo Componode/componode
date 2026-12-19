@@ -19,6 +19,7 @@ const OPENSHIFT = {
   targetRefKey: "targetId",
   targetKind: "OPENSHIFT",
   targetRefOptional: true,
+  targetAlternativeKey: "endpoint",
   secrets: [{ key: "token", label: "ServiceAccount token", required: true }],
   configSchema: {
     type: "object",
@@ -28,13 +29,13 @@ const OPENSHIFT = {
     },
   },
 };
-const TARGETS = [{ id: "t1", targetId: "prod", label: "Prod cluster", enabled: true, profile: { endpoint: "https://api.prod.example.com:6443" } }];
+const TARGETS = [{ id: "t1", kind: "OPENSHIFT", targetId: "prod", label: "Prod cluster", enabled: true, profile: { endpoint: "https://api.prod.example.com:6443" } }];
 
 const renderForm = (props: Record<string, unknown> = {}) =>
   render(
     <MemoryRouter>
       <TooltipProvider>
-        <ImporterForm manifests={[OPENSHIFT] as never} credentials={[]} agents={[]} openshiftTargets={TARGETS as never} {...props} />
+        <ImporterForm manifests={[OPENSHIFT] as never} credentials={[]} agents={[]} targets={TARGETS as never} {...props} />
       </TooltipProvider>
     </MemoryRouter>,
   );
@@ -51,7 +52,7 @@ describe("ImporterForm — mandatory OpenShift target (spec 105)", () => {
   });
 
   it("tells the user to ask an administrator when no enabled target exists, without a typed-address fallback", () => {
-    renderForm({ requireOpenshiftTarget: true, openshiftTargets: [] });
+    renderForm({ requireOpenshiftTarget: true, targets: [] });
     expect(document.getElementById("i-scope-endpoint")).toBeNull();
     expect(screen.getByTestId("target-policy-note").textContent).toMatch(/none is available yet/);
   });

@@ -16,7 +16,7 @@ vi.mock("../../src/utils/credential-crypto.js", () => ({
 }));
 
 const { profileSecretKeys } = await import(
-  "../../src/services/docker-target-service.js"
+  "../../src/services/hub-target-service.js"
 );
 const {
   createDockerTargetSchema,

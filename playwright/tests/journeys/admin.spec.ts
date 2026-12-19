@@ -26,9 +26,14 @@ test.describe('admin journeys', () => {
 
   test('admin navigates sources, agents, docker targets, activity', async ({ page }) => {
     await loginPage(page, 'ADMIN');
-    for (const route of ['/sources', '/agents', '/docker-targets', '/targets', '/openshift-targets', '/activity', '/sessions', '/credentials', '/settings']) {
+    for (const route of ['/sources', '/agents', '/targets', '/activity', '/sessions', '/credentials', '/settings']) {
       await page.goto(route);
       await expect(page).toHaveURL(new RegExp(route.replace('/', '\\/')));
+    }
+    // Spec 107: the per-kind target paths redirect to the generic Targets page.
+    for (const route of ['/docker-targets', '/openshift-targets']) {
+      await page.goto(route);
+      await expect(page).toHaveURL(/\/targets\?kind=/);
     }
   });
 

@@ -146,3 +146,14 @@ describe("testSecrets with a resolved profile (spec 104)", () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe("manifest target declarations (spec 107, ADR-139)", () => {
+  it("declares the typed alternative to selecting a target", async () => {
+    const { manifest } = await import("../src/manifest.js");
+    expect(manifest.targetRefKey).toBe("targetId");
+    expect(manifest.targetRefOptional).toBe(true);
+    expect(manifest.targetAlternativeKey).toBe("endpoint");
+    // The alternative is a real config field.
+    expect(Object.keys((manifest.configSchema as { shape: Record<string, unknown> }).shape)).toContain(manifest.targetAlternativeKey);
+  });
+});

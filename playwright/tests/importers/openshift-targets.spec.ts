@@ -152,8 +152,10 @@ test.describe.serial('openshift hub targets (spec 104)', () => {
     await page.goto('/targets?kind=OPENSHIFT');
     await expect(page.getByRole('heading', { name: 'Targets' })).toBeVisible();
     await expect(page.getByRole('link', { name: `PW ${tag}` })).toBeVisible();
+    // Spec 107: the per-kind admin path redirects to the generic Targets page.
     await page.goto('/openshift-targets');
-    await expect(page.getByRole('heading', { name: 'OpenShift targets' })).toBeVisible();
+    await expect(page).toHaveURL(/\/targets\?kind=OPENSHIFT/);
+    await expect(page.getByRole('heading', { name: 'Targets' })).toBeVisible();
     await expect(page.getByRole('link', { name: `PW ${tag}` })).toBeVisible();
     await page.getByRole('link', { name: `PW ${tag}` }).click();
     await expect(page.getByText(ENDPOINT)).toBeVisible();

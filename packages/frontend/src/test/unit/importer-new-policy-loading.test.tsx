@@ -13,8 +13,7 @@ vi.mock("@/api/hooks/auth", () => ({ useSession: () => ({ data: { role } }) }));
 vi.mock("@/api/hooks/agents", () => ({ useAllAgents: () => ok([]) }));
 vi.mock("@/api/hooks/credentials", () => ({ useCredentials: () => ok({ credentials: [] }) }));
 vi.mock("@/api/hooks/importers", () => ({ useImporters: () => ok({ importers: [] }) }));
-vi.mock("@/api/hooks/docker-targets", () => ({ useAllDockerTargets: () => ok([]) }));
-vi.mock("@/api/hooks/openshift-targets", () => ({ useAllOpenshiftTargets: () => ok([]) }));
+vi.mock("@/api/hooks/hub-targets", () => ({ useAllHubTargets: () => ok([]) }));
 vi.mock("@/api/hooks/settings", () => ({ useImporterPolicy: (enabled?: boolean) => policyHook(enabled) }));
 vi.mock("@/ux/components/importers/importer-form", () => ({
   ImporterForm: (p: { requireOpenshiftTarget?: boolean }) => <div data-testid="form">{String(p.requireOpenshiftTarget)}</div>,

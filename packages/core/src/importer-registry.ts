@@ -29,7 +29,11 @@ export interface ImporterManifest {
   // Which Hub registry kind the `targetRefKey` selector resolves against
   // (spec 104, ADR-122 Amendment 2). Absent = "DOCKER" (the original and
   // only kind before OpenShift).
-  targetKind?: "DOCKER" | "OPENSHIFT";
+  targetKind?: string;
+  // Name of the typed config-scope field offered as an alternative to
+  // selecting a target (exclusive with `targetRefKey` when
+  // `targetRefOptional`), e.g. OpenShift's `endpoint` (spec 107, ADR-139).
+  targetAlternativeKey?: string;
   // When true the target reference is an optional alternative to a
   // config-carried connection: a missing `scope[targetRefKey]` skips
   // resolution on the Hub and is never required on an Agent (spec 104,

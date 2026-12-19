@@ -570,6 +570,8 @@ amendment lets an OpenShift configuration use it.
 
 **Amended by ADR-138 Amendment 11**: Agent-bound configs may now carry `targetId`, resolved from the Agent-local registry (spec 106).
 
+**Amended by ADR-139**: the importer form's typed-alternative key (`endpoint`) is manifest-declared via `targetAlternativeKey` (spec 107).
+
 
 ## Amendment 10 — Workspace policy: mandatory Hub-managed target (spec 105)
 

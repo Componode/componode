@@ -3778,11 +3778,11 @@ paths:
   /hub-targets:
     get:
       tags: [Importers]
-      summary: List Hub-managed targets of every kind (read-only, paginated, spec 104)
+      summary: List Hub-managed targets of every kind (paginated)
       description: >-
-        Combined view over `/docker-targets` and `/openshift-targets`. Each item
-        carries its `kind`; narrow with `kind`. Management (create, edit, enable,
-        disable, test, delete) stays on the per-kind endpoints.
+        Canonical target API (spec 107, ADR-139). Each item carries its `kind`;
+        narrow with `kind`. `/docker-targets` and `/openshift-targets` are
+        permanent, behavior-identical aliases of this API for one kind.
       x-permission: "importer:target:read"
       parameters:
         - in: query
@@ -3800,8 +3800,8 @@ paths:
           description: Substring match (ILIKE) on `label` and `targetId`.
         - in: query
           name: kind
-          schema: { type: string, enum: [DOCKER, OPENSHIFT] }
-          description: Only targets of this kind.
+          schema: { type: string }
+          description: Only targets of this registered kind (see `GET /hub-targets/kinds`).
         - in: query
           name: sort
           schema: { type: string, enum: [name, targetId, enabled, createdAt, kind], default: name }
@@ -3822,15 +3822,7 @@ paths:
                 properties:
                   data:
                     type: array
-                    items:
-                      oneOf:
-                        - { $ref: "#/components/schemas/DockerTarget" }
-                        - { $ref: "#/components/schemas/OpenshiftTarget" }
-                      discriminator:
-                        propertyName: kind
-                        mapping:
-                          DOCKER: "#/components/schemas/DockerTarget"
-                          OPENSHIFT: "#/components/schemas/OpenshiftTarget"
+                    items: { $ref: "#/components/schemas/HubTarget" }
                   pagination:
                     type: object
                     required: [page, pageSize, total, pageCount, hasNext]
@@ -3843,10 +3835,254 @@ paths:
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
+    post:
+      tags: [Importers]
+      summary: Create a Hub-managed target of any registered kind
+      description: >-
+        The profile is validated by the kind's importer manifest
+        (`targetProfileSchema`). `targetId` is unique across all kinds.
+      x-permission: "importer:target:create"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, targetId, label, profile]
+              additionalProperties: false
+              properties:
+                kind: { type: string, description: A registered kind (see `GET /hub-targets/kinds`) }
+                targetId: { type: string, minLength: 1, maxLength: 200, description: Immutable selector referenced by importer configs }
+                label: { type: string, minLength: 1, maxLength: 100 }
+                description: { type: string, maxLength: 1000 }
+                profile: { type: object, description: Non-secret, kind-specific profile }
+      responses:
+        "201":
+          description: Created target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/HubTarget" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /hub-targets/kinds:
+    get:
+      tags: [Importers]
+      summary: List registered Hub target kinds with their capabilities and profile schema
+      description: >-
+        Drives the generic admin form and kind chooser. `profileSchema` is the
+        JSON Schema of the kind's non-secret profile, taken from its importer
+        manifest.
+      x-permission: "importer:target:read"
+      responses:
+        "200":
+          description: Registered kinds
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [kinds]
+                properties:
+                  kinds:
+                    type: array
+                    items:
+                      type: object
+                      required: [kind, label, importerName, testRequiresConfig, capabilities]
+                      properties:
+                        kind: { type: string }
+                        label: { type: string }
+                        importerName: { type: string }
+                        testRequiresConfig: { type: boolean, description: A persisted-target test needs a selecting importer config }
+                        capabilities:
+                          type: object
+                          properties:
+                            probe: { type: boolean, description: Supports `POST /hub-targets/probe` }
+                        profileSchema: { type: object, nullable: true }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /hub-targets/probe:
+    post:
+      tags: [Importers]
+      summary: Probe a prospective target profile without persisting anything
+      description: >-
+        Stateless pre-persistence connectivity check for kinds with the `probe`
+        capability (Docker today). Secret material comes from inline `secrets`
+        or a STORED `credentialId` (mutually exclusive). Writes no rows and no
+        audit events. Other kinds are refused with `VALIDATION_FAILED`.
+      x-permission: "importer:target:test"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [kind, profile]
+              additionalProperties: false
+              properties:
+                kind: { type: string }
+                profile: { type: object }
+                secrets: { type: object, additionalProperties: { type: string } }
+                credentialId: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Probe result - ok:false carries a sanitized reason
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: { type: boolean }
+                  error: { type: string }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /hub-targets/{id}:
+    get:
+      tags: [Importers]
+      summary: Get a target of any kind and how many importer configs use it
+      x-permission: "importer:target:read"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Target detail
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/HubTarget" }
+                  usage:
+                    type: object
+                    properties:
+                      configCount: { type: integer, minimum: 0 }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Importers]
+      summary: Edit a target's label or description (route fields are immutable)
+      x-permission: "importer:target:update"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                label: { type: string, minLength: 1, maxLength: 100 }
+                description: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        "200":
+          description: Updated target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/HubTarget" }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Importers]
+      summary: Delete a target that no importer config references
+      x-permission: "importer:target:delete"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /hub-targets/{id}/enable:
+    post:
+      tags: [Importers]
+      summary: Enable a target
+      x-permission: "importer:target:update"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Updated target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/HubTarget" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /hub-targets/{id}/disable:
+    post:
+      tags: [Importers]
+      summary: Disable a target (cancels active Hub runs that use it)
+      x-permission: "importer:target:update"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "200":
+          description: Updated target
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  target: { $ref: "#/components/schemas/HubTarget" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /hub-targets/{id}/test:
+    post:
+      tags: [Importers]
+      summary: Test a target's connectivity
+      description: >-
+        Kinds with `testRequiresConfig` need `configId` of a Hub importer config
+        that selects this target (it supplies the credentials); without it the
+        result is `ok:false, error: TARGET_RESOLUTION_FAILED`.
+      x-permission: "importer:target:test"
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                configId: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean }
+                  error: { type: string }
+                  message: { type: string }
+        "400": { $ref: "#/components/responses/ValidationFailed" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
   /openshift-targets:
     get:
       tags: [Importers]
-      summary: List Hub-managed OpenShift targets (paginated, spec 104)
+      summary: List Hub-managed OpenShift targets (paginated; permanent alias of `/hub-targets` for OPENSHIFT)
       x-permission: "importer:target:read"
       parameters:
         - in: query
@@ -4076,7 +4312,7 @@ paths:
   /docker-targets:
     get:
       tags: [Importers]
-      summary: List Hub-managed Docker targets (paginated, spec 068)
+      summary: List Hub-managed Docker targets (paginated, spec 068) (permanent alias of `/hub-targets` for DOCKER)
       x-permission: "importer:target:read"
       parameters:
         - in: query
@@ -7344,6 +7580,22 @@ components:
           type: object
           properties:
             endpoint: { type: string, description: Cluster API address (https only) }
+        enabled: { type: boolean }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    HubTarget:
+      type: object
+      description: >-
+        A Hub-managed target of any registered kind (spec 107). `profile` is the
+        kind's non-secret profile (see `GET /hub-targets/kinds`); secret values
+        are never stored on the target.
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        targetId: { type: string, minLength: 1, maxLength: 200 }
+        label: { type: string }
+        description: { type: string, nullable: true }
+        profile: { type: object }
         enabled: { type: boolean }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }

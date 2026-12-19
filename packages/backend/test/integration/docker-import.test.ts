@@ -13,7 +13,7 @@ import { loginAs, SESSION_COOKIE_NAME, csrfCookie, csrfHeader } from "../helpers
 const dockerManifest = {
   name: "docker", label: "Docker", description: "t", version: "1.0.0",
   implPath: "x", reportsSourceIdentity: true, targetRefKey: "targetId",
-  // Hub-bound docker configs resolve scope.targetId against docker_targets.
+  // Hub-bound docker configs resolve scope.targetId against hub_targets.
   targetProfileSchema: { safeParse: (v: unknown) => ({ success: true, data: v }) },
 };
 
@@ -71,12 +71,12 @@ describe("docker source-scoped reconciliation (spec 046)", () => {
   });
 
   async function createConfig() {
-    await testDb!.db.insertInto("docker_targets").values({
+    await testDb!.db.insertInto("hub_targets").values({
       id: uuidv7(), targetId: `t-${randomSuffix()}`, label: "t",
       description: null, profile: { transport: "socket", path: "/var/run/docker.sock" },
       enabled: true, createdBy: null, updatedBy: null,
     }).onConflict((oc) => oc.column("targetId").doNothing()).execute().catch(() => {});
-    const t = await testDb!.db.selectFrom("docker_targets").select("targetId").where("label", "=", "t").executeTakeFirstOrThrow();
+    const t = await testDb!.db.selectFrom("hub_targets").select("targetId").where("label", "=", "t").executeTakeFirstOrThrow();
     const res = await app.inject({ method: "POST", url: "/api/v1/importer-configs", ...authed({ importerName: "docker", label: "d", scope: { targetId: t.targetId } }) });
     return JSON.parse(res.payload).config;
   }

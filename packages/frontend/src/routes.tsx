@@ -1,4 +1,4 @@
-import { Navigate, useLocation, type RouteObject } from "react-router-dom";
+import { Navigate, useLocation, useParams, type RouteObject } from "react-router-dom";
 import { AuthGuard } from "@/ux/lib/auth-guard";
 import { NotFoundState } from "@/ux/components/patterns/states";
 import { PageContainer } from "@/ux/components/patterns/page-header";
@@ -54,13 +54,9 @@ import { UxAgentsPage } from "@/ux/app/agents/index";
 import { UxAgentDetailPage } from "@/ux/app/agents/$id";
 import { UxSourcesPage } from "@/ux/app/sources/index";
 import { UxSourceDetailPage } from "@/ux/app/sources/$id";
-import { UxDockerTargetsPage } from "@/ux/app/docker-targets";
-import { UxDockerTargetNewPage } from "@/ux/app/docker-targets/new";
-import { UxDockerTargetDetailPage } from "@/ux/app/docker-targets/$id";
-import { UxOpenshiftTargetsPage } from "@/ux/app/openshift-targets";
 import { UxTargetsPage } from "@/ux/app/targets";
-import { UxOpenshiftTargetNewPage } from "@/ux/app/openshift-targets/new";
-import { UxOpenshiftTargetDetailPage } from "@/ux/app/openshift-targets/$id";
+import { UxTargetNewPage } from "@/ux/app/targets/new";
+import { UxTargetDetailPage } from "@/ux/app/targets/$id";
 
 // Auth pages render outside the shell (no sidebar/top bar/palette).
 const authed = (element: React.ReactNode, requiredRole?: string) => (
@@ -71,6 +67,12 @@ const authed = (element: React.ReactNode, requiredRole?: string) => (
 function UxRedirect() {
   const { pathname, search } = useLocation();
   return <Navigate to={`${pathname.replace(/^\/ux/, "") || "/"}${search}`} replace />;
+}
+
+/** Spec 107: `/docker-targets/:id` and `/openshift-targets/:id` land on the generic detail page. */
+function TargetRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/targets/${id ?? ""}`} replace />;
 }
 
 export const routes: RouteObject[] = [
@@ -117,12 +119,15 @@ export const routes: RouteObject[] = [
       { path: "credentials/:id", element: authed(<UxCredentialDetailPage />, "ADMIN") },
       { path: "credentials/:id/edit", element: authed(<UxCredentialEditPage />, "ADMIN") },
       { path: "targets", element: authed(<UxTargetsPage />, "ADMIN") },
-      { path: "docker-targets", element: authed(<UxDockerTargetsPage />, "ADMIN") },
-      { path: "docker-targets/new", element: authed(<UxDockerTargetNewPage />, "ADMIN") },
-      { path: "docker-targets/:id", element: authed(<UxDockerTargetDetailPage />, "ADMIN") },
-      { path: "openshift-targets", element: authed(<UxOpenshiftTargetsPage />, "ADMIN") },
-      { path: "openshift-targets/new", element: authed(<UxOpenshiftTargetNewPage />, "ADMIN") },
-      { path: "openshift-targets/:id", element: authed(<UxOpenshiftTargetDetailPage />, "ADMIN") },
+      { path: "targets/new", element: authed(<UxTargetNewPage />, "ADMIN") },
+      { path: "targets/:id", element: authed(<UxTargetDetailPage />, "ADMIN") },
+      // Spec 107 / ADR-139: the per-kind admin paths are permanent redirects to the generic pages.
+      { path: "docker-targets", element: <Navigate to="/targets?kind=DOCKER" replace /> },
+      { path: "docker-targets/new", element: <Navigate to="/targets/new?kind=DOCKER" replace /> },
+      { path: "docker-targets/:id", element: <TargetRedirect /> },
+      { path: "openshift-targets", element: <Navigate to="/targets?kind=OPENSHIFT" replace /> },
+      { path: "openshift-targets/new", element: <Navigate to="/targets/new?kind=OPENSHIFT" replace /> },
+      { path: "openshift-targets/:id", element: <TargetRedirect /> },
       { path: "teams", element: authed(<UxTeamsPage />) },
       { path: "teams/:slug", element: authed(<UxTeamDetailPage />) },
       { path: "lobs", element: authed(<UxLobsPage />) },

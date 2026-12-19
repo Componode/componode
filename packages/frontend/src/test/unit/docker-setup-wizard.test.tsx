@@ -10,9 +10,9 @@ const createConfigMutate = vi.fn();
 const navigateMock = vi.fn();
 let credentialsList: unknown[] = [];
 
-vi.mock("@/api/hooks/docker-targets", () => ({
-  useProbeDockerTarget: () => ({ mutateAsync: probeMutate, isPending: false }),
-  useCreateDockerTarget: () => ({ mutateAsync: createTargetMutate, isPending: false }),
+vi.mock("@/api/hooks/hub-targets", () => ({
+  useProbeHubTarget: () => ({ mutateAsync: probeMutate, isPending: false }),
+  useCreateHubTarget: () => ({ mutateAsync: createTargetMutate, isPending: false }),
 }));
 vi.mock("@/api/hooks/credentials", () => ({
   useCredentials: () => ({ data: { credentials: credentialsList }, isPending: false }),
@@ -76,10 +76,10 @@ describe("DockerSetupWizard (spec 063)", () => {
     // Verify & create step.
     fireEvent.click(screen.getByRole("button", { name: /verify & create/i }));
     await waitFor(() => expect(probeMutate).toHaveBeenCalled());
-    expect(probeMutate).toHaveBeenCalledWith({ profile: { transport: "socket", path: "/var/run/docker.sock" } });
+    expect(probeMutate).toHaveBeenCalledWith({ kind: "DOCKER", profile: { transport: "socket", path: "/var/run/docker.sock" } });
     await waitFor(() => expect(createConfigMutate).toHaveBeenCalled());
     expect(createTargetMutate).toHaveBeenCalledWith(
-      expect.objectContaining({ targetId: "prod-docker", profile: { transport: "socket", path: "/var/run/docker.sock" } }),
+      expect.objectContaining({ kind: "DOCKER", targetId: "prod-docker", profile: { transport: "socket", path: "/var/run/docker.sock" } }),
     );
     expect(createCredMutate).not.toHaveBeenCalled();
     expect(createConfigMutate).toHaveBeenCalledWith(
@@ -131,6 +131,7 @@ describe("DockerSetupWizard (spec 063)", () => {
     fireEvent.click(screen.getByRole("button", { name: /verify & create/i }));
     await waitFor(() => expect(probeMutate).toHaveBeenCalled());
     expect(probeMutate).toHaveBeenCalledWith({
+      kind: "DOCKER",
       profile: {
         transport: "tcp",
         host: "engine.example.com",

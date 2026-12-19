@@ -36,7 +36,7 @@ import {
   type Keyring,
 } from "../utils/credential-crypto.js";
 import { getImporter, getManifest } from "./importer-registry.js";
-import { resolveHubTargetProfile } from "./docker-target-service.js";
+import { resolveHubTargetProfile } from "./hub-target-service.js";
 import { assertSecretCoverage } from "../utils/secret-resolver.js";
 import { logger as appLogger } from "../plugins/logging.js";
 import type { AgentSessionService } from "./agent-session-service.js";
@@ -513,7 +513,7 @@ export async function testCredential(
       if (typeof targetId !== "string" || !targetId) {
         throw codedError(400, "TARGET_RESOLUTION_FAILED", `scope key "${testManifest.targetRefKey}" must carry a targetId`);
       }
-      resolvedTarget = (await resolveHubTargetProfile(targetId, undefined, manifestTargetKind(testManifest))).profile;
+      resolvedTarget = (await resolveHubTargetProfile(manifestTargetKind(testManifest), targetId)).profile;
     }
   }
   const result = await importer.testSecrets(secrets, input.scope, resolvedTarget);

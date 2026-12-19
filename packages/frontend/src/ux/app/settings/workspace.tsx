@@ -6,7 +6,7 @@ import { ErrorState } from "@/ux/components/patterns/states";
 import { Skeleton } from "@/ux/components/ui/skeleton";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/ux/components/ui/select";
 import { Switch } from "@/ux/components/ui/switch";
-import { useAllOpenshiftTargets } from "@/api/hooks/openshift-targets";
+import { useAllHubTargets } from "@/api/hooks/hub-targets";
 import { useImporterPolicy, useSettings, useUpdateSettings } from "@/api/hooks/settings";
 import { ux } from "@/ux/lib/paths";
 import { errorMessage } from "@/ux/lib/api-state";
@@ -16,7 +16,7 @@ export function UxSettingsWorkspacePage() {
   const settings = useSettings();
   const update = useUpdateSettings();
   const policy = useImporterPolicy();
-  const openshiftTargets = useAllOpenshiftTargets();
+  const openshiftTargets = useAllHubTargets({ kind: "OPENSHIFT" });
 
   if (settings.isPending) {
     return <Skeleton className="h-48 w-full" />;

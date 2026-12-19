@@ -351,7 +351,7 @@ PostgreSQL holds **45 tables** (see `DB` in `packages/backend/src/db/types.ts`):
 | `component_exposes` | `JunctionRow` |
 | `component_edge_suppressions` | `ComponentEdgeSuppressionRow` |
 | `importer_configs` | `ImporterConfigRow` |
-| `docker_targets` | `DockerTargetRow` |
+| `hub_targets` | `HubTargetRow` |
 | `importer_config_credentials` | `ImporterConfigCredentialRow` |
 | `credentials` | `CredentialRow` |
 | `import_agents` | `ImportAgentRow` |

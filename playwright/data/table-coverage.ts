@@ -34,7 +34,7 @@ export const TABLE_COVERAGE: Record<string, { source: CoverageSource; note: stri
   source_component_memberships: { source: 'runtime', note: 'reconciliation' },
   source_instance_memberships: { source: 'runtime', note: 'reconciliation' },
   source_url_check_memberships: { source: 'runtime', note: 'managed-check ownership (spec 058)' },
-  docker_targets: { source: 'flow', note: 'admin target API' },
+  hub_targets: { source: 'flow', note: 'admin target API' },
   entity_changes: { source: 'runtime', note: 'audit of mutations' },
   edge_changes: { source: 'runtime', note: 'audit of edge mutations' },
   edge_suggestions: { source: 'flow', note: 'suggestion rescan + decisions (+ bulk boundary rows)' },

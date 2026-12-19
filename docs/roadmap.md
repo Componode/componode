@@ -718,6 +718,26 @@ file tracks shipped and upcoming work — update it when a spec completes.
   alters a prior record. Core gains an offline summarizer, nullable trust, and
   report-only `CERTIFICATE` assets.
 
+- `107-hub-target-consolidation` — the Hub-managed target registry is
+  kind-generic (ADR-139, amends ADR-122 A2, ADR-104, ADR-077, ADR-138 A9). A
+  core kind registry (`registerHubTargetKind`) drives the stored-kind check, the
+  API, the admin UI and the importer form, so a new kind (Proxmox, VMware, …) is
+  a registry entry, an importer manifest and a CHECK-widening migration, with an
+  "Adding a target kind" guide in `docs/importer-development.md`. The canonical
+  `/api/v1/hub-targets` API (create with `kind`, read, edit, enable, disable,
+  test, delete, probe for kinds with the capability, and `GET /hub-targets/kinds`)
+  serves every kind; `/docker-targets*` and `/openshift-targets*` remain
+  permanent, behavior-identical aliases. Migration 042 renames `docker_targets`
+  to `hub_targets` (reversible; existing audit entity types are unchanged).
+  The admin UI is one set of Targets pages with a kind chooser and a form
+  generated from the manifest's profile schema (Docker keeps a transport
+  override); the old per-kind page paths redirect. One generic save-time check
+  replaces the two per-kind assertions, the per-kind service facades are gone,
+  and the OpenShift manifest declares `targetAlternativeKey: "endpoint"` so the
+  importer form has no per-importer branches. A test-only fixture kind proves
+  the whole lifecycle with no other code. No new permission or wire-protocol
+  change.
+
 - `106-openshift-agent-local-targets` — Agent-run OpenShift configurations can
   select a registered target too (ADR-138 Amendment 11, ADR-116 Amendment 10).
   An Import Agent resolves `scope.targetId` from its own read-only
@@ -811,14 +831,6 @@ Next steps, in order (full gap entries in
    login. Cohesive grouped spec; needs an ADR for 2FA.
 2. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
-
-3. **Hub target consolidation** (to be grilled, then specified, now that the
-   OpenShift specs are finished): fold the per-kind near-duplicate layers left
-   by spec 104 — routes, core schemas, frontend hooks/pages/forms, the Docker
-   facade's argument order and the importer form's per-kind branches — behind
-   a kind-parameterised surface without breaking `/docker-targets` or
-   `/openshift-targets`. Inventory and open questions:
-   `researches/hub-target-consolidation_research.md`.
 
 Further deferred entries — kept here as the standing reference so
 future planning/discussion can surface them directly:
