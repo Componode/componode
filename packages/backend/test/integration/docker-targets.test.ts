@@ -201,7 +201,7 @@ describe("docker target probe API (spec 063)", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true });
     expect(spy).toHaveBeenCalledWith({}, {}, expect.objectContaining({ transport: "socket" }));
-    expect(await testDb!.db.selectFrom("docker_targets").selectAll().execute()).toHaveLength(0);
+    expect(await testDb!.db.selectFrom("hub_targets").selectAll().execute()).toHaveLength(0);
     expect(await testDb!.db.selectFrom("credentials").selectAll().execute()).toHaveLength(0);
     expect(await testDb!.db.selectFrom("importer_configs").selectAll().execute()).toHaveLength(0);
     const audits = await testDb!.db.selectFrom("entity_changes").selectAll().where("entityType", "=", "docker_target").execute();

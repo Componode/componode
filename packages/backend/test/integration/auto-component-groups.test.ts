@@ -13,8 +13,8 @@ vi.mock("../../src/services/importer-registry.js", async () => {
 
 // Hub docker runs must resolve a managed target before dispatch (spec 063);
 // these tests exercise grouping, not target resolution.
-vi.mock("../../src/services/docker-target-service.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../src/services/docker-target-service.js")>();
+vi.mock("../../src/services/hub-target-service.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../src/services/hub-target-service.js")>();
   return {
     ...actual,
     resolveHubTargetProfile: vi.fn(async () => ({ profile: {} })),
@@ -117,7 +117,7 @@ describe("source-scoped auto ComponentGroups (spec 067)", () => {
   });
 
   // Direct insert — importerName "docker" would otherwise require a managed
-  // target (assertHubDockerConfig) which this spec does not exercise.
+  // target (assertHubTargetConfig) which this spec does not exercise.
   async function createConfig(scope: Record<string, unknown> = {}): Promise<string> {
     const { db } = await import("../../src/db/connection.js");
     const id = uuidv7();

@@ -282,3 +282,56 @@ Manifests declaring `targetRefKey` name the config-scope key carrying a
 `${SECRETS_DIR}/{importerName}-targets.json` and the importer reads the
 resolved non-secret profile via `context.resolveTarget(targetId)` (in-process
 runs get a throwing stub).
+
+## Adding a target kind (spec 107, ADR-139)
+
+A **target kind** is a family of Hub-managed access routes — Docker, OpenShift,
+and later Proxmox, VMware, and so on. Administrators register targets of a kind
+once; importer configurations of the owning importer then select one by
+`targetId`. Everything generic — the `/api/v1/hub-targets` API, the Targets
+admin pages, the create form, the save-time credential check, audit, list
+filters and the importer form's picker — works for a new kind without edits. A
+new kind needs exactly four things:
+
+1. **Importer manifest declarations** (in the importer package, `manifest.ts`):
+
+   ```ts
+   targetRefKey: "targetId",                 // config-scope key carrying the selector
+   targetKind: "PROXMOX",                    // the registry kind it resolves against
+   targetProfileSchema: proxmoxTargetProfileSchema, // strict Zod schema of the non-secret route
+   // Only when a typed connection field is an alternative to selecting a
+   // target (exclusive with targetRefKey; requires targetRefOptional: true):
+   targetRefOptional: true,
+   targetAlternativeKey: "endpoint",
+   ```
+
+   The profile schema holds the route only: key *names* for credentials
+   (`caCertKey`, `tokenKey`, … ending in `Key`) but never secret values. Give
+   each field a `.meta({ title, description })` — the admin form is generated
+   from the schema's JSON Schema, so those become the field label and help
+   text. Required secrets declared in the manifest's `secrets` list are enforced
+   at save time together with the profile's `*Key` references.
+2. **A registry entry** in `packages/core/src/constants/hub-target-kind.ts`
+   (`registerHubTargetKind({ kind, label, importerName, entityType, testRequiresConfig, capabilities })`).
+   `entityType` is `<kind lowercased>_target` (audit rows). `testRequiresConfig`
+   is true when a connectivity test needs credentials that only an importer
+   configuration supplies. `capabilities.probe` enables `POST /hub-targets/probe`
+   for a stateless pre-save check. Add the kind to `HUB_TARGET_KINDS`.
+3. **One migration** that widens the stored kind check: drop and recreate
+   `hub_targets_kind_check` from `HUB_TARGET_KINDS` (see migrations 041/042 for
+   the pattern). There are no native enums (ADR-078).
+4. **Tests.** The pattern lives in
+   `packages/backend/test/integration/hub-targets-fixture-kind.test.ts` (a
+   test-only kind driven through `/hub-targets`: create, list, edit, disable,
+   enable, test, delete, audit, save-time check) and
+   `packages/frontend/src/test/unit/hub-targets-pages.test.tsx` (kind chooser
+   and generated form). Copy them for the new kind. Also update the importer's
+   user guide, and run `pnpm --filter @componode/backend docs:importers` and
+   `docs:api`.
+
+If a kind's profile cannot be rendered from its JSON Schema (for example a
+transport-discriminated union such as Docker's), register a form override in
+`packages/frontend/src/ux/components/admin/target-form-overrides.tsx`; unions
+without an override fall back to a JSON editor. Per-kind URL aliases
+(`/docker-targets`, `/openshift-targets`) exist only for the built-in kinds;
+new kinds are reached through `/hub-targets` and `/targets`.

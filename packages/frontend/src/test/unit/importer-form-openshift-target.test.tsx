@@ -20,6 +20,7 @@ const OPENSHIFT = {
   targetRefKey: "targetId",
   targetKind: "OPENSHIFT",
   targetRefOptional: true,
+  targetAlternativeKey: "endpoint",
   secrets: [{ key: "token", label: "ServiceAccount token", required: true }],
   configSchema: {
     type: "object",
@@ -31,8 +32,8 @@ const OPENSHIFT = {
 };
 
 const TARGETS = [
-  { id: "t1", targetId: "prod", label: "Prod cluster", enabled: true, profile: { endpoint: "https://api.prod.example.com:6443" } },
-  { id: "t2", targetId: "old", label: "Retired cluster", enabled: false, profile: { endpoint: "https://api.old.example.com:6443" } },
+  { id: "t1", kind: "OPENSHIFT", targetId: "prod", label: "Prod cluster", enabled: true, profile: { endpoint: "https://api.prod.example.com:6443" } },
+  { id: "t2", kind: "OPENSHIFT", targetId: "old", label: "Retired cluster", enabled: false, profile: { endpoint: "https://api.old.example.com:6443" } },
 ];
 
 const renderForm = (props: Record<string, unknown> = {}) =>
@@ -43,7 +44,7 @@ const renderForm = (props: Record<string, unknown> = {}) =>
           manifests={[OPENSHIFT] as never}
           credentials={[]}
           agents={[]}
-          openshiftTargets={TARGETS as never}
+          targets={TARGETS as never}
           {...props}
         />
       </TooltipProvider>
@@ -73,7 +74,7 @@ describe("ImporterForm — OpenShift Hub target (spec 104)", () => {
   });
 
   it("falls back to the typed address with guidance when no target is available", () => {
-    renderForm({ openshiftTargets: [] });
+    renderForm({ targets: [] });
     expect(document.getElementById("i-target")).toBeNull();
     expect(document.getElementById("i-scope-endpoint")).toBeTruthy();
     expect(document.getElementById("i-scope-targetId")).toBeNull();
@@ -88,7 +89,7 @@ describe("ImporterForm — OpenShift Hub target (spec 104)", () => {
   });
 
   it("requires the address in address mode and sends exactly one connection source", () => {
-    renderForm({ openshiftTargets: [] });
+    renderForm({ targets: [] });
     fireEvent.change(document.getElementById("i-label")!, { target: { value: "cfg" } });
     fireEvent.click(screen.getByRole("button", { name: /create importer/i }));
     expect(createMutate).not.toHaveBeenCalled();
@@ -152,5 +153,60 @@ describe("ImporterForm — OpenShift Agent registry target (spec 106)", () => {
     expect(screen.getByText(/Agent target ID is required/i)).toBeTruthy();
     fireEvent.change(input, { target: { value: "x".repeat(201) } });
     expect(input.getAttribute("maxlength")).toBe("200");
+  });
+});
+
+
+// Spec 107 / ADR-139: the typed alternative is manifest-declared, not hardcoded per importer.
+const FIXTURE = {
+  name: "fixture-hypervisor",
+  label: "Fixture hypervisor",
+  description: "Test-only importer",
+  targetRefKey: "targetId",
+  targetKind: "TEST_FIXTURE",
+  targetRefOptional: true,
+  targetAlternativeKey: "host",
+  secrets: [{ key: "apiToken", label: "API token", required: true }],
+  configSchema: {
+    type: "object",
+    properties: {
+      host: { type: "string", description: "Hypervisor host" },
+      targetId: { type: "string", minLength: 1 },
+    },
+  },
+};
+
+describe("ImporterForm — manifest-declared target alternative (spec 107)", () => {
+  afterEach(() => {
+    cleanup();
+    createMutate.mockClear();
+  });
+  const renderFixture = (manifest: Record<string, unknown>, targets: unknown[] = []) =>
+    render(
+      <MemoryRouter>
+        <TooltipProvider>
+          <ImporterForm manifests={[manifest] as never} credentials={[]} agents={[]} targets={targets as never} />
+        </TooltipProvider>
+      </MemoryRouter>,
+    );
+
+  it("offers the manifest's alternative field for a kind unknown to the form", () => {
+    renderFixture(FIXTURE);
+    // No targets -> the typed alternative (`host`) is shown, `targetId` hidden.
+    expect(document.getElementById("i-scope-host")).toBeTruthy();
+    expect(document.getElementById("i-scope-targetId")).toBeNull();
+  });
+
+  it("lists targets of the manifest's kind and hides the alternative field", () => {
+    renderFixture(FIXTURE, [{ id: "f1", kind: "TEST_FIXTURE", targetId: "hv1", label: "Hypervisor 1", enabled: true, profile: { host: "pve" } }]);
+    expect(document.getElementById("i-target")).toBeTruthy();
+    expect(document.getElementById("i-scope-host")).toBeNull();
+  });
+
+  it("offers no alternative when the manifest declares none", () => {
+    renderFixture({ ...FIXTURE, targetAlternativeKey: undefined });
+    expect(document.getElementById("i-connection")).toBeTruthy();
+    // Without a declared alternative nothing is hidden by it: the host field stays an ordinary scope field.
+    expect(document.getElementById("i-scope-host")).toBeTruthy();
   });
 });

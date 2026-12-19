@@ -293,10 +293,10 @@ export interface ImportRunRow {
   createdAt: Generated<string>;
 }
 
-export interface DockerTargetRow {
+export interface HubTargetRow {
   id: string;
-  /** Spec 104: registry discriminator (HUB_TARGET_KINDS); defaults to DOCKER. */
-  kind: Generated<"DOCKER" | "OPENSHIFT">;
+  /** Registry discriminator (core kind registry; CHECK from HUB_TARGET_KINDS); defaults to DOCKER. */
+  kind: Generated<string>;
   targetId: string;
   label: string;
   description: string | null;
@@ -568,7 +568,7 @@ export interface DB {
   component_exposes: JunctionRow;
   component_edge_suppressions: ComponentEdgeSuppressionRow;
   importer_configs: ImporterConfigRow;
-  docker_targets: DockerTargetRow;
+  hub_targets: HubTargetRow;
   importer_config_credentials: ImporterConfigCredentialRow;
   credentials: CredentialRow;
   import_agents: ImportAgentRow;

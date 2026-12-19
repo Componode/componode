@@ -83,7 +83,9 @@ export interface ImporterManifest {
   requiresAgent?: boolean;
   targetRefKey?: string;
   /** Spec 104: registry kind `targetRefKey` resolves against (default DOCKER). */
-  targetKind?: "DOCKER" | "OPENSHIFT";
+  targetKind?: string;
+  /** Spec 107 / ADR-139: typed scope field offered instead of selecting a target (e.g. OpenShift `endpoint`). */
+  targetAlternativeKey?: string;
   /** Spec 104: the target reference is an optional alternative to a typed connection. */
   targetRefOptional?: boolean;
   /** Spec 076 / ADR-133 — scope key that opts the importer into declared edges. */
@@ -691,6 +693,46 @@ export interface SourceMembershipsResponse {
 }
 
 export type DockerTransportProfile = Record<string, unknown>;
+
+/** Spec 107: a Hub-managed target of any registered kind (profile is kind-specific, non-secret). */
+export interface HubTarget {
+  id: string;
+  kind: string;
+  targetId: string;
+  label: string;
+  description: string | null;
+  profile: Record<string, unknown>;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** `GET /hub-targets/kinds` entry (spec 107). */
+export interface HubTargetKindInfo {
+  kind: string;
+  label: string;
+  importerName: string;
+  testRequiresConfig: boolean;
+  capabilities: { probe: boolean };
+  profileSchema: JsonSchemaObject | null;
+}
+
+export interface JsonSchemaObject {
+  type?: string;
+  title?: string;
+  description?: string;
+  properties?: Record<string, JsonSchemaObject>;
+  required?: string[];
+  enum?: unknown[];
+  format?: string;
+  minLength?: number;
+  maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  default?: unknown;
+  anyOf?: JsonSchemaObject[];
+  oneOf?: JsonSchemaObject[];
+}
 
 export interface OpenshiftTarget {
   id: string;

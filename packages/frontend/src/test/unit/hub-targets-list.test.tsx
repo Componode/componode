@@ -7,7 +7,16 @@ import { TooltipProvider } from "@/ux/components/ui/tooltip";
 const useHubTargets = vi.fn();
 vi.mock("@/api/hooks/hub-targets", async (orig) => {
   const actual = await orig<typeof import("@/api/hooks/hub-targets")>();
-  return { ...actual, useHubTargets: (...a: unknown[]) => useHubTargets(...a) };
+  return {
+    ...actual,
+    useHubTargets: (...a: unknown[]) => useHubTargets(...a),
+    useHubTargetKinds: () => ({
+      data: [
+        { kind: "DOCKER", label: "Docker", importerName: "docker", testRequiresConfig: false, capabilities: { probe: true }, profileSchema: null },
+        { kind: "OPENSHIFT", label: "OpenShift", importerName: "openshift", testRequiresConfig: true, capabilities: { probe: false }, profileSchema: null },
+      ],
+    }),
+  };
 });
 
 const base = { description: null, enabled: true, createdAt: "2026-12-18T00:00:00Z", updatedAt: "2026-12-18T00:00:00Z" };
@@ -22,7 +31,7 @@ afterEach(() => {
 });
 
 describe("combined targets list", () => {
-  it("shows both kinds with their route and links to the per-kind detail pages", async () => {
+  it("shows both kinds with their route and links to the generic detail page", async () => {
     useHubTargets.mockReturnValue({
       isPending: false,
       error: null,
@@ -34,9 +43,8 @@ describe("combined targets list", () => {
         <TooltipProvider><UxTargetsPage /></TooltipProvider>
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: "All" }).getAttribute("aria-current")).toBe("page");
-    expect(screen.getByText("Local docker").closest("a")?.getAttribute("href")).toContain("/docker-targets/d1");
-    expect(screen.getByText("Prod cluster").closest("a")?.getAttribute("href")).toContain("/openshift-targets/o1");
+    expect(screen.getByText("Local docker").closest("a")?.getAttribute("href")).toContain("/targets/d1");
+    expect(screen.getByText("Prod cluster").closest("a")?.getAttribute("href")).toContain("/targets/o1");
     expect(screen.getByText("https://api.prod.example.com:6443")).toBeTruthy();
     expect(screen.getByText("socket")).toBeTruthy();
     expect(screen.getByText("Disabled")).toBeTruthy();

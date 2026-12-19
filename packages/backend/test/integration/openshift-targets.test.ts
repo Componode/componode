@@ -65,7 +65,7 @@ describe("openshift target management API (spec 104)", () => {
     const res = await create({ profile });
     expect(res.statusCode).toBe(400);
     expect(res.json().code).toBe("VALIDATION_FAILED");
-    const rows = await testDb!.db.selectFrom("docker_targets").selectAll().execute();
+    const rows = await testDb!.db.selectFrom("hub_targets").selectAll().execute();
     expect(rows).toHaveLength(0);
   });
 

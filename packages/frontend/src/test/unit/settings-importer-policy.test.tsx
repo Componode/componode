@@ -6,7 +6,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const mutate = vi.fn();
 let policy = { requireOpenshiftTarget: true, nonCompliantConfigCount: 2 };
 let targets: { enabled: boolean }[] = [{ enabled: true }];
-vi.mock("@/api/hooks/openshift-targets", () => ({ useAllOpenshiftTargets: () => ({ data: targets }) }));
+vi.mock("@/api/hooks/hub-targets", () => ({ useAllHubTargets: () => ({ data: targets }) }));
 vi.mock("@/api/hooks/settings", () => ({
   useSettings: () => ({
     isPending: false,

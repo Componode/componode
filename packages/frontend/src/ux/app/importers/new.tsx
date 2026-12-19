@@ -1,8 +1,7 @@
 import { useAllAgents } from "@/api/hooks/agents";
 import { useCredentials } from "@/api/hooks/credentials";
 import { useImporters } from "@/api/hooks/importers";
-import { useAllDockerTargets } from "@/api/hooks/docker-targets";
-import { useAllOpenshiftTargets } from "@/api/hooks/openshift-targets";
+import { useAllHubTargets } from "@/api/hooks/hub-targets";
 import { useImporterPolicy } from "@/api/hooks/settings";
 import { useSession } from "@/api/hooks/auth";
 import { canAccess } from "@/ux/lib/nav";
@@ -16,15 +15,13 @@ export function UxImporterNewPage() {
   const manifests = useImporters();
   const credentials = useCredentials();
   const agents = useAllAgents();
-  const dockerTargets = useAllDockerTargets();
-  // Spec 104: viewers who cannot list targets still get the address option, so a
-  // failed/pending target list never blocks the form.
-  const openshiftTargets = useAllOpenshiftTargets();
+  // Spec 107: one list of every Hub target kind; the form filters by the manifest's kind.
+  const targets = useAllHubTargets();
   const session = useSession();
   // Spec 105: the policy read is admin-only; other roles skip it (no 403 toast).
   const policy = useImporterPolicy(canAccess(session.data?.role ?? "VIEWER", "ADMIN"));
 
-  if (manifests.isPending || credentials.isPending || agents.isPending || dockerTargets.isPending || policy.isLoading) {
+  if (manifests.isPending || credentials.isPending || agents.isPending || targets.isPending || policy.isLoading) {
     return (
       <PageContainer width="narrow">
         <Card className="py-0">
@@ -33,7 +30,7 @@ export function UxImporterNewPage() {
       </PageContainer>
     );
   }
-  const err = manifests.error ?? credentials.error ?? agents.error ?? dockerTargets.error;
+  const err = manifests.error ?? credentials.error ?? agents.error ?? targets.error;
   if (err) {
     return (
       <PageContainer>
@@ -46,8 +43,7 @@ export function UxImporterNewPage() {
       manifests={manifests.data?.importers ?? []}
       credentials={credentials.data?.credentials ?? []}
       agents={agents.data ?? []}
-      dockerTargets={dockerTargets.data ?? []}
-      openshiftTargets={openshiftTargets.data ?? []}
+      targets={targets.data ?? []}
       requireOpenshiftTarget={policy.data?.policy.requireOpenshiftTarget ?? false}
     />
   );

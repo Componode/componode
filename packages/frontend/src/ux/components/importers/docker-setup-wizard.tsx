@@ -4,8 +4,7 @@ import { CheckCircle2Icon, CircleAlertIcon, Loader2Icon } from "lucide-react";
 import { useCredentials } from "@/api/hooks/credentials";
 import { useCreateCredential } from "@/api/hooks/credentials";
 import { useCreateImporterConfig } from "@/api/hooks/importers";
-import { useProbeDockerTarget } from "@/api/hooks/docker-targets";
-import { useCreateDockerTarget } from "@/api/hooks/docker-targets";
+import { useCreateHubTarget, useProbeHubTarget } from "@/api/hooks/hub-targets";
 import { describeApiError, type ApiError } from "@/api/client";
 import type { CredentialListItem } from "@/api/types";
 import {
@@ -59,10 +58,10 @@ interface StepStatus {
 export function DockerSetupWizard() {
   const navigate = useNavigate();
   const credentials = useCredentials();
-  const createTarget = useCreateDockerTarget();
+  const createTarget = useCreateHubTarget();
   const createCredential = useCreateCredential();
   const createConfig = useCreateImporterConfig();
-  const probe = useProbeDockerTarget();
+  const probe = useProbeHubTarget();
 
   const [transport, setTransport] = React.useState<SetupTransport>("socket");
   const [routeFields, setRouteFields] = React.useState<Record<string, string>>({});
@@ -193,10 +192,10 @@ export function DockerSetupWizard() {
         ? Object.fromEntries(providedSecretKeys.map((k) => [k, (secretValues[k] ?? "").trim()]))
         : undefined;
     const probeBody = usingReuse
-      ? { profile, credentialId: reuseCredentialId }
+      ? { kind: "DOCKER", profile, credentialId: reuseCredentialId }
       : secretsPayload
-        ? { profile, secrets: secretsPayload }
-        : { profile };
+        ? { kind: "DOCKER", profile, secrets: secretsPayload }
+        : { kind: "DOCKER", profile };
 
     // 1 — probe (stateless, nothing persisted yet)
     setStepState("Verify connection", "active");
@@ -222,6 +221,7 @@ export function DockerSetupWizard() {
       setStepState("Create Docker target", "active");
       try {
         const t = await createTarget.mutateAsync({
+          kind: "DOCKER",
           targetId: targetId.trim(),
           label: label.trim(),
           description: description.trim() || undefined,
@@ -337,7 +337,7 @@ export function DockerSetupWizard() {
             {profileLocked && (
               <Alert>
                 <AlertDescription>
-                  The Docker target was already created with these connection settings — they are locked. To change engines, delete the target under Administration → Docker targets and start over.
+                  The Docker target was already created with these connection settings — they are locked. To change engines, delete the target under Administration → Targets and start over.
                 </AlertDescription>
               </Alert>
             )}
@@ -474,7 +474,7 @@ export function DockerSetupWizard() {
                 disabled={Boolean(artifacts.targetRowId)}
               />
               {errors.targetId ? <FieldError>{errors.targetId}</FieldError> : artifacts.targetRowId ? (
-                <FieldDescription>This target was already created — its selector is immutable. Delete it under Administration → Docker targets to start over.</FieldDescription>
+                <FieldDescription>This target was already created — its selector is immutable. Delete it under Administration → Targets to start over.</FieldDescription>
               ) : (
                 <FieldDescription>Suggested from your label — editable now, immutable after creation. Changing engines later means a new target.</FieldDescription>
               )}

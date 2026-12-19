@@ -28,15 +28,15 @@ const DOCKER = {
 };
 
 const TARGETS = [
-  { id: "t1", targetId: "prod", label: "Prod engine", enabled: true, profile: { transport: "socket" } },
-  { id: "t2", targetId: "old", label: "Retired engine", enabled: false, profile: { transport: "tcp" } },
+  { id: "t1", kind: "DOCKER", targetId: "prod", label: "Prod engine", enabled: true, profile: { transport: "socket" } },
+  { id: "t2", kind: "DOCKER", targetId: "old", label: "Retired engine", enabled: false, profile: { transport: "tcp" } },
 ];
 
 const renderForm = (props: Record<string, unknown> = {}) =>
   render(
     <MemoryRouter>
       <TooltipProvider>
-        <ImporterForm manifests={[DOCKER] as never} credentials={[]} agents={[]} dockerTargets={TARGETS as never} {...props} />
+        <ImporterForm manifests={[DOCKER] as never} credentials={[]} agents={[]} targets={TARGETS as never} {...props} />
       </TooltipProvider>
     </MemoryRouter>,
   );

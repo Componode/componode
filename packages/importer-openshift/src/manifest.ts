@@ -21,6 +21,8 @@ export const manifest = {
   targetRefKey: "targetId",
   targetKind: "OPENSHIFT" as const,
   targetRefOptional: true,
+  // Spec 107 / ADR-139: the typed alternative to selecting a target (exclusive with `targetId`).
+  targetAlternativeKey: "endpoint",
   targetProfileSchema: openshiftTargetProfileSchema,
   secrets: [
     { key: "token", label: "ServiceAccount token", required: true },
