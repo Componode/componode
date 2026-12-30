@@ -204,6 +204,13 @@ docker compose up -d
 The `app` container applies pending migrations on startup, and the database
 volume preserves all data across upgrades.
 
+Upgrading is also the complete patching story for the runtime inside the
+images: release images are built from digest-pinned base images whose
+currency is tracked daily (Dependabot proposes base-image updates the day a
+new upstream patch tag appears, and the repository treats those updates as
+security-relevant). There is no operator-side base-image maintenance — do
+not rebuild or re-pin the images yourself; pull the current release.
+
 ## Secrets
 
 Never commit `.env` or any file containing `COOKIE_SECRET`,

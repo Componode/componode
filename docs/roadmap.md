@@ -816,6 +816,23 @@ file tracks shipped and upcoming work — update it when a spec completes.
   failed pod, controller or Service read still degrades the whole Project
   without failing the run. No new permission and no backend or frontend change.
 
+- `109-node-base-image-security` — remediation of the critical Node.js
+  runtime CVE-2026-143945 (memory corruption in `JSON.parse()`, pre-auth
+  remotely-triggered crash with demonstrated RCE potential) plus the
+  December 2026 security batches: production images move to digest-pinned
+  `node:26.15.1-alpine` and the playwright mocks image to
+  `node:24.24.0-alpine`. The reporting gaps the incident exposed close
+  inside Dependabot's existing feature set — no new scanning parties:
+  docker entries now cover `/playwright` as well as `/`, run daily instead
+  of weekly, and carry a distinguishing `base-image` label (created in the
+  repo along with the previously-referenced-but-missing `ci` label), with
+  `mcr.microsoft.com/playwright` ignored because it moves in lockstep with
+  `@playwright/test`. AGENTS.md gains the triage rule this incident proved
+  necessary: since the GitHub Advisory Database does not index container
+  image contents, base-image update PRs are the only detection signal this
+  class gets and are security-relevant by default. Dependabot PR #378
+  (which carried the correct production bump undetected as a chore) is
+  absorbed and closed as superseded.
 - `108-vulnerability-remediation` — closes Dependabot alert #69
   (CVE-2026-140097, critical: vite network-exposed dev-server RCE) and
   code-scanning alert #69 (the same vite CVE plus CVE-2026-137201, medium:

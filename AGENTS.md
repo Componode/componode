@@ -249,6 +249,13 @@ constitution.
   check peer compatibility, then merge or adapt. If the complete fix needs a
   major bump, merge the interim security patch and open a follow-up — do not
   dismiss a security alert without a documented reason.
+- Docker base-image update PRs (labeled `base-image`) are security-relevant
+  by default: the GitHub Advisory Database does not index container image
+  contents, so dependabot security alerts can never fire for base images —
+  the version-update PR is the only detection signal this class gets.
+  Triage and merge them promptly; never defer them as routine hygiene. When
+  in doubt about urgency, check the runtime's security-release notes for
+  the delta being proposed (e.g. the Node.js security blog).
 - For transitive vulnerabilities, prefer upgrading the parent package; fall
   back to a `pnpm.overrides` entry and explain it in the PR body.
 - CodeQL and dependency-review findings introduced by a change block that
