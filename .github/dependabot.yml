@@ -36,12 +36,33 @@ updates:
       - "ci"
 
   # Covers both root Dockerfiles (Dockerfile, Dockerfile.agent): keeps the
-  # patch-pinned node:24.x.y-alpine base image tracking the latest Node 24
-  # patch release.
+  # digest-pinned node:26.x.y-alpine production base image tracking the
+  # latest Node 26 patch release. The daily cadence and the base-image
+  # label are deliberate: dependabot cannot carry CVE severity for image
+  # contents (the GitHub Advisory Database does not index them), so the
+  # version-update PR is the only detection signal — triage rule in
+  # AGENTS.md "Dependency & supply chain".
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "daily"
     labels:
       - "dependencies"
+      - "base-image"
+
+  # Covers the playwright Dockerfiles. Dockerfile.mocks tracks the node
+  # 24.x line used by the test mocks. Dockerfile.runner pins
+  # mcr.microsoft.com/playwright in lockstep with @playwright/test in
+  # playwright/package.json — it is ignored here because an independent
+  # image bump would desynchronize the runner image from the test
+  # framework; when the npm entry bumps @playwright/test, the image pin
+  # must be re-synced manually (nothing automates that today).
+  - package-ecosystem: "docker"
+    directory: "/playwright"
+    schedule:
+      interval: "daily"
+    labels:
+      - "dependencies"
+      - "base-image"
+    ignore:
+      - dependency-name: "mcr.microsoft.com/playwright"
