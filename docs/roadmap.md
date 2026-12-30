@@ -833,6 +833,18 @@ file tracks shipped and upcoming work — update it when a spec completes.
   class gets and are security-relevant by default. Dependabot PR #378
   (which carried the correct production bump undetected as a chore) is
   absorbed and closed as superseded.
+- `108-vulnerability-remediation` — closes Dependabot alert #69
+  (CVE-2026-140097, critical: vite network-exposed dev-server RCE) and
+  code-scanning alert #69 (the same vite CVE plus CVE-2026-137201, medium:
+  node-semver ReDoS in range parsing) with two `pnpm.overrides` floor bumps
+  and one lockfile regeneration: `vitepress>vite` `^7.3.6` → `^7.3.8` (the
+  vulnerable 7.3.7 copy only existed because this override pulls vitepress
+  off its vite-5 default) and a new advisory-scoped `semver@>=7.0.0 <7.8.6`
+  → `^7.8.6`. Both vulnerable copies were dev-tooling-only transitive
+  resolutions (the vitepress docs chain and the changesets/typescript-eslint
+  chains); the direct vite 8.4.0 was never inside a vulnerable range. The
+  lockfile diff is limited to the two version bumps and their integrity
+  hashes; zero application-source changes, no endpoint or permission change.
 
 ## Next — post-v1.1
 
