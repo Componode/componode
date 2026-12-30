@@ -1,5 +1,91 @@
 # @componode/agent
 
+## 1.2.0
+
+### Minor Changes
+
+- 60b31e6: Agent-local OpenShift target registry (spec `106-openshift-agent-local-targets`,
+  ADR-138 Amendment 11, ADR-116 Amendment 10):
+
+  - An Agent-run OpenShift importer configuration can select a target ID
+    (`scope.targetId`) instead of typing a cluster address. The Agent resolves it
+    from its own read-only `${SECRETS_DIR}/openshift-targets.json` allowlist
+    (`{ "version": 1, "targets": { "<id>": { "endpoint": "https://…" } } }`); the
+    Hub validates only the ID's shape and never sees the address. An unknown ID or
+    a missing or malformed registry fails the run or credential test with
+    `TARGET_RESOLUTION_FAILED`.
+  - The mandatory-target workspace policy no longer exempts Agent-run
+    configurations: a typed address is refused with `TARGET_REQUIRED`, existing
+    Agent-run typed-address configurations keep running and are flagged and counted
+    with the Hub-run ones, and a Hub/Agent switch carrying a typed address is a new
+    connection.
+  - The OpenShift importer is version 1.8.0, so an Agent built before this change
+    is refused at handshake; upgrade the Agent image. No wire-protocol change, no
+    migration, no new endpoint or permission.
+
+- e617918: New OpenShift importer (spec `097-openshift-importer`, ADR-138):
+
+  - Inventories a Red Hat OpenShift cluster over its read-only REST API using a
+    ServiceAccount token: the Cluster, Projects, Deployments, DeploymentConfigs
+    (flagged deprecated), StatefulSets, DaemonSets, CronJobs, Routes and
+    PersistentVolumeClaim metadata, with one aggregate Instance per workload.
+    Secrets and ConfigMaps are never requested; TLS is always verified (optional
+    private-CA credential), redirects are never followed.
+  - Cluster identity is the ClusterVersion `clusterID` (falling back to
+    `sourceKey`, then the canonical API URL), so changing the endpoint keeps the
+    same Source. A forbidden inventory kind fails the run rather than retiring
+    components; an unserved API group is treated as authoritatively empty.
+  - New `OPENSHIFT` provider (migration 040), `projectInclude`/`projectExclude`
+    globs, `includeSystemProjects`, `environmentLabel`/`environmentMap`, and
+    auto-groups: one source group per cluster and one app group per Project.
+  - New setup guide `docs/importers/openshift.md`, including a minimal list-only
+    ClusterRole.
+
+### Patch Changes
+
+- af9cdf0: Hub-managed OpenShift targets (spec `104-openshift-hub-targets`, ADR-122
+  Amendment 2, ADR-138 Amendment 9):
+
+  - Administrators register OpenShift cluster API addresses under
+    **Administration → OpenShift targets** (`/api/v1/openshift-targets`: list,
+    create, view, edit label/description, enable, disable, test, delete). The
+    Hub-managed registry gains a `kind` discriminator (`docker_targets.kind`,
+    migration 041); Docker targets and their API are unchanged apart from an
+    additive `kind` field.
+  - An OpenShift importer configuration can select a target (`scope.targetId`)
+    instead of carrying an `endpoint`; exactly one of the two is required.
+    Existing configurations keep working with no migration, and Source identity
+    is unchanged when a configuration moves between a typed address and a target.
+  - The importer form gains a Hub-managed target picker; Agent-run OpenShift
+    configurations keep their own endpoint and never use the Hub registry.
+  - Manifest fields `targetKind` and `targetRefOptional` (core); importer-openshift
+    1.7.0.
+
+- Updated dependencies [21ba7da]
+- Updated dependencies [60b31e6]
+- Updated dependencies [af9cdf0]
+- Updated dependencies [e617918]
+- Updated dependencies [816b892]
+- Updated dependencies [1110d6d]
+- Updated dependencies [b4ab696]
+- Updated dependencies [971af8d]
+- Updated dependencies [b8559e9]
+- Updated dependencies [cb86eb5]
+- Updated dependencies [b24e028]
+- Updated dependencies [f985d7e]
+  - @componode/core@1.2.0
+  - @componode/importer-openshift@1.2.0
+  - @componode/importer-docker@1.0.2
+  - @componode/importer-kubernetes@1.1.1
+  - @componode/importer-web-url@1.2.0
+  - @componode/importer-api-url@1.2.0
+  - @componode/importer-alibaba-cloud@1.1.1
+  - @componode/importer-aws@1.1.1
+  - @componode/importer-azure@1.1.1
+  - @componode/importer-github@1.1.1
+  - @componode/importer-mcp-server@1.1.1
+  - @componode/importer-sbom-file@1.0.2
+
 ## 1.1.0
 
 ### Minor Changes
