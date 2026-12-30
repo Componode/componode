@@ -51,12 +51,15 @@ updates:
       - "base-image"
 
   # Covers the playwright Dockerfiles. Dockerfile.mocks tracks the node
-  # 24.x line used by the test mocks. Dockerfile.runner pins
+  # 24.x line used by the test mocks — the deliberate 24/26 divergence
+  # (spec 083) means major-version jumps are ignored here, while 24.x
+  # patch/minor updates still flow. Dockerfile.runner pins
   # mcr.microsoft.com/playwright in lockstep with @playwright/test in
   # playwright/package.json — it is ignored here because an independent
   # image bump would desynchronize the runner image from the test
   # framework; when the npm entry bumps @playwright/test, the image pin
-  # must be re-synced manually (nothing automates that today).
+  # must be re-synced manually (nothing automates that today). Note
+  # dependabot names the dependency "playwright" (no registry prefix).
   - package-ecosystem: "docker"
     directory: "/playwright"
     schedule:
@@ -65,4 +68,7 @@ updates:
       - "dependencies"
       - "base-image"
     ignore:
-      - dependency-name: "mcr.microsoft.com/playwright"
+      - dependency-name: "playwright"
+      - dependency-name: "node"
+        update-types:
+          - "version-update:semver-major"
