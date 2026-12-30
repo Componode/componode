@@ -19,6 +19,7 @@ const ENV_OVERRIDE_NAMES: Record<string, string> = {
 };
 
 let settingsCache: Map<string, unknown> | null = null;
+let settingsGeneration = 0;
 
 function parseEnvValue(key: string, raw: string): unknown {
   if (key === "allowSelfRegistration") {
@@ -33,6 +34,7 @@ function parseEnvValue(key: string, raw: string): unknown {
 
 function clearSettingsCache() {
   settingsCache = null;
+  settingsGeneration += 1;
 }
 
 export async function getSettings() {
@@ -68,18 +70,33 @@ export async function getSetting(key: keyof typeof DEFAULT_SETTINGS): Promise<un
     if (parsed !== undefined) return parsed;
   }
 
-  if (!settingsCache) {
-    settingsCache = new Map();
-    const rows = await db
-      .selectFrom("app_settings")
-      .select(["app_settings.key", "app_settings.value"])
-      .execute();
-    for (const row of rows) {
-      settingsCache.set(row.key, row.value);
-    }
+  const cached = settingsCache;
+  if (cached) {
+    return cached.get(key) ?? DEFAULT_SETTINGS[key];
   }
 
-  return settingsCache.get(key) ?? DEFAULT_SETTINGS[key];
+  // Populate into a local map and publish only when fully loaded, so a
+  // concurrent reader never observes a half-empty cache, and a concurrent
+  // invalidation can never null the reference being filled (previously a
+  // clear landing mid-await crashed the request with a TypeError). The
+  // generation guard blocks a subtler stale-publish: if the cache was
+  // invalidated while this snapshot was loading, the snapshot predates the
+  // latest committed settings and must not become the published cache —
+  // though it remains a valid commit-point read for this request itself.
+  const generation = settingsGeneration;
+  const loaded = new Map<string, unknown>();
+  const rows = await db
+    .selectFrom("app_settings")
+    .select(["app_settings.key", "app_settings.value"])
+    .execute();
+  for (const row of rows) {
+    loaded.set(row.key, row.value);
+  }
+  if (!settingsCache && settingsGeneration === generation) {
+    settingsCache = loaded;
+  }
+
+  return loaded.get(key) ?? DEFAULT_SETTINGS[key];
 }
 
 // Spec 073 / research Q1 — workspace-level BOM freshness threshold held as the
