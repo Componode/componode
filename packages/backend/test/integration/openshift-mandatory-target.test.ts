@@ -299,15 +299,20 @@ describe("mandatory Hub-managed OpenShift target setting (spec 105)", () => {
     // Toggle the setting repeatedly while saves race: every save must either
     // succeed (policy off at its commit point) or be refused with TARGET_REQUIRED,
     // never fail with another error, and every audit row must be coherent.
-    const toggles = Array.from({ length: 6 }, (_, i) => patchSettings({ requireOpenshiftTarget: i % 2 === 0 }));
-    const saves = Array.from({ length: 6 }, () => createConfig({ endpoint: EP }, { credentialIds: [cred] }));
-    const results = await Promise.all([...toggles, ...saves]);
-    for (const r of results.slice(6)) {
-      const body = r.json();
-      expect([201, 400], JSON.stringify(body)).toContain(r.statusCode);
-      if (r.statusCode === 400) expect(body.code).toBe("TARGET_REQUIRED");
+    // Several bursts: the settings-cache invalidation race this exercises
+    // (a save's verifySession populating the cache while a committed toggle
+    // clears it) only opens under overlap, so a single burst can miss it.
+    for (let burst = 0; burst < 4; burst++) {
+      const toggles = Array.from({ length: 6 }, (_, i) => patchSettings({ requireOpenshiftTarget: i % 2 === 0 }));
+      const saves = Array.from({ length: 6 }, () => createConfig({ endpoint: EP }, { credentialIds: [cred] }));
+      const results = await Promise.all([...toggles, ...saves]);
+      for (const r of results.slice(6)) {
+        const body = r.json();
+        expect([201, 400], JSON.stringify(body)).toContain(r.statusCode);
+        if (r.statusCode === 400) expect(body.code).toBe("TARGET_REQUIRED");
+      }
+      for (const r of results.slice(0, 6)) expect(r.statusCode).toBe(200);
     }
-    for (const r of results.slice(0, 6)) expect(r.statusCode).toBe(200);
     const rows = await testDb!.db.selectFrom("entity_changes").select("changes").where("entityType", "=", "settings").execute();
     for (const row of rows) {
       const c = row.changes as Record<string, unknown>;
