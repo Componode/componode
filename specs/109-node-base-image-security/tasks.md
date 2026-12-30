@@ -72,7 +72,7 @@ together they form the MVP. US2 (P2) rides along — trivial mechanics.
 
 - [x] T012 Run the documentation impact audit against the final diff per AGENTS.md § Documentation (expect: no operator-facing surface — record the FR-010 vacuous-satisfaction reasoning for the PR body per research R8) and confirm zero `packages/**` changes and zero phantom CRLF docs modifications staged (`git diff --stat` on docs files must be empty before staging).
 - [x] T013 Run the verification gate: `pnpm build` plus all five `pnpm --filter @componode/backend docs:*:check` scripts (docs:api, docs:importers, docs:schema, docs:sidebar, docs:oracle) — all must pass.
-- [ ] T014 Close dependabot PR #378 as superseded with a comment pointing to this spec's PR (do not merge it) once this spec's PR is open — per research R7.
+- [x] T014 Close dependabot PR #378 as superseded with a comment pointing to this spec's PR (do not merge it) once this spec's PR is open — per research R7.
 
 ---
 
