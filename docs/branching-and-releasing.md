@@ -83,6 +83,25 @@ by CI concurrency control.
    branch head are green.
 3. It consumes unreleased changesets and derives the next version. If no
    changesets exist, it creates the fallback bump selected by the maintainer.
+   Before running the workflow, confirm a **product-level changeset** exists:
+   the publish-detection contract reads the root `componode` package version,
+   and feature changesets normally bump only `@componode/*` workspace packages
+   — so without a changeset that names `"componode"`, the version PR leaves
+   the root version unchanged, collides with the already-published tag, and
+   merging it publishes nothing. Add one small file first when needed (the
+   `.changeset/release-1-1-0.md` / `release-1-3-0.md` precedent):
+
+   ```markdown
+   ---
+   "componode": minor
+   ---
+
+   One-paragraph product summary of what the release contains; this text
+   lands in the root CHANGELOG.
+   ```
+
+   Pick the bump level (`patch`/`minor`/`major`) from the batch's product
+   impact, independent of the individual package bump levels.
 4. It opens exactly one same-branch `chore(release): vX.Y.Z` PR using the
    least-privilege `componode-release-prep` GitHub App. It does not poll,
    auto-merge, merge, or promote anything.
