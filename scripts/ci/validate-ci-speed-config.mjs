@@ -259,20 +259,26 @@ function validateWorkflow(workflow) {
     );
     const runText = allRunText(backend);
     const helperPath = "packages/backend/test/helpers/testcontainers.ts";
+    const contextPath = "packages/backend/test/helpers/testcontainers-template-context.ts";
+    const globalSetupPath = "packages/backend/test/helpers/testcontainers-global-setup.ts";
     const helperSource = readText(helperPath);
-    const imageMatch = helperSource.match(/PostgreSqlContainer\("([^"]+)"\)/);
-    check(Boolean(imageMatch), `${helperPath} declares a PostgreSqlContainer image reference`);
+    const contextSource = readText(contextPath);
+    const globalSetupSource = readText(globalSetupPath);
+    const imageMatch = contextSource.match(/TEST_DB_IMAGE\s*=\s*"([^"]+)"/);
+    check(Boolean(imageMatch), `${contextPath} declares the shared Testcontainers PostgreSQL image reference`);
     const testcontainersImage = imageMatch?.[1] ?? "";
     check(
       /^postgres:\d+(\.\d+)*(-[a-z0-9]+)?$/.test(testcontainersImage),
-      `${helperPath} PostgreSQL image is an explicit immutable-looking tag (got: ${testcontainersImage || "none"})`,
+      `${contextPath} PostgreSQL image is an explicit immutable-looking tag (got: ${testcontainersImage || "none"})`,
     );
+    check(helperSource.includes("TEST_DB_IMAGE"), `${helperPath} uses the shared TEST_DB_IMAGE constant`);
+    check(globalSetupSource.includes("TEST_DB_IMAGE"), `${globalSetupPath} uses the shared TEST_DB_IMAGE constant`);
     const postgresPullNeedle = `docker pull ${testcontainersImage}`;
     const vitestNeedle = "vitest run --config vitest.integration.config.ts";
     check(runText.includes(vitestNeedle), "backend-integration uses the integration Vitest config");
     check(
       runText.includes(postgresPullNeedle),
-      `backend-integration explicitly pulls the Testcontainers PostgreSQL image declared in ${helperPath}`,
+      `backend-integration explicitly pulls the shared Testcontainers PostgreSQL image declared in ${contextPath}`,
     );
     if (runText.includes(postgresPullNeedle) && runText.includes(vitestNeedle)) {
       check(

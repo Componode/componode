@@ -191,3 +191,17 @@ all lanes read the four reusable `app`/`agent`/`mocks`/`runner` scopes, while
 only desktop shard 1 on a `main` push writes them. This does not introduce
 registry-backed reusable image publication or change decision 7's deferral of
 cross-job image promotion.
+
+**Implementation note (spec 112-template-database):** the deferred backend
+template-database redesign is now implemented inside each configured backend
+Vitest invocation. Vitest global setup starts one explicit
+`postgres:16.11-alpine` container, migrates a dedicated scratch database once,
+copies it into the non-connectable `componode_migrated_template`, and has each
+zero-argument `startTestDb()` call clone that template into a uniquely named
+disposable database. This supersedes the earlier consequence/observation that
+every backend integration file still pays one migrated PostgreSQL container
+inside its shard, but it does not change the invariant full inventory, stable
+aggregate gates, six-shard backend topology, retry policy, report-only latency
+treatment, or ADR-141's separate change-aware validation decision. Migration
+tests that require empty or historical partial schema state still construct
+their own direct containers outside the fully migrated fast path.

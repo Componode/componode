@@ -877,6 +877,19 @@ file tracks shipped and upcoming work — update it when a spec completes.
   lockfile diff is limited to the two version bumps and their integrity
   hashes; zero application-source changes, no endpoint or permission change.
 
+- `112-template-database` — implements the deferred backend template-database
+  redesign (ADR-135 implementation note): each configured backend Vitest
+  invocation starts one explicit `postgres:16.11-alpine` server, migrates a
+  dedicated scratch database once, copies the result into protected
+  `componode_migrated_template`, and has every unchanged zero-argument
+  `startTestDb()` call receive a uniquely named disposable clone. Migration
+  rewind tests mutate only their clone; migration 030/034 historical-state
+  suites keep direct containers; the legacy fallback remains outside configured
+  Vitest lanes. Local repeated helper setup medians fell from 4,733 ms to 81 ms
+  (98.3%) with one-time initialization reported separately; CI latency and
+  pass-rate effects remain unmeasured until observed. Full inventory, six
+  shards, retry counts, and required-check contracts are unchanged.
+
 ## Next — post-v1.1
 
 The shipped list above is the canonical inventory. The next initiative comes
@@ -917,17 +930,16 @@ canvas shipped in 038 under ADR-118) and custom importer-form widgets
 
 ### CI and release initiative
 
-Four specs were planned in this initiative. Release safety and the quick-wins
-batch have shipped; the remaining two are implemented in this order. The spec
-numbers are assigned when each one is specified. Decisions:
+Four specs were planned in this initiative. Release safety, the quick-wins
+batch, and the template-database spec have shipped; one item remains. The spec
+number is assigned when it is specified. Decisions:
 [ADR-140](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-140-release-publication-gates.md) (release gates),
 [ADR-141](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-141-change-aware-validation.md) (change-aware CI);
 measurements:
 [CI research](https://github.com/Componode/componode/blob/main/researches/ci-path-aware-and-speed_research.md).
 Its priority against the product queue above is not decided.
 
-1. **Template database** — faster backend integration tests.
-2. **Change-based skipping** — report-only first, then enforced.
+1. **Change-based skipping** — report-only first, then enforced.
 
 #### Guidance for agents specifying and implementing these specs
 
@@ -948,17 +960,7 @@ For the remaining initiative specs:
   logic through scripts, state in the PR what remains unverified, and leave
   real runs to the maintainer.
 
-**1. Template database**
-
-- Profile `startTestDb()` first: container start plus migrations as the cause is
-  an inference.
-- Keep the helper's interface so the test files need no change. The template
-  needs no open connections when it is copied, and migration tests need an
-  empty database.
-- Six to eight shards is ADR-135's range; going lower needs an amendment to it
-  and to the validator.
-
-**2. Change-based skipping** (ADR-141)
+**1. Change-based skipping** (ADR-141)
 
 - Ship report-only with the inert and docs classes. Enforcing is a separate
   change, after 30 PRs in which nothing it would skip failed because of the PR.
