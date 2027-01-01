@@ -319,7 +319,10 @@ Trunk-based development — full detail in `docs/branching-and-releasing.md`:
   GitHub App.
 - A maintainer runs the Release workflow manually; it verifies gates, derives
   the version from changesets, and opens a same-branch version PR. A human
-  merges that PR. Publication then waits for `production` approval.
+  merges that PR. Release Publish verifies required checks on the exact
+  version-bump SHA, builds native amd64/arm64 image digests, and only then
+  waits for `production` approval; after approval it smoke-tests the exact
+  final image before creating the protected tag.
 - `production` approval is an anti-automation control, not four-eyes review,
   while there is only one maintainer.
 - Hotfixes merge to `main` first. `release/X.Y` patch branches are exceptional,
@@ -334,8 +337,8 @@ Trunk-based development — full detail in `docs/branching-and-releasing.md`:
 These hold even where your credentials allow more (ADR-140).
 
 - Ship a changeset naming `"componode"` with every user-facing change, in the
-  same PR. A changeset naming only `@componode/*` packages leaves the product
-  version unchanged.
+  same PR. Release-versioning changesets naming only `@componode/*` packages
+  (or mixing them with `componode`) are invalid and fail validation.
 - The Release workflow owns `version` in `package.json` and `CHANGELOG.md`.
   The one hand edit is forward-porting a patch entry, above.
 - Run the Release workflow only when the user asks for a release and every

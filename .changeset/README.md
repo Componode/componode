@@ -39,4 +39,4 @@ Pure refactoring, test-only changes, and internal tooling tweaks that do not aff
 
 ## Release process
 
-A maintainer triggers the `release.yml` workflow from the `main` branch with the desired bump type. The workflow consumes all unreleased changesets, opens a version-bump pull request, and, after the PR is merged, publishes a GitHub Release and a tagged container image.
+A maintainer triggers the `release.yml` workflow with the desired fallback bump type. The workflow consumes all unreleased product changesets and opens a version-bump pull request. After a human merges that PR, `release-publish.yml` verifies the exact commit, builds and smoke-tests the release image, and only then creates the protected tag, GitHub Release, and tagged container image.

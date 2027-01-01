@@ -816,6 +816,19 @@ file tracks shipped and upcoming work — update it when a spec completes.
   failed pod, controller or Service read still degrades the whole Project
   without failing the run. No new permission and no backend or frontend change.
 
+- `110-release-safety` — implements ADR-140's publication guarantees:
+  Release Publish waits for successful latest `check`, `e2e`, and both CodeQL
+  lanes on the exact authorized version-bump SHA before production approval;
+  later non-version commits are not publishable merely because a tag is
+  absent; product-version edits are guarded to the release-preparation app's
+  `chore/version-v*` shape; release changesets version only the root
+  `componode` product package; and the agent reports that product version.
+  Publication builds native amd64/arm64 candidate images, composes the final
+  multi-platform image from exact digests, smoke-tests that exact image, and
+  only then creates the protected tag, provenance attestation, GitHub Release,
+  and amd64-labeled tarball. `docs/release.md` now covers manual repair,
+  immutable-tag rollback, bad-release marking, and forward-fix remediation.
+
 - `109-node-base-image-security` — remediation of the critical Node.js
   runtime CVE-2026-143945 (memory corruption in `JSON.parse()`, pre-auth
   remotely-triggered crash with demonstrated RCE potential) plus the
@@ -886,22 +899,22 @@ canvas shipped in 038 under ADR-118) and custom importer-form widgets
 
 ### CI and release initiative
 
-Four specs, implemented in this order. The spec numbers are assigned when each
-one is specified. Decisions:
+Four specs were planned in this initiative. Release safety has shipped; the
+remaining three are implemented in this order. The spec numbers are assigned
+when each one is specified. Decisions:
 [ADR-140](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-140-release-publication-gates.md) (release gates),
 [ADR-141](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-141-change-aware-validation.md) (change-aware CI);
 measurements:
 [CI research](https://github.com/Componode/componode/blob/main/researches/ci-path-aware-and-speed_research.md).
 Its priority against the product queue above is not decided.
 
-1. **Release safety** — publish only verified version commits.
-2. **Quick wins and a green `main`** — remove waste and fix recurring failures.
-3. **Template database** — faster backend integration tests.
-4. **Change-based skipping** — report-only first, then enforced.
+1. **Quick wins and a green `main`** — remove waste and fix recurring failures.
+2. **Template database** — faster backend integration tests.
+3. **Change-based skipping** — report-only first, then enforced.
 
 #### Guidance for agents specifying and implementing these specs
 
-For all four:
+For the remaining initiative specs:
 
 - Read ADR-134, ADR-135, ADR-140, ADR-141 and the research before specifying.
   The ADRs win over the research where they differ.
@@ -918,27 +931,7 @@ For all four:
   logic through scripts, state in the PR what remains unverified, and leave
   real runs to the maintainer.
 
-**1. Release safety** (ADR-140)
-
-- The gate job runs before the `production` job and needs `checks: read`. CI
-  and Release Publish start from the same push, so a missing check means wait.
-  Require `check`, `e2e`, `Analyze (javascript-typescript)` and
-  `Analyze (actions)` on the exact SHA, taking the latest run of each name.
-- The manual repair run and `release/X.Y` pass the same gate.
-- The version guard lives inside `check`. It compares only the product
-  `version`, so dependency PRs pass, and it must not fail the push run of the
-  merged version commit.
-- Today the tag is created before the build; move it after the smoke test.
-- `scripts/smoke-test.sh` starts a locally built Compose stack; make it test the
-  image being published.
-- Prove with a spike how changesets stops bumping sub-package versions, and
-  check the agent image can read the product version it must now report.
-- Include native arm64 builds, the amd64 tarball label, removal of the host
-  build, and the rollback procedure in `docs/release.md`.
-- Done when a red or missing check stops the run before approval, and a
-  changeset without `componode` or an unchanged version fails.
-
-**2. Quick wins and a green `main`**
+**1. Quick wins and a green `main`**
 
 - Scope: research section 2 items S2–S6 and S8–S10, 15-minute job timeouts,
   Dependabot groups with automatic rebasing off, and the daily dependency audit.
@@ -950,7 +943,7 @@ For all four:
   integration tests. Keep retry counts unchanged.
 - Share e2e images between jobs only if builds are still slow afterwards.
 
-**3. Template database**
+**2. Template database**
 
 - Profile `startTestDb()` first: container start plus migrations as the cause is
   an inference.
@@ -960,7 +953,7 @@ For all four:
 - Six to eight shards is ADR-135's range; going lower needs an amendment to it
   and to the validator.
 
-**4. Change-based skipping** (ADR-141)
+**3. Change-based skipping** (ADR-141)
 
 - Ship report-only with the inert and docs classes. Enforcing is a separate
   change, after 30 PRs in which nothing it would skip failed because of the PR.

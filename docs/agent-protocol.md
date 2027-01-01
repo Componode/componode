@@ -39,6 +39,11 @@ flow and semantics.
    }
    ```
 
+   `agentVersion` is informational release inventory metadata: it is the root
+   Componode product version for the agent's source commit, not the private
+   `@componode/agent` package version. It is not part of the lockstep
+   comparison.
+
 3. Hub validates: schema → `protocolVersion` equality → **exact**
    importer name+version parity with the hub's manifest set. Failure →
    `error` frame (`AGENT_VERSION_MISMATCH` for parity drift, `INVALID_HELLO`

@@ -68,7 +68,28 @@ if [ -f .github/workflows/docs.yml ]; then
   has .github/workflows/docs.yml 'needs\.build\.outputs\.skip_deploy' || fail "docs deploy job does not honor the pre-release deployment safeguard"
 fi
 if [ -f .github/workflows/release-publish.yml ]; then
-  has .github/workflows/release-publish.yml 'LINE_PREFIX' || fail "release-publish.yml missing patch-line-scoped tag comparison"
+  has .github/workflows/release-publish.yml 'detect-release\.mjs' || fail "release-publish.yml does not delegate release detection"
+  has scripts/ci/detect-release.mjs 'patchLine' || fail "release detection missing patch-line-scoped tag comparison"
+  has .github/workflows/release-publish.yml 'verify-release-evidence' || fail "release-publish.yml missing exact-SHA evidence verification job"
+  has .github/workflows/release-publish.yml 'wait-for-release-evidence\.mjs' || fail "release-publish.yml does not run exact-SHA evidence helper"
+  has .github/workflows/release-publish.yml 'ubuntu-24\.04-arm' || fail "release-publish.yml missing native arm64 runner"
+  has .github/workflows/release-publish.yml 'push-by-digest=true' || fail "release-publish.yml does not push candidate images by digest"
+  has .github/workflows/release-publish.yml 'imagetools create' || fail "release-publish.yml does not compose final image from digests"
+  has .github/workflows/release-publish.yml 'image-amd64\.tar\.gz' || fail "release-publish.yml does not label the image tarball as amd64"
+  has .github/workflows/release-publish.yml 'setup-qemu' && fail "release-publish.yml still uses QEMU emulation" || pass "release-publish.yml does not use QEMU emulation"
+  if grep -qE '^[[:space:]]+run:.*pnpm (install|build)' .github/workflows/release-publish.yml; then
+    fail "release-publish.yml still contains unused host pnpm install/build work"
+  else
+    pass "release-publish.yml has no unused host pnpm install/build work"
+  fi
+  manifest_line=$(grep -n 'imagetools create' .github/workflows/release-publish.yml | head -1 | cut -d: -f1)
+  smoke_line=$(grep -n 'smoke-test\.sh' .github/workflows/release-publish.yml | head -1 | cut -d: -f1)
+  tag_line=$(grep -n 'Verify version and create protected tag' .github/workflows/release-publish.yml | head -1 | cut -d: -f1)
+  if [ -n "$manifest_line" ] && [ -n "$smoke_line" ] && [ -n "$tag_line" ] && [ "$manifest_line" -lt "$smoke_line" ] && [ "$smoke_line" -lt "$tag_line" ]; then
+    pass "release-publish.yml orders manifest creation, exact-image smoke test, then protected tag creation"
+  else
+    fail "release-publish.yml does not prove manifest → smoke → protected-tag ordering"
+  fi
   has .github/workflows/release-publish.yml 'id-token: write' || fail "release-publish.yml missing id-token permission"
   has .github/workflows/release-publish.yml 'attestations: write' || fail "release-publish.yml missing attestations permission"
 fi

@@ -10,8 +10,12 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { AGENT_PROTOCOL_VERSION } from "@componode/core";
 import type { AgentConfig } from "../src/config.js";
+
+const nodeRequire = createRequire(import.meta.url);
+const productPkg = nodeRequire("../../../package.json") as { version: string };
 
 // Spec 025 US5 / T039: session orchestration against a mocked ws client.
 // Covers enroll → persist(0600) → connect → hello → heartbeat, plus every
@@ -191,6 +195,7 @@ describe("agent session (runAgent)", () => {
     const hello = JSON.parse(ws.sent[0]);
     expect(hello.type).toBe("hello");
     expect(hello.payload.protocolVersion).toBe(AGENT_PROTOCOL_VERSION);
+    expect(hello.payload.agentVersion).toBe(productPkg.version);
     expect(hello.payload.importers).toEqual([
       { name: "github", version: "1.0.0" },
     ]);

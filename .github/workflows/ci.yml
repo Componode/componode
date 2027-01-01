@@ -40,6 +40,25 @@ jobs:
           matrix="$(node scripts/ci/playwright-desktop-matrix.mjs)"
           echo "playwright-desktop-matrix=${matrix}" >> "$GITHUB_OUTPUT"
 
+  release-version-guard:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate product version change
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        run: node scripts/ci/validate-product-version-guard.mjs
+
   static-build-docs:
     runs-on: ubuntu-latest
     env:
@@ -76,6 +95,18 @@ jobs:
 
       - name: Validate Playwright shard topology
         run: node scripts/ci/validate-playwright-shard-config.mjs
+
+      - name: Validate release inputs
+        run: node scripts/ci/validate-release-inputs.mjs
+
+      - name: Validate release safety topology
+        run: node scripts/ci/validate-release-safety-config.mjs
+
+      - name: Validate trunk release topology
+        run: bash scripts/validate-trunk-release-config.sh
+
+      - name: Test CI release scripts
+        run: pnpm test:ci-scripts
 
       - name: Audit production dependencies
         run: pnpm audit --prod --audit-level=high
@@ -238,7 +269,7 @@ jobs:
 
   check:
     runs-on: ubuntu-latest
-    needs: [ci-config, static-build-docs, unit-tests, backend-integration]
+    needs: [ci-config, release-version-guard, static-build-docs, unit-tests, backend-integration]
     if: always()
     env:
       CI_TIMING_LANE: aggregate-check
@@ -255,6 +286,7 @@ jobs:
         run: |
           node scripts/ci/evaluate-check.mjs \
             --requirement ci-config="${{ needs.ci-config.result }}" \
+            --requirement release-version-guard="${{ needs.release-version-guard.result }}" \
             --requirement static-build-docs="${{ needs.static-build-docs.result }}" \
             --requirement unit-tests="${{ needs.unit-tests.result }}" \
             --requirement backend-integration="${{ needs.backend-integration.result }}"

@@ -11,6 +11,7 @@
     "test": "turbo run test --filter=@componode/*",
     "test:unit": "turbo run test:unit --filter=@componode/*",
     "test:integration": "turbo run test:integration --filter=@componode/*",
+    "test:ci-scripts": "node --test \"scripts/ci/tests/*.test.mjs\"",
     "lint": "turbo run lint --filter=@componode/*",
     "typecheck": "turbo run typecheck --filter=@componode/*",
     "db:migrate": "pnpm --filter @componode/backend db:migrate",

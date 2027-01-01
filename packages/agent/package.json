@@ -10,8 +10,8 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vitest run",
-    "test:unit": "vitest run"
+    "test": "pnpm build && vitest run",
+    "test:unit": "pnpm build && vitest run"
   },
   "dependencies": {
     "@componode/core": "workspace:*",

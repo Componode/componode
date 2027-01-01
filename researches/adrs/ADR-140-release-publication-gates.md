@@ -64,3 +64,19 @@ release is recoverable; a published one is not.
   publishable.
 - **Restricted agent token now**: deferred until the written rules prove
   insufficient.
+
+**Implementation note (spec 110-release-safety):** the publication order is
+implemented with native per-architecture candidate images built after exact-SHA
+verification and before the single `production`-scoped publish job. Those
+candidates are pushed to GHCR **by digest only**: they receive no mutable
+version or `latest` image tag and are not release evidence. The approved
+publish job composes the final multi-platform manifest from those exact
+digests under a non-release staging reference, smoke-tests the exact final image
+digest, creates the protected git tag as the first post-smoke mutation,
+publishes the version/`latest` image references for that same digest, and then
+creates the provenance attestation and GitHub Release. The publication job
+runs smoke/repair automation from the current workflow run while reading the
+product version and release notes from a nested exact-release-commit checkout,
+so manual repair of older tags uses the supported exact-image contract rather
+than obsolete historical automation. This preserves decision 8 — no tag before
+approval — while avoiding one production approval per architecture lane.

@@ -14,7 +14,14 @@ fi
 
 echo "Starting Docker Compose stack with a fresh volume..."
 docker compose down -v >/dev/null 2>&1 || true
-docker compose up -d
+if [ -n "${SMOKE_IMAGE:-}" ]; then
+  echo "Using external smoke image: ${SMOKE_IMAGE}"
+  export COMPOSE_APP_IMAGE="$SMOKE_IMAGE"
+  docker compose pull app
+  docker compose up -d --no-build
+else
+  docker compose up -d
+fi
 
 echo "Waiting for app to be healthy..."
 MAX_WAIT_SECONDS=900

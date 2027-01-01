@@ -83,40 +83,35 @@ by CI concurrency control.
    branch head are green.
 3. It consumes unreleased changesets and derives the next version. If no
    changesets exist, it creates the fallback bump selected by the maintainer.
-   Before running the workflow, confirm a **product-level changeset** exists:
-   the publish-detection contract reads the root `componode` package version,
-   and feature changesets normally bump only `@componode/*` workspace packages
-   — so without a changeset that names `"componode"`, the version PR leaves
-   the root version unchanged, collides with the already-published tag, and
-   merging it publishes nothing. Add one small file first when needed (the
-   `.changeset/release-1-1-0.md` / `release-1-3-0.md` precedent):
-
-   ```markdown
-   ---
-   "componode": minor
-   ---
-
-   One-paragraph product summary of what the release contains; this text
-   lands in the root CHANGELOG.
-   ```
-
-   Pick the bump level (`patch`/`minor`/`major`) from the batch's product
-   impact, independent of the individual package bump levels.
+   Release-versioning changesets must name the root product package
+   `"componode"`; sub-package-only or mixed product/sub-package changesets are
+   rejected because private implementation packages are not independently
+   versioned release artifacts. Pick the bump level (`patch`/`minor`/`major`)
+   from the batch's product impact.
 4. It opens exactly one same-branch `chore(release): vX.Y.Z` PR using the
    least-privilege `componode-release-prep` GitHub App. It does not poll,
    auto-merge, merge, or promote anything.
 5. A human reviews and squash-merges the version PR after checks pass.
-6. **Release Publish** detects that the declared version on `main` is ahead of
-   the highest stable tag and waits for the `production` environment approval.
-7. Only after approval, the publish job uses the separate `componode-release`
-   GitHub App to create the protected annotated tag at the approved commit.
-8. The same job builds and pushes the multi-platform GHCR image, attaches
-   build provenance, and creates or updates the GitHub Release and image
-   artifact. Re-runs for the same tag are idempotent repair operations.
+6. **Release Publish** detects the exact authorized version-bump commit,
+   verifies the required `check`, `e2e`, and both static-analysis lanes on
+   that exact SHA, and only then waits for the `production` environment
+   approval.
+7. Before approval, native amd64 and arm64 candidate images are built from the
+   exact commit and pushed by digest only. After approval, the publish job
+   composes the final multi-platform image manifest and smoke-tests that exact
+   image.
+8. Only after the exact-image smoke test passes, the publish job uses the
+   separate `componode-release` GitHub App to create the protected annotated
+   tag at the approved commit. It then attaches build provenance and creates
+   or updates the GitHub Release and amd64-labeled image artifact. Re-runs for
+   the same tag are idempotent repair operations.
 
 The `production` approval is an anti-automation control. It prevents workflow
 or agent automation from publishing without a deliberate owner action; it is
-not independent four-eyes review while there is only one maintainer.
+not independent four-eyes review while there is only one maintainer. The full
+release-safety topology, manual repair behavior, artifact meanings, and
+rollback procedure are documented in [Release process](release.md); this page
+defines branch ownership rather than duplicating those operational details.
 
 ## Hotfixes and patch lines
 

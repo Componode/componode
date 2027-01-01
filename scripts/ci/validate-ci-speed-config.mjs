@@ -133,7 +133,7 @@ function validateWorkflow(workflow) {
   validateConcurrency(workflow);
 
   const jobs = workflow?.jobs ?? {};
-  const requiredJobs = ["ci-config", "static-build-docs", "unit-tests", "backend-integration", "check"];
+  const requiredJobs = ["ci-config", "release-version-guard", "static-build-docs", "unit-tests", "backend-integration", "check"];
   for (const jobId of requiredJobs) {
     check(Boolean(jobs[jobId]), `${jobId} job exists`);
   }
@@ -148,6 +148,24 @@ function validateWorkflow(workflow) {
       allRunText(ciConfig).includes("backend-integration-matrix.mjs"),
       "ci-config generates the matrix with scripts/ci/backend-integration-matrix.mjs",
     );
+  }
+
+
+  const versionGuard = jobs["release-version-guard"];
+  if (versionGuard) {
+    check(
+      versionGuard.permissions?.contents === "read",
+      "release-version-guard declares explicit contents: read permission",
+    );
+    const runText = allRunText(versionGuard);
+    check(
+      runText.includes("validate-product-version-guard.mjs"),
+      "release-version-guard runs the product-version guard helper",
+    );
+    const guardText = JSON.stringify(versionGuard);
+    for (const expected of ["BASE_SHA", "HEAD_SHA", "PR_AUTHOR", "HEAD_REF", "EVENT_NAME"]) {
+      check(guardText.includes(expected), `release-version-guard passes ${expected}`);
+    }
   }
 
   const staticJob = jobs["static-build-docs"];
@@ -165,6 +183,10 @@ function validateWorkflow(workflow) {
       "docs:oracle:check",
       "pnpm docs:build",
       "validate-ci-speed-config.mjs",
+      "validate-release-inputs.mjs",
+      "validate-release-safety-config.mjs",
+      "validate-trunk-release-config.sh",
+      "pnpm test:ci-scripts",
     ]) {
       check(runText.includes(expected), `static-build-docs retains ${expected}`);
     }
@@ -204,7 +226,7 @@ function validateWorkflow(workflow) {
   if (checkJob) {
     check(String(checkJob.if ?? "").includes("always()"), "aggregate check runs with if: always()");
     const needs = asArray(checkJob.needs);
-    for (const needed of ["ci-config", "static-build-docs", "unit-tests", "backend-integration"]) {
+    for (const needed of ["ci-config", "release-version-guard", "static-build-docs", "unit-tests", "backend-integration"]) {
       check(needs.includes(needed), `aggregate check needs ${needed}`);
       check(
         allRunText(checkJob).includes(`needs.${needed}.result`),
