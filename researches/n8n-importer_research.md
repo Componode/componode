@@ -26,7 +26,8 @@ Recommended first release:
 - one `ACCOUNT` component for the n8n instance, one `JOB` component per
   workflow, optionally one `DATABASE` component per data table;
 - operational status from publication state;
-- opt-in `DEPENDS_ON` edges to sub-workflows and data tables;
+- opt-in `DEPENDS_ON` edges to sub-workflows and data tables, read from the
+  **published** workflow graph;
 - a strict data-minimisation allowlist (workflow JSON can contain secrets and
   real customer data);
 - a new `N8N` Hub target kind, because **self-hosted n8n is usually on a
@@ -39,18 +40,23 @@ No SDK is needed; the importer uses `node:http`/`node:https`.
 
 | Tag | Meaning |
 | --- | --- |
-| **[I]** | Observed on the local test instance (n8n **3.7.9**, self-hosted, community licence), GET requests only |
+| **[I]** | Observed on the local test instance (n8n **3.7.9**, self-hosted, community licence). First with a read-only key on the empty instance, then with a full key that seeded sample data |
 | **[S]** | Read from that instance's own OpenAPI document, `/api/v1/openapi.yml` (142 paths) |
 | **[D]** | Published n8n documentation (§16) |
 | **[R]** | This repository's source or ADRs |
 | **[A]** | Assumption from general n8n knowledge — **not verified**, must be checked before specification |
 
-**Important limitation.** The test instance was empty: zero workflows,
-executions, credentials, tags and data tables, and one owner user. The API key
-is read-only, so no fixtures could be created. Response *shapes* come from the
-instance's OpenAPI schema [S]; **no real workflow object has been observed**.
-Everything about node `type` strings and `parameters` content is [A]. §12.4
-defines the fixture set that closes this gap.
+**Verification run (2027-01-01).** The instance started empty. With a full API
+key supplied by its owner, sample data was created: 12 workflows (published,
+unpublished, archived, diverged draft, sub-workflow caller, error handler,
+webhook, form, MCP, duplicate names), 3 credentials with dummy values, 3 tags
+and 1 data table. URLs point at `example.invalid`, schedules fire yearly and no
+workflow was executed. The samples remain on the instance, carrying
+`PW-N8N-CANARY-*` markers where an importer must not leak.
+
+**Still unverified:** any release other than 3.7.9, a restricted-user key, a
+licensed instance (projects), instances with more than one page of 100, and the
+node types not listed in §3.4.
 
 ## 3. n8n API facts
 
@@ -74,8 +80,8 @@ defines the fixture set that closes this gap.
 | Endpoint | Scope | Community licence [I] | Use |
 | --- | --- | --- | --- |
 | `GET /workflows` | `workflow:list` | 200 | **Primary inventory** |
-| `GET /workflows/{id}/dependencies` | `workflow:read` | not exercised (no workflows) | Edges |
-| `GET /workflows/{id}/publication-status` | `workflow:read` | not exercised; `404` on synchronous publication [S] | Trigger errors (later) |
+| `GET /workflows/{id}/dependencies` | `workflow:read` | 200 | Not used for edges (§3.4) |
+| `GET /workflows/{id}/publication-status` | `workflow:read` | 200; `404` on synchronous publication [S] | Trigger errors (later) |
 | `GET /data-tables` | `dataTable:list` | 200 | Data table components; includes `columns`, `projectId`, `sizeBytes` |
 | `GET /executions` | `execution:list` | 200 | Activity statistics (later) |
 | `GET /insights/summary` | `insights:read` | 200 | Instance-wide totals only (later) |
@@ -114,13 +120,31 @@ nextCursor, inaccessibleCount}` with `type` one of `credential`, `dataTable`,
 Traps for an importer:
 
 1. `nodes` is the **draft**. For a published workflow, what runs is
-   `activeVersion.nodes`.
+   `activeVersion.nodes` [I].
 2. `meta.instanceId` is template metadata that travels with exported
    workflows. It is **not** an instance identifier.
 3. `pinData` can contain real production records; node `parameters` can contain
-   hard-coded tokens.
+   hard-coded tokens. `staticData` is returned even with
+   `excludePinnedData=true` [I].
 
-## 4. Catalog mapping
+### 3.4 Behaviour observed on real data [I]
+
+| # | Observation | Consequence |
+| --- | --- | --- |
+| 1 | `excludePinnedData=true` removes `pinData` from the item; `activeVersion` never carries it. Without the parameter, pinned data is returned | Always send the parameter |
+| 2 | `/workflows/{id}/dependencies` lists a sub-workflow call that exists **only in the draft**, and also one that exists **only in the published version** | It cannot say what is running. Derive edges from `activeVersion.nodes` |
+| 3 | A sub-workflow id given as an expression is absent from dependencies, with `inaccessibleCount` still `0` | Count such calls from the nodes; never claim the edge list is complete |
+| 4 | Dependencies also returns reverse links (`parentWorkflow`, `errorWorkflowParent`); on a credential, the workflow using it is labelled `parentWorkflow` | The `type` names are direction-sensitive |
+| 5 | `PUT /workflows/{id}` on a published workflow republishes it unless `publishIfActive=false` [S][I] | Draft and published often match, but not always |
+| 6 | Archiving unpublishes (`activeVersionId` null) while `triggerCount` stays `1` | Status follows `activeVersionId`, never `triggerCount` |
+| 7 | `triggerCount` is `0` for published sub-workflow and error-trigger workflows | Same |
+| 8 | `webhookId` appears on Slack nodes as well as webhook, form and MCP triggers | Identify triggers by node `type`, not `webhookId` |
+| 9 | Node `type` strings: `n8n-nodes-base.` + `scheduleTrigger`, `webhook`, `formTrigger`, `manualTrigger`, `errorTrigger`, `executeWorkflowTrigger`, `executeWorkflow`, `dataTable`, `httpRequest`, `slack`; `@n8n/n8n-nodes-langchain.mcpTrigger` | Confirms §4.3 for these |
+| 10 | `executeWorkflow` and `dataTable` targets are `parameters.workflowId.value` / `parameters.dataTableId.value` inside a resource locator (`__rl`); an expression value starts with `=` | Parser input for §4.4 |
+| 11 | `nodes[].credentials` is `{<type>: {id, name}}`; HTTP Request URL and header values come back verbatim | Store the type key only |
+| 12 | Server-side `tags=a,b` means **all** of the tags | The importer's "any of" filter must run on the client |
+| 13 | List items carry `shared[].projectId` without a project object; the single-workflow read adds `project` (a personal project here) | No project names from the list |
+| 14 | `limit=251` and `limit=1000` are accepted | Do not rely on the server to enforce 250 |
 
 ### 4.1 Components
 
@@ -170,11 +194,12 @@ Workflow `details` — only these keys:
 | `createdAt`, `updatedAt` | top level | — |
 | `tags` | `tags[].name` | 50 |
 | `projectId`, `folderId` | `shared[]`, `parentFolder` | — |
-| `triggers` | trigger node types mapped to `schedule`, `webhook`, `form`, `chat`, `mcp`, `subworkflow`, `manual`, `app-event` [A] | distinct |
+| `triggers` | trigger node types mapped to `schedule`, `webhook`, `form`, `mcp`, `subworkflow`, `manual`, `error` [I]; `chat`, `app-event` [A] | distinct |
 | `nodeCount`, `disabledNodeCount` | `nodes` | — |
 | `nodeTypes` | `{type, count}` | 100 |
-| `integrations` | distinct keys of `nodes[].credentials` (for example `slackApi`) [S shape, A content] | 100 |
-| `externalHosts` | hostname only, from HTTP Request `url` literals [A] | 100 |
+| `integrations` | distinct keys of `nodes[].credentials` (for example `slackApi`) [I] | 100 |
+| `externalHosts` | hostname only, from HTTP Request `url` literals [I] | 100 |
+| `unresolvedCallCount` | sub-workflow or data table references given as expressions | — |
 | `hasErrorWorkflow`, `availableInMcp` | `settings` | — |
 | `capabilities` | per optional section, `{status, message?}` | — |
 
@@ -196,19 +221,20 @@ between assets of the same run:
 `errorWorkflow` is an operational handler, not a runtime dependency; it stays
 in `details`.
 
-Use `/workflows/{id}/dependencies` rather than parsing node parameters: n8n
-resolves the references server-side. Cost is one call per workflow, paid only
-when edges are on.
+**Read the references from the published graph** (`activeVersion.nodes`, or
+`nodes` when unpublished): `executeWorkflow` → `parameters.workflowId.value`,
+`dataTable` → `parameters.dataTableId.value`, skipping disabled nodes. The
+dependencies endpoint is not used, because it mixes draft and published
+references (§3.4, observation 2). Parsing also needs no extra call, no
+`workflow:read` scope, and cannot partially fail.
 
-**Completeness rule (needs care).** ADR-133 treats the run's declared set as
-authoritative and retires this Source's edges that are missing from it. A
-dependency call that fails for *one* workflow would silently retire that
-workflow's edges. Therefore: retry, then **fail the run**. The only soft case
-is `404` on the endpoint itself (older n8n): omit `relationships` on **every**
-asset and mark the capability `UNAVAILABLE`.
+The parser must also accept a plain string id (older node versions [A]).
+Sub-workflow tools used by AI agents and inline or URL workflow sources are
+[A] and need fixtures before they are supported.
 
-`inaccessibleCount > 0` means the key cannot see some targets; record it on the
-workflow's `details.capabilities`.
+A reference that cannot be resolved (an expression, or a target outside the
+run) produces no edge and is counted in `unresolvedCallCount`. ADR-133 then
+retires edges only when a completed run no longer declares them.
 
 Cycles between sub-workflows are legal in n8n. No component-edge cycle check was
 found in the edge store (the cycle rule in ADR-049 is for product `COMPOSES`);
@@ -266,7 +292,7 @@ This departs from the guide and needs a decision (§14, Q9).
 
 | Risk | Control |
 | --- | --- |
-| Pinned production data | Always send `excludePinnedData=true`; never read `pinData` or `staticData` |
+| Pinned production data | Always send `excludePinnedData=true`; never read `pinData`, nor `staticData`, which is still returned |
 | Secrets in node parameters | Never persist `nodes`, `parameters`, `connections`, `settings` or `meta`. Build `details` from the §4.3 allowlist only |
 | Tokens in webhook-style URL paths | Keep hostname only. Skip values that are n8n expressions (`={{…}}`) |
 | Personal data | Never call `/users`; drop `activeVersion.authors` and `shared[].project` names of personal projects |
@@ -356,8 +382,8 @@ The registry derives the class name `N8nImporter` from `n8n` [R].
 | `includeDataTables` | boolean | `false` | Import data tables |
 | `importDeclaredEdges` | boolean | `false` | Create `DEPENDS_ON` edges without review |
 
-Filter on the client, so behaviour does not depend on the server's `tags`
-parameter semantics (not documented). Use `.strict()` and keep an unrefined
+Filter on the client: the server's `tags` parameter requires **all** listed tags
+[I], while `includeTags` means any of them. Use `.strict()` and keep an unrefined
 base schema for `testSecrets` (`.partial()` precedent [R]).
 
 ### 8.3 Credential test
@@ -382,7 +408,7 @@ reportSourceIdentity
 list workflows (cursor loop, limit=100, excludePinnedData, includeParentFolder)
 if includeDataTables: list data tables
 apply filters
-if importDeclaredEdges: fetch dependencies for every kept workflow   (before any yield)
+if importDeclaredEdges: parse references from each published graph
 yield data tables → workflows → instance component
 ```
 
@@ -464,7 +490,7 @@ var; expired key; key from a restricted user (workflows retired); `localhost`
 from a container; redirect from HTTP to HTTPS or from a path prefix; private
 CA.
 
-Suggested scopes: **required** `workflow:list`; **edges** `workflow:read`;
+Suggested scopes: **required** `workflow:list` (edges included);
 **data tables** `dataTable:list`. n8n exposes no "read-only" preset in the
 documentation — tell users to select these explicitly. On n8n before 2.14.0
 without Enterprise, every key is full-access [D]; say so.
@@ -484,7 +510,8 @@ without Enterprise, every key is full-access [D]; say so.
 - Only `GET`; redirect refused; `429` retried within bounds; `AbortSignal`
   stops.
 - Source identity reported before first yield, including empty inventory.
-- Edges: completeness rule, `404` fallback, off by default.
+- Edges: taken from the published graph, expression ids skipped and counted,
+  disabled nodes ignored, off by default.
 - Config: exactly one of `baseUrl`/`targetId`; unsafe URLs rejected.
 - `testSecrets` error table.
 
@@ -516,7 +543,6 @@ from `mocks/lib/mock.ts`, reached by tests through the `mock-control` facade.
 | Request | Behaviour |
 | --- | --- |
 | `GET /api/v1/workflows` | `{data, nextCursor}`. Pages of 2 whatever `limit` says, so every run exercises the cursor. Unknown cursor → `400`. Without `excludePinnedData=true` the response **includes** pinned data, so a missing parameter is detectable |
-| `GET /api/v1/workflows/{id}/dependencies` | `{data, nextCursor, inaccessibleCount}` |
 | `GET /api/v1/data-tables` | `{data, nextCursor}` |
 | `/webhook/*`, `/webhook-test/*` | Logged; the suite asserts zero hits |
 | Any other path | `404 {"message":"Not Found"}`, logged |
@@ -533,9 +559,9 @@ status — never headers or bodies. Tests assert that no request reached
 | `wfSchedule` | Published, schedule trigger, HTTP Request node, tag `prod` | `RUNNING`, trigger kind, hostname-only extraction |
 | `wfWebhook` | Published, webhook trigger, pinned data | No webhook call, no pinned data |
 | `wfDraft` | Unpublished | `STOPPED` |
-| `wfDirty` | Published, with a draft that differs | Published graph wins |
+| `wfDirty` | Published calling `wfChild`; draft without the call | Published graph wins, for details and edges |
 | `wfArchived` | Archived | Excluded by default |
-| `wfParent` | Calls `wfChild`, uses data table `dtOrders` | Edges |
+| `wfParent` | Calls `wfChild` by id and one target by expression; uses data table `dtOrders` | Edges, unresolved count |
 | `wfChild` | Sub-workflow trigger, tag `internal` | Edge target, tag filter |
 | `wfDupA`, `wfDupB` | Same name | Slug collision |
 
@@ -557,14 +583,13 @@ audit response for `PW-N8N-CANARY`.
 | `edge-removed` | `wfParent` no longer calls `wfChild` | That edge is retired; curated edges stay |
 | `unauthorized` | `401` everywhere | Run fails; prior inventory intact; credential test explains |
 | `scope-missing` | `403` on workflows | Same |
-| `dependencies-forbidden` | `403` on dependencies | Run fails; edges intact |
 | `datatables-forbidden` | `403` on data tables | Run fails if enabled (Q9) |
 | `page-two-fails` | `500` on the second page | Run fails; nothing retired |
 | `rate-limited` | One `429` with `Retry-After: 1`, then normal | Completes |
 | `rate-limited-hard` | Always `429` | Fails within the retry bound |
 | `api-disabled` | `404` on all `/api/v1` | Credential test names the cause |
 | `redirect` | `302` to port 5680 | Refused; sink never receives the key |
-| `legacy` | No `activeVersionId`; dependencies `404` | `active` fallback; no edges written or retired |
+| `legacy` | No `activeVersionId` or `activeVersion`; string workflow ids | `active` fallback; edges from `nodes` |
 
 One-shot state (`rate-limited`) must reset when the scenario is selected.
 
@@ -589,26 +614,21 @@ from §4.3, and keep one fixture-shape test that fails when a field the importer
 reads is missing or renamed. Do not copy n8n's OpenAPI document into this
 repository: it is under the Sustainable Use License, not Apache 2.0.
 
-### 12.4 Real-instance verification (before the spec is final)
+### 12.4 Real-instance verification
 
-Seed the local instance by hand with: a published schedule workflow; a
-published webhook workflow with pinned data; an unpublished draft; a published
-workflow with unpublished changes; an archived one; a parent calling a
-sub-workflow (by picker and by expression); an error workflow; a data table
-used by a workflow; tags; an HTTP Request node with a literal URL; a credential.
-Then capture sanitised responses as test fixtures and verify:
+Done on 3.7.9 (§3.4): node types and parameter paths, pinned-data exclusion,
+dependency semantics, publish, draft and archive states, tag filter, data table
+and credential shapes.
 
-1. node `type` strings and where `url`, `workflowId`, `dataTableId` live;
-2. that `excludePinnedData=true` removes `pinData` from `activeVersion` too;
-3. the dependencies endpoint: draft or published graph, and expression
-   references;
-4. that archived and published state combine as assumed;
-5. behaviour of a restricted-user key;
-6. whether `limit` above 250 is clamped or rejected (`251` returned `200` on
-   the empty instance [I]).
+Open before the spec is final:
 
-Also test one 2.x release to fix the supported floor. Until then the guide
-should claim only 3.7.9.
+1. a restricted-user key (what is hidden, and whether `inaccessibleCount` moves);
+2. one 2.x release, to fix the supported floor — until then the guide should
+   claim only 3.7.9;
+3. sub-workflow tools, `toolWorkflow`, MCP client and chat triggers;
+4. a licensed instance for project names;
+5. payload size and timing with about 1,000 workflows (12 sample workflows are
+   about 22 KB).
 
 ## 13. Delivery phases
 
@@ -632,7 +652,7 @@ split if the target kind makes review too large.
 | Q4 | Is the instance `ACCOUNT` or `CONTAINER_ORCHESTRATION`? | `ACCOUNT` | n8n does execute the workflows |
 | Q5 | Import unpublished workflows by default? | Yes, as `STOPPED` | Drafts and experiments add noise |
 | Q6 | Retire archived workflows (default)? | Yes | Users may want the history visible |
-| Q7 | Dependencies endpoint (N calls) or parse nodes? | Endpoint | Unavailable on older versions |
+| Q7 | Parse published nodes, or use the dependencies endpoint? | Parse nodes: the endpoint mixes draft and published | Parser must track n8n node formats |
 | Q8 | Store `externalHosts` at all? | Hostname only | Internal hostnames are sensitive topology |
 | Q9 | Fail the run when an enabled component section is denied? | Yes | Departs from the degrade-gracefully guide |
 | Q10 | One environment per config, or map tags to environments? | One per config | Some teams run dev and prod in one instance |
@@ -643,8 +663,8 @@ split if the target kind makes review too large.
 
 ## 15. Risks
 
-- **Fixtures are schema-derived.** Node-level extraction may be wrong until
-  §12.4 is done.
+- **Node formats are version-specific.** Extraction is verified for the node
+  types in §3.4 on 3.7.9 only.
 - **n8n moves quickly** (3.7.9 has many surfaces absent from older releases),
   and no API deprecation policy was found in the pages read. Parse leniently,
   ignore unknown fields, and treat `active` as already deprecated.
