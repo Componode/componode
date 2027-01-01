@@ -343,26 +343,22 @@ integration lane itself had no skipped files or tests.
 
 ## Boundary review
 
-Because implementation work is still uncommitted at this checkpoint,
-`git diff --name-only main...HEAD` is empty (`HEAD` is still the main-base
-commit). The meaningful inventory was therefore reviewed as the working-tree
-diff against `main` plus the feature's untracked files. Modified tracked files
-are limited to `docs/branching-and-releasing.md`, `docs/contributing.md`,
-`packages/backend/test/helpers/testcontainers.ts`, the three backend Vitest
-configs, `scripts/ci/validate-ci-speed-config.mjs`, `docs/roadmap.md`, and
-the ADR-135 fidelity note plus its `researches/architecture-decisions.md`
-index entry. New feature files are
-the profiler, migration helper, shared template context/setup helpers, focused
-integration suite, and `specs/112-template-database/` artifacts. No product
-runtime API route, importer package/manifest/behavior, frontend workflow,
-application schema file, or database migration was modified. No required-check
-name/ruleset or release workflow changed; the only workflow-adjacent file is
+After the implementation commit, the exact inventory from
+`git diff --name-only main...HEAD` contains only the expected files: the two
+contributor/CI documentation pages, the roadmap entry, the backend profiler,
+migration helper, shared template context/setup helpers, stable public helper,
+focused integration suite, three backend Vitest configs, the ADR-135 fidelity
+note and architecture-decision index entry, the CI speed validator, and
+`specs/112-template-database/` artifacts. No product runtime API route,
+importer package/manifest/behavior, frontend workflow, application schema file,
+or database migration was modified. No required-check name/ruleset
+or release workflow changed; the only workflow-adjacent file is
 the validator, which now points at the shared image constant rather than the
 old helper-local container construction. `.github/workflows/ci.yml` and
 `.github/ci/backend-integration-shards.json` are unchanged, retry counts and
 six-lane topology are unchanged, and no change-aware skipping was introduced.
 The pre-existing untracked `.devin/sec-review_OLD/` files remain outside the
-feature inventory and were not edited.
+feature inventory and were neither edited nor committed.
 
 ## Documentation impact gate review
 
@@ -375,6 +371,6 @@ and sidebar configuration require no content regeneration. The applicable user
 and operator documentation updates are the backend test-database note in
 `docs/contributing.md`, the CI note in `docs/branching-and-releasing.md`,
 the ADR-135 implementation/fidelity note and architecture-decision index
-update, and the required roadmap lifecycle update for spec 112. Generated docs/oracle
-checks were executed after the roadmap update and all passed, as recorded in
-the quickstart completion section.
+update, and the required roadmap lifecycle update for spec 112. Generated
+docs/oracle checks were executed after the roadmap update and all passed, as
+recorded in the quickstart completion section.
