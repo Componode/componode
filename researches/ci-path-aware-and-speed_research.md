@@ -1,0 +1,96 @@
+# CI/CD speed and change-aware validation
+
+**Purpose:** propose how to shorten CI, drop unnecessary work, and scale validation to what a change touches.
+**Scope:** `.github/workflows/*`, repository rulesets, test and image setup. Documentation only; nothing is implemented.
+**Measured:** 2027-01-01, from the last 200 workflow runs, job/step timings, the live rulesets and the Actions cache.
+
+## 1. Findings
+
+| Fact | Value |
+| --- | --- |
+| CI on a pull request, wall clock | median 19.2 min, p90 23.7 min |
+| Same workflow when runners are free | about 8–11 min |
+| Longest wait for a runner in a contended run | 6–13 min |
+| Runner time per CI run | about 64 runner-minutes |
+| Backend integration shard | up to 390 s (shard 6: 127–191 s) |
+| Playwright desktop shard | image build 58–223 s, tests 150–290 s, teardown 21 s |
+| Browser smoke job | about 455 s |
+| Actions cache | 12.4 GB active, 1,435 entries, limit 10 GB |
+
+1. **Queueing is the largest part of wall-clock time.** One PR starts 15 jobs (CI and CodeQL) and the Free plan runs 20 at once ([limits](https://docs.github.com/en/actions/reference/limits)). Two open PRs already queue.
+2. **Integration tests spend their time on setup.** `startTestDb()` (`packages/backend/test/helpers/testcontainers.ts`) starts a new Postgres container and runs 42 migrations on every call, and 85 files call a `beforeEach`. Trivial tests such as a wrong-password login take about 2.8 s. That container start plus migrations is the cause is an inference from the code; profile it before building the fix.
+3. **The image cache is over its limit.** Every PR and four parallel jobs write the same `type=gha,mode=max` scopes, so eviction removes entries that later runs need. Build time varies from 58 s to 223 s.
+4. **Every change runs everything.** Of the last 100 commits on `main`, 19 listed no files, 39 touched product code, 15 dependencies, 6 CI or scripts, 4 only Playwright, and 17 only docs, specs or agent files.
+
+## 2. Speed-ups that keep today's coverage
+
+Ordered by expected effect. Savings are estimates until measured.
+
+| # | Change | Expected effect |
+| --- | --- | --- |
+| S1 | One Postgres container per Vitest run; migrate a template database once; each `startTestDb()` does `CREATE DATABASE … TEMPLATE`. Migration tests keep an empty database. | Shards several times faster; then 6 shards can drop to 2–3, freeing runner slots |
+| S2 | Write the Docker cache only from `main`, from one job; PRs only read it | Cache stays under 10 GB; fewer cold builds |
+| S3 | Give the 8 mock services one shared image (all build `Dockerfile.mocks` identically) | 11 cache scopes become 4 |
+| S4 | Add `docs/`, `docs-site/`, `playwright/`, `.github/`, `.changeset/`, `.claude/`, `.agents/` to the root `.dockerignore` | Edits there stop invalidating the app and agent build layers |
+| S5 | Tear the e2e stack down with a zero stop timeout in CI (the 21 s is probably services ignoring SIGTERM; not verified) | About 20 s per e2e job |
+| S6 | Rebalance desktop shards (shard 3 is usually the slowest by 60–120 s) | Shorter critical path |
+| S7 | `release-publish.yml`: remove the host `pnpm install` and `pnpm build`. The Docker build compiles from source and `.dockerignore` excludes `dist`, so the host output is unused. | Shorter publish job |
+| S8 | `docs.yml`: when `skip_deploy` is true, skip installing and building both sites too | Removes builds that are thrown away |
+| S9 | `docs.yml`: add `paths` to the `main` push trigger (safe, it is not a required check; tag pushes ignore path filters) | No site rebuild for code-only merges. The `/dev/` build label then shows the last docs-affecting SHA |
+| S10 | `scorecard.yml`: drop the `release/**` push trigger, since publishing works only from the default branch | Minor |
+
+S1 and S2 matter most. The e2e jobs stay the critical path after S1, so S2, S3 and S6 are needed too.
+
+S1 fits ADR-135, which names template databases as the next step. Going below 6 shards needs an ADR-135 amendment and a change to `validate-ci-speed-config.mjs`, which enforces 6–8.
+
+## 3. Change-aware validation
+
+### 3.1 Conflict with a ratified ADR
+
+**ADR-135 decision 1 forbids impact-only test selection** on PRs and pushes. This section needs an amendment first. The suggested wording keeps full validation for anything that can change runtime behavior, and keeps full validation on every push to `main` and `release/**`.
+
+### 3.2 What rulesets can and cannot do
+
+A ruleset's required status checks apply to a branch pattern; they [have no path condition](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets). "Restrict file paths" is a push rule that blocks commits, not a way to vary checks.
+
+So keep the five required contexts unchanged (`check`, `e2e`, `dependency-review`, both `Analyze (…)`) and make the workflows decide what each one runs. The rulesets need no edit.
+
+### 3.3 Change classes
+
+A `changes` step in the existing `ci-config` job runs a repository script over `git diff --name-only <base>...<head>` (no third-party action). Unmatched paths mean **full**.
+
+| Changed paths (all of the PR) | static | unit + contract | integration | e2e | CodeQL |
+| --- | --- | --- | --- | --- | --- |
+| `docs/`, `docs-site/`, `researches/`, `specs/`, agent folders, root `*.md` | yes | yes | skip | skip | skip |
+| `playwright/**` | yes | skip | skip | yes | run |
+| `packages/frontend/**` | yes | yes | skip | yes | run |
+| Anything else: backend, core, importers, agent, manifests, lockfile, Dockerfiles, `.github/`, `scripts/` | yes | yes | yes | yes | run |
+
+A mixed PR takes the union of its rows. Unit tests stay on for docs because they read docs: `api-docs-contract.test.ts` checks `docs/openapi.yaml`, and `importer-openshift/test/rbac-coverage.test.ts` reads `docs/importers/openshift.md`.
+
+The gain is limited: at most about a fifth of recent changes are docs-only. Do section 2 first.
+
+### 3.4 Traps to avoid
+
+1. **No workflow-level `paths` on required checks.** The check stays "Pending" and [blocks the merge](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks). A job skipped by `if` reports success.
+2. **Do not skip the CodeQL matrix at job level.** The matrix name is not expanded for a skipped job, so `Analyze (actions)` would never report. Gate the init and analyze steps instead.
+3. **The aggregates must stay fail-closed.** `evaluate-check.mjs` accepts `skipped` only when `ci-config` succeeded and said that lane is not required.
+4. **`validate-ci-speed-config.mjs` must learn the new rules**, including a test of the path classifier.
+5. **Pushes and schedules always run full.** `release.yml` relies on `check` and `e2e` for the branch head.
+
+## 4. Optional policy change: merge queue
+
+Both rulesets set `strict_required_status_checks_policy: true`, so each merge makes every other open PR update and rerun all of CI. A merge queue on `main` tests the merged result instead.
+
+- Needs a `merge_group` trigger in CI and CodeQL, and handling for `dependency-review`.
+- [Cannot be used with wildcard patterns](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue), so not `release/*`.
+- Availability for this public, Free-plan organization was not confirmed from the docs pages read; check it in the ruleset UI.
+- It changes the merge flow of ADR-134, so it needs its own decision.
+
+## 5. Suggested order
+
+1. S1, measured with a short spike on three or four files.
+2. S2–S4 and S7–S8, small and independent.
+3. Re-measure; then S5, S6 and the shard counts.
+4. Amend ADR-135 and build section 3.
+5. Decide on the merge queue.
