@@ -27,6 +27,12 @@ function median(values: number[]): number {
   return sorted.length % 2 === 0 ? (sorted[middle - 1]! + sorted[middle]!) / 2 : sorted[middle]!;
 }
 
+function medianMetric(results: Array<Record<string, number | string>>, name: string): number {
+  return roundMs(
+    median(results.map((result) => result[name]).filter((value): value is number => typeof value === "number")),
+  );
+}
+
 function parseArgs(argv: string[]): ProfileArgs {
   let mode: Mode = "current";
   let samples = 3;
@@ -128,8 +134,7 @@ async function profileLegacy(samples: number, migrationFileCount: number): Promi
     emit(result);
   }
 
-  const metric = (name: string) =>
-    roundMs(median(results.map((result) => result[name]).filter((value): value is number => typeof value === "number")));
+  const metric = (name: string) => medianMetric(results, name);
   emit({
     kind: "summary",
     mode: "legacy",
@@ -197,8 +202,7 @@ async function profileCurrent(samples: number, migrationFileCount: number): Prom
     await runtime.container.stop().catch(() => {});
   }
 
-  const metric = (name: string) =>
-    roundMs(median(results.map((result) => result[name]).filter((value): value is number => typeof value === "number")));
+  const metric = (name: string) => medianMetric(results, name);
   emit({
     kind: "summary",
     mode: "current",

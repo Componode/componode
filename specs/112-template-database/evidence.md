@@ -220,8 +220,8 @@ or ruleset file is modified by this branch. `node scripts/ci/validate-ci-speed-c
 initially exposed a structural drift because the image pin had moved into the
 shared context module; the validator was updated to read the centralized
 `TEST_DB_IMAGE` constant and to assert both the legacy helper and global setup
-use that constant. After the update it passed 171 checks, including full
-integration inventory coverage, no duplicate shard assignments, exact backend
+use that constant. After the update it initially passed 171 checks, including
+full integration inventory coverage, no duplicate shard assignments, exact backend
 inventory coverage, no integration/non-integration overlap, unchanged
 Playwright retry count, and no wall-clock budget gate. Required check names,
 retry counts, and validation topology are unchanged; no change-based skipping
@@ -278,8 +278,8 @@ source-only because `packages/backend/tsconfig.json` includes `src` and excludes
 
 ## CI speed validator
 
-`node scripts/ci/validate-ci-speed-config.mjs` passed all 171 checks. Relevant
-observations were: the shared PostgreSQL image is explicit
+`node scripts/ci/validate-ci-speed-config.mjs` passed all 173 checks after
+review hardening. Relevant observations were: the shared PostgreSQL image is explicit
 (`postgres:16.11-alpine`); both the helper and global setup use the shared
 constant; CI explicitly pre-pulls that image; no selective-test flags
 (`--changed`, `--related`, or `--sinceLastRun`) are present; Playwright retries
@@ -308,6 +308,29 @@ roadmap failure is resolved. ADR-135 and `researches/architecture-decisions.md`
 also carry the implementation/fidelity back-pointer required because this
 feature implements a decision surface ADR-135 had previously deferred.
 
+## Review remediation validation
+
+The first two-axis code review found no spec defects and no hard standards
+violations. Its actionable minor standards findings were remediated without
+changing the intended behavior: clone creation/drop now share one
+maintenance-client helper, both cleanup modes share one idempotent-cleanup
+factory, profiler median calculation is shared, the focused test reuses the
+shared context type while keeping its independent URI-construction oracle, and
+the CI validator now proves both historical direct-container migration suites
+use the same PostgreSQL image tag as centralized `TEST_DB_IMAGE`.
+
+Post-remediation checks passed: the focused helper suite again passed 6/6
+tests in 11.40 seconds; a one-sample current-mode profiler smoke run completed
+with exit code 0 and an 80 ms clone setup sample; the six added/changed
+TypeScript test-infrastructure entry points again passed the strict compiler
+spot check with exit code 0; and the CI speed validator passed 173 checks.
+The two additional validator checks are the direct-container image consistency
+assertions. The full package lane result above was captured before these
+small refactors; the refactors are confined to helper-internal duplication,
+profiler summarization, test typing, and validator assertions, and the focused
+behavioral suite revalidated the changed runtime path.
+
+
 ## Quickstart runbook completion
 
 The applicable validation runbook in `quickstart.md` was executed end-to-end
@@ -328,7 +351,7 @@ across the implementation and final-validation passes:
    132-file / 1,036-test integration inventory in 703.12 seconds.
 7. Final repository validation completed with exit code 0 for every command:
    backend `lint`, `typecheck`, and `build`;
-   `node scripts/ci/validate-ci-speed-config.mjs` (171 checks);
+   `node scripts/ci/validate-ci-speed-config.mjs` (173 checks after review hardening);
    `pnpm test:ci-scripts` (93/93 tests); `docs:api:check`,
    `docs:importers:check`, `docs:schema:check`, `docs:sidebar:check`, and
    `docs:oracle:check`; and the root `pnpm build` (15/15 package builds

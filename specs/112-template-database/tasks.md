@@ -223,3 +223,13 @@ This run is executed by one agent, so tasks proceed sequentially in task-ID orde
 - Commit after logical groups, not necessarily after every individual timing measurement
 - Stop at checkpoints to validate story independently
 - Do not implement change-based skipping, reduce shard count below six, add retries, alter required check names/rulesets, or modify product runtime behavior in this feature
+
+---
+
+## Phase 9: Review
+
+- [x] T039 Extract the repeated maintenance-client connect/query/close shape used by clone creation and clone drop in `packages/backend/test/helpers/testcontainers.ts` per code-review: standards
+- [x] T040 Extract the duplicated median-metric calculation in `packages/backend/scripts/profile-test-db.ts` per code-review: standards
+- [x] T041 Extract the duplicated idempotent-cleanup memoization shape shared by the shared-template and legacy fallback cleanup paths in `packages/backend/test/helpers/testcontainers.ts` per code-review: standards
+- [x] T042 Extend `scripts/ci/validate-ci-speed-config.mjs` so the direct-container migration suites' PostgreSQL image pins are checked for consistency with centralized `TEST_DB_IMAGE` without editing those existing test files per code-review: standards
+- [x] T043 Reuse the shared context type in `packages/backend/test/integration/testcontainers-template.test.ts` while preserving the test's independent URI construction oracle per code-review: standards

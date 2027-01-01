@@ -90,26 +90,46 @@ async function closeApplicationResources(): Promise<void> {
   }
 }
 
-async function dropCloneDatabase(context: SharedTestDbContext, database: string): Promise<void> {
-  const admin = new Client({ connectionString: postgresConnectionUri(context, MAINTENANCE_DATABASE_NAME) });
+async function withMaintenanceClient(
+  context: SharedTestDbContext,
+  operation: (client: Client) => Promise<void>,
+): Promise<void> {
+  const admin = new Client({
+    connectionString: postgresConnectionUri(context, MAINTENANCE_DATABASE_NAME),
+  });
   await admin.connect();
   try {
-    await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(database)} WITH (FORCE)`);
+    await operation(admin);
   } finally {
     await admin.end().catch(() => {});
   }
 }
 
+async function dropCloneDatabase(context: SharedTestDbContext, database: string): Promise<void> {
+  await withMaintenanceClient(context, async (admin) => {
+    await admin.query(`DROP DATABASE IF EXISTS ${quoteIdentifier(database)} WITH (FORCE)`);
+  });
+}
+
 async function createCloneDatabase(context: SharedTestDbContext, database: string): Promise<void> {
-  const admin = new Client({ connectionString: postgresConnectionUri(context, MAINTENANCE_DATABASE_NAME) });
-  await admin.connect();
-  try {
+  await withMaintenanceClient(context, async (admin) => {
     await admin.query(
       `CREATE DATABASE ${quoteIdentifier(database)} WITH TEMPLATE ${quoteIdentifier(context.templateDatabase)} OWNER ${quoteIdentifier(context.username)}`,
     );
-  } finally {
-    await admin.end().catch(() => {});
-  }
+  });
+}
+
+function createIdempotentCleanup(performCleanup: () => Promise<void>): () => Promise<void> {
+  let cleanupPromise: Promise<void> | null = null;
+  return async () => {
+    if (!cleanupPromise) {
+      cleanupPromise = performCleanup().catch((error: unknown) => {
+        cleanupPromise = null;
+        throw error;
+      });
+    }
+    await cleanupPromise;
+  };
 }
 
 async function startSharedTestDb(context: SharedTestDbContext): Promise<TestDb> {
@@ -159,16 +179,7 @@ async function startSharedTestDb(context: SharedTestDbContext): Promise<TestDb> 
     }
   };
 
-  let cleanupPromise: Promise<void> | null = null;
-  const cleanup = async () => {
-    if (!cleanupPromise) {
-      cleanupPromise = performCleanup().catch((error: unknown) => {
-        cleanupPromise = null;
-        throw error;
-      });
-    }
-    await cleanupPromise;
-  };
+  const cleanup = createIdempotentCleanup(performCleanup);
 
   const containerFacade = {
     getConnectionUri: () => connectionUri,
@@ -207,16 +218,7 @@ async function startLegacyTestDb(): Promise<TestDb> {
     await container.stop();
   };
 
-  let cleanupPromise: Promise<void> | null = null;
-  const cleanup = async () => {
-    if (!cleanupPromise) {
-      cleanupPromise = performCleanup().catch((error: unknown) => {
-        cleanupPromise = null;
-        throw error;
-      });
-    }
-    await cleanupPromise;
-  };
+  const cleanup = createIdempotentCleanup(performCleanup);
 
   return { db, container, cleanup };
 }

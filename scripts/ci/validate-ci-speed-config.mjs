@@ -273,6 +273,16 @@ function validateWorkflow(workflow) {
     );
     check(helperSource.includes("TEST_DB_IMAGE"), `${helperPath} uses the shared TEST_DB_IMAGE constant`);
     check(globalSetupSource.includes("TEST_DB_IMAGE"), `${globalSetupPath} uses the shared TEST_DB_IMAGE constant`);
+    for (const directContainerPath of [
+      "packages/backend/test/integration/component-group-membership.test.ts",
+      "packages/backend/test/integration/purl-identity.test.ts",
+    ]) {
+      const directContainerSource = readText(directContainerPath);
+      check(
+        directContainerSource.includes(`"${testcontainersImage}"`),
+        `${directContainerPath} direct-container PostgreSQL image matches the shared TEST_DB_IMAGE tag`,
+      );
+    }
     const postgresPullNeedle = `docker pull ${testcontainersImage}`;
     const vitestNeedle = "vitest run --config vitest.integration.config.ts";
     check(runText.includes(vitestNeedle), "backend-integration uses the integration Vitest config");

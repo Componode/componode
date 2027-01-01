@@ -3,18 +3,10 @@ import { inject, type ProvidedContext } from "vitest";
 import { sql } from "kysely";
 import { Client } from "pg";
 import { startTestDb, type TestDb } from "../helpers/testcontainers.js";
+import type { SharedTestDbContext } from "../helpers/testcontainers-template-context.js";
 import { down as down042 } from "../../src/db/migrations/042_hub_targets_rename.js";
 
 const TEMPLATE_DATABASE = "componode_migrated_template";
-
-type TemplateContext = {
-  host: string;
-  port: number;
-  username: string;
-  password: string;
-  templateDatabase: string;
-  image: string;
-};
 
 function requiredInject<K extends keyof ProvidedContext & string>(key: K): ProvidedContext[K] {
   const value = inject(key) as ProvidedContext[K] | undefined;
@@ -22,7 +14,7 @@ function requiredInject<K extends keyof ProvidedContext & string>(key: K): Provi
   return value as ProvidedContext[K];
 }
 
-function templateContext(): TemplateContext {
+function templateContext(): SharedTestDbContext {
   return {
     host: requiredInject("componodeTestDbHost"),
     port: requiredInject("componodeTestDbPort"),
@@ -33,7 +25,7 @@ function templateContext(): TemplateContext {
   };
 }
 
-function postgresUri(context: TemplateContext, database: string): string {
+function postgresUri(context: SharedTestDbContext, database: string): string {
   const uri = new URL("postgres://");
   uri.hostname = context.host;
   uri.port = String(context.port);
@@ -47,7 +39,7 @@ function databaseName(connectionUri: string): string {
   return decodeURIComponent(new URL(connectionUri).pathname.slice(1));
 }
 
-async function maintenanceClient(context: TemplateContext): Promise<Client> {
+async function maintenanceClient(context: SharedTestDbContext): Promise<Client> {
   const client = new Client({ connectionString: postgresUri(context, "postgres") });
   await client.connect();
   return client;
