@@ -65,7 +65,7 @@ export function composeUp(env: NodeJS.ProcessEnv, services: string[] = []): void
 
 export function composeDown(env: NodeJS.ProcessEnv = {}): void {
   try {
-    compose(['down', '-v', '--remove-orphans'], env);
+    compose(['down', '-v', '--remove-orphans', '--timeout', '0'], env);
   } catch {
     // down is best-effort during failure cleanup.
   }

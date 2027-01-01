@@ -16,12 +16,16 @@ concurrency:
 jobs:
   ci-config:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     outputs:
       backend-integration-matrix: ${{ steps.matrix.outputs.backend-integration-matrix }}
       playwright-desktop-matrix: ${{ steps.playwright-matrix.outputs.playwright-desktop-matrix }}
+      dependency-audit-required: ${{ steps.dependency-audit.outputs.required }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -40,8 +44,42 @@ jobs:
           matrix="$(node scripts/ci/playwright-desktop-matrix.mjs)"
           echo "playwright-desktop-matrix=${matrix}" >> "$GITHUB_OUTPUT"
 
+      - name: Detect dependency metadata changes
+        id: dependency-audit
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set -euo pipefail
+          args=(--event-name "$EVENT_NAME")
+          detector="scripts/ci/detect-dependency-metadata-changes.mjs"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            args+=(--base-sha "$BASE_SHA" --head-sha "$HEAD_SHA")
+            base_ref="$BASE_REF"
+            detector="$(mktemp --suffix=.mjs)"
+            classifier_available=false
+            if git fetch origin "+refs/heads/${base_ref}:refs/remotes/origin/${base_ref}" 2>/dev/null &&
+              git show "origin/${base_ref}:scripts/ci/detect-dependency-metadata-changes.mjs" > "$detector" 2>/dev/null; then
+              classifier_available=true
+            fi
+            if [ "$classifier_available" != "true" ]; then
+              {
+                echo "required=true"
+                echo "reason=base-classifier-unavailable"
+                echo "files<<componode-dependency-files"
+                echo "componode-dependency-files"
+              } >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          node "$detector" "${args[@]}"
+
   release-version-guard:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -61,6 +99,8 @@ jobs:
 
   static-build-docs:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: ci-config
     env:
       CI_TIMING_LANE: static-build-docs
     steps:
@@ -96,6 +136,9 @@ jobs:
       - name: Validate Playwright shard topology
         run: node scripts/ci/validate-playwright-shard-config.mjs
 
+      - name: Validate quick-wins topology
+        run: node scripts/ci/validate-quick-wins-config.mjs
+
       - name: Validate release inputs
         run: node scripts/ci/validate-release-inputs.mjs
 
@@ -109,6 +152,7 @@ jobs:
         run: pnpm test:ci-scripts
 
       - name: Audit production dependencies
+        if: ${{ needs.ci-config.outputs.dependency-audit-required == 'true' }}
         run: pnpm audit --prod --audit-level=high
 
       - name: Lint
@@ -163,6 +207,7 @@ jobs:
 
   unit-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       CI_TIMING_LANE: unit-tests
     steps:
@@ -214,6 +259,7 @@ jobs:
 
   backend-integration:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: ci-config
     strategy:
       fail-fast: false
@@ -244,6 +290,9 @@ jobs:
       - name: Build backend dependency graph
         run: pnpm --filter "@componode/backend^..." build
 
+      - name: Pull PostgreSQL test image
+        run: docker pull postgres:16.11-alpine
+
       - name: Run backend integration shard
         run: pnpm --filter @componode/backend exec vitest run --config vitest.integration.config.ts --shard="${{ matrix.index }}/${{ matrix.count }}"
 
@@ -269,6 +318,7 @@ jobs:
 
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [ci-config, release-version-guard, static-build-docs, unit-tests, backend-integration]
     if: always()
     env:
@@ -314,6 +364,7 @@ jobs:
   dependency-review:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -329,7 +380,7 @@ jobs:
 
   e2e-desktop:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     needs: ci-config
     strategy:
       fail-fast: false
@@ -367,6 +418,24 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      - name: Resolve cache write policy
+        id: cache-policy
+        shell: bash
+        run: |
+          write_cache=false
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ matrix.index || 0 }}" = "1" ]; then
+            write_cache=true
+          fi
+          for scope in app agent mocks runner; do
+            bake_target="$scope"
+            if [ "$scope" = "mocks" ]; then bake_target="mock-github"; fi
+            if [ "$write_cache" = "true" ]; then
+              echo "${scope}-cache-to=${bake_target}.cache-to=type=gha,mode=max,scope=componode-pw-${scope},ignore-error=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "${scope}-cache-to=" >> "$GITHUB_OUTPUT"
+            fi
+          done
+
       - name: Build workload images with Buildx Bake
         uses: docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4 # v6.10.0
         env:
@@ -386,27 +455,13 @@ jobs:
           load: true
           set: |
             app.cache-from=type=gha,scope=componode-pw-app
-            app.cache-to=type=gha,mode=max,scope=componode-pw-app,ignore-error=true
+            ${{ steps.cache-policy.outputs.app-cache-to }}
             agent.cache-from=type=gha,scope=componode-pw-agent
-            agent.cache-to=type=gha,mode=max,scope=componode-pw-agent,ignore-error=true
-            mock-github.cache-from=type=gha,scope=componode-pw-mock-github
-            mock-github.cache-to=type=gha,mode=max,scope=componode-pw-mock-github,ignore-error=true
-            mock-alibaba.cache-from=type=gha,scope=componode-pw-mock-alibaba
-            mock-alibaba.cache-to=type=gha,mode=max,scope=componode-pw-mock-alibaba,ignore-error=true
-            mock-docker-engine.cache-from=type=gha,scope=componode-pw-mock-docker-engine
-            mock-docker-engine.cache-to=type=gha,mode=max,scope=componode-pw-mock-docker-engine,ignore-error=true
-            mock-kubernetes.cache-from=type=gha,scope=componode-pw-mock-kubernetes
-            mock-kubernetes.cache-to=type=gha,mode=max,scope=componode-pw-mock-kubernetes,ignore-error=true
-            mock-openshift.cache-from=type=gha,scope=componode-pw-mock-openshift
-            mock-openshift.cache-to=type=gha,mode=max,scope=componode-pw-mock-openshift,ignore-error=true
-            mock-url-importers.cache-from=type=gha,scope=componode-pw-mock-url-importers
-            mock-url-importers.cache-to=type=gha,mode=max,scope=componode-pw-mock-url-importers,ignore-error=true
-            mock-url-check-target.cache-from=type=gha,scope=componode-pw-mock-url-check-target
-            mock-url-check-target.cache-to=type=gha,mode=max,scope=componode-pw-mock-url-check-target,ignore-error=true
-            mock-control.cache-from=type=gha,scope=componode-pw-mock-control
-            mock-control.cache-to=type=gha,mode=max,scope=componode-pw-mock-control,ignore-error=true
+            ${{ steps.cache-policy.outputs.agent-cache-to }}
+            mock-github.cache-from=type=gha,scope=componode-pw-mocks
+            ${{ steps.cache-policy.outputs.mocks-cache-to }}
             runner.cache-from=type=gha,scope=componode-pw-runner
-            runner.cache-to=type=gha,mode=max,scope=componode-pw-runner,ignore-error=true
+            ${{ steps.cache-policy.outputs.runner-cache-to }}
 
       - name: Write image build timing artifact
         if: ${{ !cancelled() }}
@@ -434,7 +489,13 @@ jobs:
         working-directory: playwright
         env:
           PW_PREBUILT_IMAGES: "1"
-        run: pnpm e2e:debug -- --project=chromium-desktop --shard="${{ matrix.index }}/${{ matrix.count }}"
+        run: |
+          mapfile -t DESKTOP_FILES < <(node ../scripts/ci/playwright-desktop-shard-files.mjs --index "${{ matrix.index }}" --count "${{ matrix.count }}")
+          if [ "${#DESKTOP_FILES[@]}" -eq 0 ]; then
+            echo "::error::Curated desktop shard assignment is empty"
+            exit 1
+          fi
+          pnpm e2e:debug -- --project=chromium-desktop "${DESKTOP_FILES[@]}"
 
       - name: Write lane timing artifact
         if: ${{ !cancelled() }}
@@ -472,7 +533,7 @@ jobs:
 
   e2e-browser-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     env:
       CI_TIMING_LANE: e2e-browser-smoke
       PW_COMPOSE_PROJECT: componode-pw-smoke
@@ -525,27 +586,9 @@ jobs:
           load: true
           set: |
             app.cache-from=type=gha,scope=componode-pw-app
-            app.cache-to=type=gha,mode=max,scope=componode-pw-app,ignore-error=true
             agent.cache-from=type=gha,scope=componode-pw-agent
-            agent.cache-to=type=gha,mode=max,scope=componode-pw-agent,ignore-error=true
-            mock-github.cache-from=type=gha,scope=componode-pw-mock-github
-            mock-github.cache-to=type=gha,mode=max,scope=componode-pw-mock-github,ignore-error=true
-            mock-alibaba.cache-from=type=gha,scope=componode-pw-mock-alibaba
-            mock-alibaba.cache-to=type=gha,mode=max,scope=componode-pw-mock-alibaba,ignore-error=true
-            mock-docker-engine.cache-from=type=gha,scope=componode-pw-mock-docker-engine
-            mock-docker-engine.cache-to=type=gha,mode=max,scope=componode-pw-mock-docker-engine,ignore-error=true
-            mock-kubernetes.cache-from=type=gha,scope=componode-pw-mock-kubernetes
-            mock-kubernetes.cache-to=type=gha,mode=max,scope=componode-pw-mock-kubernetes,ignore-error=true
-            mock-openshift.cache-from=type=gha,scope=componode-pw-mock-openshift
-            mock-openshift.cache-to=type=gha,mode=max,scope=componode-pw-mock-openshift,ignore-error=true
-            mock-url-importers.cache-from=type=gha,scope=componode-pw-mock-url-importers
-            mock-url-importers.cache-to=type=gha,mode=max,scope=componode-pw-mock-url-importers,ignore-error=true
-            mock-url-check-target.cache-from=type=gha,scope=componode-pw-mock-url-check-target
-            mock-url-check-target.cache-to=type=gha,mode=max,scope=componode-pw-mock-url-check-target,ignore-error=true
-            mock-control.cache-from=type=gha,scope=componode-pw-mock-control
-            mock-control.cache-to=type=gha,mode=max,scope=componode-pw-mock-control,ignore-error=true
+            mock-github.cache-from=type=gha,scope=componode-pw-mocks
             runner.cache-from=type=gha,scope=componode-pw-runner
-            runner.cache-to=type=gha,mode=max,scope=componode-pw-runner,ignore-error=true
 
       - name: Write image build timing artifact
         if: ${{ !cancelled() }}
@@ -611,6 +654,7 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: [ci-config, e2e-desktop, e2e-browser-smoke]
     if: always()
     env:

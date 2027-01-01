@@ -12,6 +12,16 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    paths:
+      - "docs/**"
+      - "docs-site/**"
+      - "CONTEXT.md"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - ".nvmrc"
+      - "scripts/ci/patch-legacy-docs-build-identity.mjs"
+      - "scripts/ci/validate-docs-build-identity.mjs"
+      - ".github/workflows/docs.yml"
   # REST/API-created annotated tags emit `create`, not necessarily `push`.
   # The build job filters branch-create events out below.
   create:
@@ -124,11 +134,13 @@ jobs:
       # the workspace root — the action cannot infer the version from
       # packageManager and must be pinned explicitly (matches package.json).
       - name: Install pnpm
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 9.15.2
 
       - name: Setup Node.js
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: prod-src/.nvmrc
@@ -137,10 +149,12 @@ jobs:
         run: node dev-src/scripts/ci/patch-legacy-docs-build-identity.mjs --source-root prod-src --canonical-root dev-src
 
       - name: Install dependencies (production)
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         working-directory: prod-src
         run: pnpm install --frozen-lockfile
 
       - name: Build production docs
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         working-directory: prod-src
         env:
           VITE_DOCS_TRACK: production
@@ -149,10 +163,12 @@ jobs:
         run: pnpm docs:build
 
       - name: Install dependencies (development)
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         working-directory: dev-src
         run: pnpm install --frozen-lockfile
 
       - name: Build development docs
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         working-directory: dev-src
         env:
           DOCS_BASE: /componode/dev/
@@ -163,12 +179,15 @@ jobs:
         run: pnpm docs:build
 
       - name: Validate production docs build identity
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         run: node dev-src/scripts/ci/validate-docs-build-identity.mjs --dist prod-src/docs-site/.vitepress/dist --track production --version "${{ steps.docidentity.outputs.prod_version }}" --source "${{ steps.docidentity.outputs.prod_source }}"
 
       - name: Validate development docs build identity
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         run: node dev-src/scripts/ci/validate-docs-build-identity.mjs --dist dev-src/docs-site/.vitepress/dist --track development --version "${{ steps.docidentity.outputs.dev_version }}" --source "${{ steps.docidentity.outputs.dev_source }}"
 
       - name: Compose combined artifact
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         run: |
           mkdir -p combined/dev
           cp -r prod-src/docs-site/.vitepress/dist/. combined/
@@ -176,6 +195,7 @@ jobs:
           echo "Combined artifact: production at root, development under /dev/"
 
       - name: Upload pages artifact
+        if: ${{ steps.prerelease.outputs.skip_deploy != 'true' }}
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: combined

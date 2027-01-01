@@ -53,20 +53,24 @@ function loadYaml() {
   }
 }
 
-const EXPECTED_TARGETS = {
+const BUILD_TARGETS = {
   app: "componode-pw/app:local",
   agent: "componode-pw/agent:local",
-  "mock-github": "componode-pw/mock-github:local",
-  "mock-alibaba": "componode-pw/mock-alibaba:local",
-  "mock-docker-engine": "componode-pw/mock-docker-engine:local",
-  "mock-kubernetes": "componode-pw/mock-kubernetes:local",
-  "mock-openshift": "componode-pw/mock-openshift:local",
-  "mock-url-importers": "componode-pw/mock-url-importers:local",
-  "mock-url-check-target": "componode-pw/mock-url-check-target:local",
-  "mock-control": "componode-pw/mock-control:local",
+  "mock-github": "componode-pw/mocks:local",
   runner: "componode-pw/runner:local",
 };
-const TARGETS = Object.keys(EXPECTED_TARGETS);
+const TARGETS = Object.keys(BUILD_TARGETS);
+const CACHE_SCOPES = ["app", "agent", "mocks", "runner"];
+const MOCK_SERVICES = [
+  "mock-github",
+  "mock-alibaba",
+  "mock-docker-engine",
+  "mock-kubernetes",
+  "mock-openshift",
+  "mock-url-importers",
+  "mock-url-check-target",
+  "mock-control",
+];
 const SETUP_BUILDX_USES = "docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069";
 const BAKE_USES = "docker/bake-action@5be5f02ff8819ecd3092ea6b2e6261c31774f2b4";
 const UPLOAD_USES = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9";
@@ -138,13 +142,20 @@ function validateCompose(yaml) {
   const buildTargets = Object.keys(services).filter((name) => services[name]?.build).sort();
   check(
     JSON.stringify(buildTargets) === JSON.stringify([...TARGETS].sort()),
-    "playwright/compose.test.yml buildable services are exactly the eleven expected workload targets",
+    "playwright/compose.test.yml buildable services are exactly app, agent, mock-github, and runner",
   );
 
   for (const target of TARGETS) {
     const service = services[target];
     check(Boolean(service?.build), `${target} remains a locally built Compose service`);
-    check(service?.image === EXPECTED_TARGETS[target], `${target} uses explicit local image ${EXPECTED_TARGETS[target]}`);
+    check(service?.image === BUILD_TARGETS[target], `${target} uses explicit local image ${BUILD_TARGETS[target]}`);
+  }
+
+  for (const mock of MOCK_SERVICES) {
+    check(services[mock]?.image === "componode-pw/mocks:local", `${mock} consumes the shared componode-pw/mocks:local image`);
+    if (mock !== "mock-github") {
+      check(!services[mock]?.build, `${mock} does not rebuild the shared mocks image`);
+    }
   }
 
   for (const external of ["postgres", "caddy", "dex"]) {
@@ -214,16 +225,53 @@ function validateWorkflow(yaml) {
       check(Boolean(bake.env?.[envName]), `${lane.id} bake supplies non-secret placeholder ${envName}`);
     }
 
+    const policyStep = steps.find((step) => step.name === "Resolve cache write policy");
+    const isDesktopWriterLane = lane.id === "e2e-desktop";
+    if (isDesktopWriterLane) {
+      check(Boolean(policyStep), `${lane.id} resolves cache write policy before bake`);
+      if (policyStep) {
+        check(
+          policyStep.run.includes('github.event_name') &&
+            policyStep.run.includes('refs/heads/main') &&
+            policyStep.run.includes('matrix.index'),
+          `${lane.id} cache writer condition is limited to main push desktop shard 1`,
+        );
+        check(
+          policyStep.run.includes("for scope in app agent mocks runner") && policyStep.run.includes("${scope}-cache-to"),
+          `${lane.id} emits conditional cache-to outputs for app, agent, mocks, and runner`,
+        );
+      }
+    } else {
+      check(!policyStep, `${lane.id} has no cache-writer policy step`);
+    }
+
     const setText = String(bake.with?.set ?? "");
-    for (const target of TARGETS) {
+    const bakeTargetForScope = { app: "app", agent: "agent", mocks: "mock-github", runner: "runner" };
+    for (const scope of CACHE_SCOPES) {
+      const bakeTarget = bakeTargetForScope[scope];
       check(
-        setText.includes(`${target}.cache-from=type=gha,scope=componode-pw-${target}`),
-        `${lane.id} ${target} imports image-specific type=gha cache scope`,
+        setText.includes(`${bakeTarget}.cache-from=type=gha,scope=componode-pw-${scope}`),
+        `${lane.id} ${bakeTarget} imports shared type=gha cache scope componode-pw-${scope}`,
       );
+      if (isDesktopWriterLane) {
+        check(
+          setText.includes(`\${{ steps.cache-policy.outputs.${scope}-cache-to }}`),
+          `${lane.id} ${bakeTarget} uses the conditional ${scope} cache-write output`,
+        );
+      }
+    }
+    if (isDesktopWriterLane) {
       check(
-        setText.includes(`${target}.cache-to=type=gha,mode=max,scope=componode-pw-${target},ignore-error=true`),
-        `${lane.id} ${target} exports image-specific type=gha cache scope with mode=max`,
+        !setText.split("\n").some((line) => line.includes(".cache-to=") && !line.includes("steps.cache-policy.outputs")),
+        `${lane.id} bake set contains no unconditional cache-to line`,
       );
+    } else {
+      check(!setText.includes("steps.cache-policy.outputs"), `${lane.id} bake set contains no cache-writer output references`);
+      check(!setText.includes("cache-to"), `${lane.id} bake set contains no cache-to configuration`);
+    }
+
+    for (const retiredScope of ["mock-alibaba", "mock-docker-engine", "mock-kubernetes", "mock-openshift", "mock-url-importers", "mock-url-check-target", "mock-control"]) {
+      check(!setText.includes(`componode-pw-${retiredScope}`), `${lane.id} does not use retired per-mock cache scope ${retiredScope}`);
     }
 
     const e2eRun = steps.find((step) => step.name === "Run Playwright lane");
@@ -287,6 +335,18 @@ function validateDockerignore() {
   for (const pattern of ["**/node_modules", "**/dist", "**/.env*"]) {
     check(text.includes(pattern), `.dockerignore retains ${pattern}`);
   }
+  for (const pattern of ["docs/", "docs-site/", "playwright/", ".github/", ".changeset/", ".claude/", ".agents/", "CONTEXT.md", "CLAUDE.md"]) {
+    check(text.split(/\r?\n/).map((line) => line.trim()).includes(pattern), `.dockerignore excludes ${pattern}`);
+  }
+}
+
+function validateComposeDown() {
+  const text = readText("playwright/scripts/compose.ts");
+  check(
+    text.includes("'down', '-v', '--remove-orphans', '--timeout', '0'") ||
+      text.includes("'down', '-v', '--timeout', '0', '--remove-orphans'"),
+    "composeDown passes --timeout 0 while retaining volume and orphan cleanup",
+  );
 }
 
 const yaml = loadYaml();
@@ -307,6 +367,7 @@ if (yaml) {
 }
 validateRunner();
 validateDockerignore();
+validateComposeDown();
 
 console.log(`\nDocker cache config validation: ${passes.length} checks passed, ${failures.length} failed`);
 if (failures.length > 0) {

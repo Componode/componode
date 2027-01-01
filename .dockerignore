@@ -14,4 +14,13 @@
 researches
 specs
 AGENTS.md
+CONTEXT.md
+CLAUDE.md
 README.md
+docs/
+docs-site/
+playwright/
+.github/
+.changeset/
+.claude/
+.agents/

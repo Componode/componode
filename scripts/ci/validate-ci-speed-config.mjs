@@ -137,6 +137,9 @@ function validateWorkflow(workflow) {
   for (const jobId of requiredJobs) {
     check(Boolean(jobs[jobId]), `${jobId} job exists`);
   }
+  for (const [jobId, job] of Object.entries(jobs)) {
+    check(job?.["timeout-minutes"] === 15, `${jobId} has timeout-minutes: 15`);
+  }
 
   const ciConfig = jobs["ci-config"];
   if (ciConfig) {
@@ -145,8 +148,41 @@ function validateWorkflow(workflow) {
       "ci-config exposes backend-integration-matrix output",
     );
     check(
+      ciConfig.outputs?.["dependency-audit-required"] === "${{ steps.dependency-audit.outputs.required }}",
+      "ci-config exposes dependency-audit-required output",
+    );
+    check(
+      stepTexts(ciConfig).some((step) => step.uses.startsWith("actions/checkout@") && String(step.with?.["fetch-depth"] ?? "") === "0"),
+      "ci-config checks out sufficient history for pull-request dependency diffs",
+    );
+    check(
       allRunText(ciConfig).includes("backend-integration-matrix.mjs"),
       "ci-config generates the matrix with scripts/ci/backend-integration-matrix.mjs",
+    );
+    const ciConfigRunText = allRunText(ciConfig);
+    check(
+      ciConfigRunText.includes("detect-dependency-metadata-changes.mjs"),
+      "ci-config runs the dependency metadata change detector",
+    );
+    check(
+      ciConfigRunText.includes("BASE_REF") && JSON.stringify(ciConfig).includes("github.event.pull_request.base.ref"),
+      "ci-config receives the pull-request base branch ref",
+    );
+    check(
+      ciConfigRunText.includes('git show "origin/${base_ref}:scripts/ci/detect-dependency-metadata-changes.mjs"'),
+      "ci-config extracts the dependency classifier from the base branch",
+    );
+    check(
+      ciConfigRunText.includes("base-classifier-unavailable"),
+      "ci-config fails closed to audit when the base classifier is unavailable",
+    );
+    check(
+      ciConfigRunText.includes('node "$detector"'),
+      "ci-config executes the resolved classifier path rather than trusting the pull-request script directly",
+    );
+    check(
+      ciConfigRunText.includes("mktemp --suffix=.mjs"),
+      "ci-config temporary classifier path preserves ESM .mjs semantics",
     );
   }
 
@@ -170,6 +206,7 @@ function validateWorkflow(workflow) {
 
   const staticJob = jobs["static-build-docs"];
   if (staticJob) {
+    check(asArray(staticJob.needs).includes("ci-config"), "static-build-docs depends on ci-config for audit gating");
     const runText = allRunText(staticJob);
     for (const expected of [
       "pnpm audit --prod --audit-level=high",
@@ -183,12 +220,21 @@ function validateWorkflow(workflow) {
       "docs:oracle:check",
       "pnpm docs:build",
       "validate-ci-speed-config.mjs",
+      "validate-quick-wins-config.mjs",
       "validate-release-inputs.mjs",
       "validate-release-safety-config.mjs",
       "validate-trunk-release-config.sh",
       "pnpm test:ci-scripts",
     ]) {
       check(runText.includes(expected), `static-build-docs retains ${expected}`);
+    }
+    const auditStep = stepTexts(staticJob).find((step) => step.run.trim() === "pnpm audit --prod --audit-level=high");
+    check(Boolean(auditStep), "static-build-docs has a discrete production audit step");
+    if (auditStep) {
+      check(
+        auditStep.if.includes("needs.ci-config.outputs.dependency-audit-required == 'true'"),
+        "static-build-docs production audit runs only when dependency metadata changed or the event is not a pull request",
+      );
     }
   }
 
@@ -212,7 +258,28 @@ function validateWorkflow(workflow) {
       "backend-integration matrix is generated from ci-config output",
     );
     const runText = allRunText(backend);
-    check(runText.includes("vitest.integration.config.ts"), "backend-integration uses the integration Vitest config");
+    const helperPath = "packages/backend/test/helpers/testcontainers.ts";
+    const helperSource = readText(helperPath);
+    const imageMatch = helperSource.match(/PostgreSqlContainer\("([^"]+)"\)/);
+    check(Boolean(imageMatch), `${helperPath} declares a PostgreSqlContainer image reference`);
+    const testcontainersImage = imageMatch?.[1] ?? "";
+    check(
+      /^postgres:\d+(\.\d+)*(-[a-z0-9]+)?$/.test(testcontainersImage),
+      `${helperPath} PostgreSQL image is an explicit immutable-looking tag (got: ${testcontainersImage || "none"})`,
+    );
+    const postgresPullNeedle = `docker pull ${testcontainersImage}`;
+    const vitestNeedle = "vitest run --config vitest.integration.config.ts";
+    check(runText.includes(vitestNeedle), "backend-integration uses the integration Vitest config");
+    check(
+      runText.includes(postgresPullNeedle),
+      `backend-integration explicitly pulls the Testcontainers PostgreSQL image declared in ${helperPath}`,
+    );
+    if (runText.includes(postgresPullNeedle) && runText.includes(vitestNeedle)) {
+      check(
+        runText.indexOf(postgresPullNeedle) < runText.indexOf(vitestNeedle),
+        "backend-integration pulls PostgreSQL before starting integration tests",
+      );
+    }
     check(
       runText.includes('--shard="${{ matrix.index }}/${{ matrix.count }}"'),
       "backend-integration passes matrix index/count to Vitest built-in sharding",
@@ -396,6 +463,11 @@ function validateShardCoverage(count) {
   check(combined.size === backendInventory.length, "backend validation lanes exactly match the complete backend test inventory");
 }
 
+function validateRetryCounts() {
+  const playwrightConfig = readText("playwright/playwright.config.ts");
+  check(/retries:\s*1/.test(playwrightConfig), "Playwright retry count remains unchanged at 1");
+}
+
 const yaml = loadYaml();
 if (yaml) {
   try {
@@ -406,6 +478,7 @@ if (yaml) {
   }
 }
 
+validateRetryCounts();
 const count = readShardConfig();
 validateMatrixGenerator(count);
 validateShardCoverage(count);

@@ -70,6 +70,23 @@ remain `chromium-desktop` plus the `@smoke` Firefox and WebKit projects, with
 responsive coverage in explicit viewport-resizing desktop tests rather than a
 broad narrow project.
 
+Recurring-maintenance automation is deliberately bounded. Every job in
+`ci.yml` has an explicit 15-minute timeout (release workflows use their own
+longer bounds), and backend integration lanes pull the exact
+Testcontainers PostgreSQL image before tests start. Production dependency
+audit remains unconditional for non-PR validation, but ordinary pull requests
+run it only when dependency metadata changed; a separate daily trunk audit
+preserves time-based advisory detection. Desktop lanes distribute Playwright
+spec files through a deterministic line-weighted file assignment rather than
+Playwright's contiguous built-in shard ordering. The workload builds one
+shared mock-services image and uses four reusable cache identities (`app`,
+`agent`, `mocks`, `runner`); every lane reads cache, while only desktop shard
+1 on a `main` push writes cache. Lane teardown uses a zero stop timeout for
+the disposable Compose workload. Documentation builds are path-scoped and
+skip discarded output work when a pre-release trunk deployment is impossible;
+Scorecard pushes are limited to the default branch because publication only
+works there.
+
 CI timing summaries and JSON artifacts are measurement evidence only; they never
 fail a pull request because a wall-clock budget was exceeded. Superseded
 pull-request runs for the same pull request may cancel, but push runs on `main`
