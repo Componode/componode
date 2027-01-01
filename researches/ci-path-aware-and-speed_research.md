@@ -43,6 +43,17 @@ S1 and S2 matter most. The e2e jobs stay the critical path after S1, so S2, S3 a
 
 S1 fits ADR-135, which names template databases as the next step. Going below 6 shards needs an ADR-135 amendment and a change to `validate-ci-speed-config.mjs`, which enforces 6–8.
 
+### 2.1 Build the e2e images once (follow-on to S2–S4)
+
+The three desktop shards and the browser smoke job each build the same images (58–223 s per job). S1 does not help them, and S2–S4 only make each build cheaper. One build job could feed all four:
+
+| Way to share | Trade-off |
+| --- | --- |
+| Workflow artifact (`docker save`, `docker load`) | No extra permissions; works for fork PRs. The runner image includes browsers, so transfer may cost as much as a warm build |
+| Push to GHCR, pull by digest | Reuses layers better, but needs `packages: write`, which fork PRs do not get |
+
+This mainly saves runner minutes. Wall-clock time may not improve, because four jobs wait for the build and still transfer the images. Image sizes and transfer times are not measured. ADR-135 decision 7 starts with cache reuse, not publication: do S2–S4, re-measure, then try the artifact option on one run.
+
 ## 3. Change-aware validation
 
 ### 3.1 Conflict with a ratified ADR
@@ -121,10 +132,36 @@ Both rulesets set `strict_required_status_checks_policy: true`, so each merge ma
 - Availability for this public, Free-plan organization was not confirmed from the docs pages read; check it in the ruleset UI.
 - It changes the merge flow of ADR-134, so it needs its own decision.
 
-## 6. Suggested order
+## 6. Replay over the last 40 pull requests
 
-1. S1, measured with a short spike on three or four files.
-2. Timeouts, Dependabot groups, S2–S4 and S7–S8: small and independent.
-3. Re-measure; then S5, S6 and the shard counts.
+Sample: #360–#399, all states, with every CI and CodeQL run (66 CI runs). "Saved" removes the jobs that section 3.3 would skip, so it is an upper bound. One e2e job that had not finished is not counted.
+
+| Classes in the PR | PRs | Runner-minutes | Saved |
+| --- | --- | --- | --- |
+| full | 26 | 3,095 | 61 |
+| inert | 4 | 356 | 352 |
+| automation | 3 | 197 | 189 |
+| image | 2 | 188 | 111 |
+| docs | 1 | 132 | 124 |
+| e2e harness | 2 | 130 | 77 |
+| package tests | 1 | 66 | 30 |
+| mixed, without full | 1 | 70 | 35 |
+| **Total** | **40** | **4,234** | **977 (23%)** |
+
+What this changes in the plan:
+
+1. **Change classes are worth about a quarter, not more.** 26 PRs are full and use 73% of the minutes. S1 and the image work (S2–S4, section 2.1) matter more.
+2. **Repeat rounds are 39% of CI minutes** (1,574 of 4,076): 14 from new commits (840 min), 9 from Dependabot rebases or recreations (567 min), 3 from merging `main` (168 min).
+3. **Dependabot PRs are 16 of the 40 and about 39% of all minutes.** Most change manifests and the lockfile, so paths cannot safely narrow them. Group more, and consider `rebase-strategy: disabled` so that a PR is rebased only when someone is about to merge it. #384 ran CI 5 times and #383 4 times.
+4. **The preflight gate is worth less than it looks.** Only 4 of 66 runs failed the static job; the integration and e2e jobs in those runs used 230 min (5%). It adds 1–2 min to every green run, so do it after S1 or not at all.
+5. **A 15-minute timeout is safe.** The slowest successful job took 613 s.
+6. **Flakiness and superseded runs are not the problem.** No run was re-attempted, integration jobs failed 4 of 396 times (causes not examined), and cancelled jobs used 20 min.
+7. **Release version PRs (#392, #394) are a possible extra class.** They change version fields and changelogs, and `main` pushes still run full. Detecting that needs a content check, not a path rule; low priority.
+
+## 7. Suggested order
+
+1. Timeouts, Dependabot groups and rebase strategy, S2–S4 and S7–S8: small, independent, no ADR change.
+2. S1, measured with a short spike on three or four files. It is the largest single change for the 26 full PRs.
+3. Re-measure; then S5, S6, the shard counts, section 2.1 and the preflight gate.
 4. Amend ADR-135 and build section 3.
 5. Decide on the merge queue.
