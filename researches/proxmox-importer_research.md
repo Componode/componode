@@ -290,12 +290,13 @@ node addressed by name is not.
 
 | Option | Verdict |
 | --- | --- |
-| A. Typed `https` URL only | Works by name, not by IP; relies on a gap in the guard |
+| A. Typed `https` URL only | Works by name, not by IP; relies on a known limit of the guard |
 | **B. Typed URL or Hub-managed `PROXMOX` target (ADR-139)** | **Recommended.** An administrator registers private addresses |
 | C. Agent only | Forces an Import Agent on every user |
 
-The DNS behaviour applies to every importer and deserves its own review; this
-design must not depend on it.
+ADR-106 records this as a residual risk (DNS rebinding) and advises restricting
+container egress. It applies to other importers too. This design offers targets
+for private addresses so it does not depend on that limit.
 
 Design: `https` only (Proxmox serves nothing else on 8006); the target profile
 accepts one or more node URLs, tried in order, so one node being down does not
@@ -490,7 +491,7 @@ only within one Source [R].
 | Q7 | Pool as the tag `app:<pool>`? | Yes | Pools are often used for access control |
 | Q8 | Offline node: fail the run, or teach the core to preserve its guests? | Fail the run in phase 1 | One node down blocks all imports |
 | Q9 | Warn or refuse a token with write rights? | Warn | Refusing enforces least privilege |
-| Q10 | Fix DNS resolution in the URL guard first? | Review separately | This importer adds another exposed URL |
+| Q10 | Is ADR-106's residual DNS risk still acceptable for a token-bearing importer? | Yes | A typed name can reach a private host |
 
 ## 15. Risks
 
@@ -513,5 +514,5 @@ Read 2027-01-01:
 - The test cluster's API schema (9.2)
 
 Repository: `packages/core/src/{validation/url-safety,constants}`,
-`packages/importer-docker`, `packages/importer-openshift`; ADR-013, 090, 112,
+`packages/importer-docker`, `packages/importer-openshift`; ADR-013, 090, 106, 112,
 113, 119, 120, 129, 136, 139.
