@@ -1,0 +1,583 @@
+# n8n Importer Research
+
+**Purpose:** Assess the n8n Public REST API as a source for a read-only `n8n`
+Componode importer, and propose its end-to-end design: catalog mapping,
+identity, security, configuration, UX, documentation, testing and delivery.
+
+**Scope:** Research only — no code or schema changes. **Status: not grilled, not
+ratified.** Every recommendation below is a proposal; §14 lists the decisions a
+grilling session must settle before an ADR or spec is written. Reviewed
+2027-01-01.
+
+---
+
+## 1. Executive view
+
+n8n is a strong importer source. One paginated call, `GET /api/v1/workflows`,
+returns every workflow with its nodes, publication state, tags and owning
+project — enough for a useful inventory with a **single API key scope**
+(`workflow:list`). The catalog value is that workflows are production software
+that usually appears in no repository, cluster or cloud inventory: they run on
+schedules and webhooks, hold credentials to business systems, and call each
+other.
+
+Recommended first release:
+
+- one `ACCOUNT` component for the n8n instance, one `JOB` component per
+  workflow, optionally one `DATABASE` component per data table;
+- operational status from publication state;
+- opt-in `DEPENDS_ON` edges to sub-workflows and data tables;
+- a strict data-minimisation allowlist (workflow JSON can contain secrets and
+  real customer data);
+- a new `N8N` Hub target kind, because **self-hosted n8n is usually on a
+  private network, which the existing URL guard rejects** (§7). This is the
+  largest design decision.
+
+No SDK is needed; the importer uses `node:http`/`node:https`.
+
+## 2. Method and evidence levels
+
+| Tag | Meaning |
+| --- | --- |
+| **[I]** | Observed on the local test instance (n8n **3.7.9**, self-hosted, community licence), GET requests only |
+| **[S]** | Read from that instance's own OpenAPI document, `/api/v1/openapi.yml` (142 paths) |
+| **[D]** | Published n8n documentation (§16) |
+| **[R]** | This repository's source or ADRs |
+| **[A]** | Assumption from general n8n knowledge — **not verified**, must be checked before specification |
+
+**Important limitation.** The test instance was empty: zero workflows,
+executions, credentials, tags and data tables, and one owner user. The API key
+is read-only, so no fixtures could be created. Response *shapes* come from the
+instance's OpenAPI schema [S]; **no real workflow object has been observed**.
+Everything about node `type` strings and `parameters` content is [A]. §12.3
+defines the fixture set that closes this gap.
+
+## 3. n8n API facts
+
+### 3.1 Access
+
+| Topic | Fact |
+| --- | --- |
+| Base path | `/api/v1` [D][S] |
+| Auth | Header `X-N8N-API-KEY` [D][S]. The key is a JWT with audience `public-api` and an expiry [I] |
+| Availability | All self-hosted editions; Cloud Starter, Pro, Enterprise. **Not on the Cloud free trial** [D] |
+| Disabling | `N8N_PUBLIC_API_DISABLED=true`; Swagger UI via `N8N_PUBLIC_API_SWAGGERUI_DISABLED=true` [D] |
+| Scopes | All plans from n8n **2.14.0**; earlier non-Enterprise keys have full access [D] |
+| Pagination | `limit` (default 100, max 250) and `cursor`; envelope `{data, nextCursor}` [D][S]. A page may be empty and still carry `nextCursor` — stop only when it is `null` [D] |
+| Rate limit | Added in 2.47.0, **off by default**; per key; reads default 1,200/min overall and 1,000/min per endpoint; `429` with `Retry-After` [D]. No rate-limit headers on the test instance [I] |
+| Errors | `{"message": "…"}`. Bad key `401`; unlicensed feature `403`; unknown id `404`; bad cursor `400` [I] |
+| Unauthenticated | `/api/v1/openapi.yml`, `/api/v1/docs/` and `/healthz` answer `200` without a key [I] |
+| Instance identity | **No instance-id or version endpoint** in the Public API [S]. The running version appears only as `info.x-n8n-version` in the OpenAPI document [I] |
+
+### 3.2 Relevant read endpoints
+
+| Endpoint | Scope | Community licence [I] | Use |
+| --- | --- | --- | --- |
+| `GET /workflows` | `workflow:list` | 200 | **Primary inventory** |
+| `GET /workflows/{id}/dependencies` | `workflow:read` | not exercised (no workflows) | Edges |
+| `GET /workflows/{id}/publication-status` | `workflow:read` | not exercised; `404` on synchronous publication [S] | Trigger errors (later) |
+| `GET /data-tables` | `dataTable:list` | 200 | Data table components; includes `columns`, `projectId`, `sizeBytes` |
+| `GET /executions` | `execution:list` | 200 | Activity statistics (later) |
+| `GET /insights/summary` | `insights:read` | 200 | Instance-wide totals only (later) |
+| `GET /credentials` | `credential:list` | 200 | Names and types, no secrets; owner/admin only (later) |
+| `GET /community-packages` | `communityPackage:list` | 200 | Third-party node inventory (later) |
+| `GET /tags` | `tag:list` | 200 | Not needed: tags are inline on workflows |
+| `GET /users` | `user:list` | 200 | **Not used** (personal data) |
+| `GET /discover` | any key | 200 | Lists the key's scopes and endpoints |
+| `GET /projects` | `project:list` | **403** (`feat:projectRole:admin`) | Project names (licensed only) |
+| `GET /variables` | `variable:list` | **403** (`feat:variables`) | **Not used** (returns values) |
+| `GET /source-control/status` | `sourceControl:read` | **403** | Not used |
+
+Newer surfaces (`/agents`, `/skills`, promotions, execution limits) exist in
+3.7.9 [S] and are out of scope for the first release.
+
+### 3.3 Workflow object [S]
+
+`GET /workflows` items carry: `id`, `name`, `activeVersionId` (nullable),
+`active` (**deprecated** — use `activeVersionId != null`), `isArchived`,
+`versionId`, `triggerCount`, `createdAt`, `updatedAt`, `nodes[]`,
+`connections`, `nodeGroups[]`, `settings` (includes `errorWorkflow`,
+`timezone`, `availableInMCP`), `staticData`, `pinData`, `meta`, `tags[]`,
+`shared[]` (`role`, `projectId`), `activeVersion` (the published `nodes` and
+`connections`, plus `authors`), and `parentFolder` when
+`includeParentFolder=true`.
+
+Query parameters: `limit`, `cursor`, `offset`, `active`, `isArchived`, `tags`,
+`name`, `projectId`, `excludePinnedData`, `includeParentFolder`, `sortBy`,
+`sortOrder`.
+
+The dependencies endpoint returns `{data:[{type,id,name,projectId}],
+nextCursor, inaccessibleCount}` with `type` one of `credential`, `dataTable`,
+`subWorkflow`, `errorWorkflow`, `parentWorkflow`, `errorWorkflowParent`,
+`agent`.
+
+Traps for an importer:
+
+1. `nodes` is the **draft**. For a published workflow, what runs is
+   `activeVersion.nodes`.
+2. `meta.instanceId` is template metadata that travels with exported
+   workflows. It is **not** an instance identifier.
+3. `pinData` can contain real production records; node `parameters` can contain
+   hard-coded tokens.
+
+## 4. Catalog mapping
+
+### 4.1 Components
+
+| n8n object | Category | `resourceType` | Phase | Why |
+| --- | --- | --- | --- | --- |
+| Instance | `ACCOUNT` | `n8n:instance` | 1 | The administrative container that owns the assets, like a GitHub organisation |
+| Workflow | `JOB` | `n8n:workflow` | 1 | Same category as `github:workflow` [R]; the taxonomy has no "workflow" category |
+| Data table | `DATABASE` | `n8n:data-table` | 1, opt-in | A datastore that workflows depend on |
+| Credential | `SECRET` | `n8n:credential` | later | Shows which external systems are connected |
+| Webhook trigger | `API` | `n8n:webhook` | later | Enables `EXPOSES` |
+| MCP Server Trigger | `MCP_SERVER` | `n8n:mcp-server` | later | Exposes tools to AI clients |
+| n8n agent | to be decided | `n8n:agent` | later | New 3.x surface |
+
+Provider: a new `N8N` value (Platforms group). `OTHER` is not acceptable for a
+first-class importer.
+
+Nodes are **not** components. They are summarised on the workflow.
+
+### 4.2 Instances and status
+
+Each component gets exactly one instance, in the environment named by the
+config (`environment`, default `PRODUCTION`).
+
+| Condition | Instance status |
+| --- | --- |
+| `activeVersionId` not null | `RUNNING` |
+| `activeVersionId` null | `STOPPED` |
+| archived (only with `includeArchived`) | `STOPPED` |
+| field absent (older n8n) | fall back to `active` |
+| instance component, data table | `RUNNING` |
+
+Failed executions do **not** set `ERROR`: that is run monitoring, not
+inventory. A later phase may map `publication-status` = `failed`/`partial`
+(triggers did not register) to `ERROR`.
+
+Instance fields: `version` = `activeVersionId ?? versionId`; `deployedAt` =
+null (the API has no publish timestamp that we can rely on); `url` =
+`{publicUrl}/workflow/{id}`; `rawConfig` = null.
+
+### 4.3 Component details (allowlist)
+
+Workflow `details` — only these keys:
+
+| Key | Source | Bound |
+| --- | --- | --- |
+| `workflowId`, `published`, `archived` | top level | — |
+| `createdAt`, `updatedAt` | top level | — |
+| `tags` | `tags[].name` | 50 |
+| `projectId`, `folderId` | `shared[]`, `parentFolder` | — |
+| `triggers` | trigger node types mapped to `schedule`, `webhook`, `form`, `chat`, `mcp`, `subworkflow`, `manual`, `app-event` [A] | distinct |
+| `nodeCount`, `disabledNodeCount` | `nodes` | — |
+| `nodeTypes` | `{type, count}` | 100 |
+| `integrations` | distinct keys of `nodes[].credentials` (for example `slackApi`) [S shape, A content] | 100 |
+| `externalHosts` | hostname only, from HTTP Request `url` literals [A] | 100 |
+| `hasErrorWorkflow`, `availableInMcp` | `settings` | — |
+| `capabilities` | per optional section, `{status, message?}` | — |
+
+Nodes are read from `activeVersion.nodes` when published, otherwise `nodes`.
+Disabled nodes do not contribute to triggers, integrations or hosts.
+
+Instance component `details`: `workflowCount`, `publishedCount`,
+`capabilities`. It is yielded last, or its counts computed after the full
+listing.
+
+### 4.4 Edges
+
+Opt-in through `importDeclaredEdges` (ADR-133). Only `DEPENDS_ON`, and only
+between assets of the same run:
+
+- workflow → sub-workflow (`subWorkflow`)
+- workflow → data table (`dataTable`, requires `includeDataTables`)
+
+`errorWorkflow` is an operational handler, not a runtime dependency; it stays
+in `details`.
+
+Use `/workflows/{id}/dependencies` rather than parsing node parameters: n8n
+resolves the references server-side. Cost is one call per workflow, paid only
+when edges are on.
+
+**Completeness rule (needs care).** ADR-133 treats the run's declared set as
+authoritative and retires this Source's edges that are missing from it. A
+dependency call that fails for *one* workflow would silently retire that
+workflow's edges. Therefore: retry, then **fail the run**. The only soft case
+is `404` on the endpoint itself (older n8n): omit `relationships` on **every**
+asset and mark the capability `UNAVAILABLE`.
+
+`inaccessibleCount > 0` means the key cannot see some targets; record it on the
+workflow's `details.capabilities`.
+
+Cycles between sub-workflows are legal in n8n. No component-edge cycle check was
+found in the edge store (the cycle rule in ADR-049 is for product `COMPOSES`);
+confirm that graph views handle a loop.
+
+**Not possible today:** edges from a workflow to components imported by
+*another* Source (for example an `externalHosts` entry matching an `api-url`
+component). ADR-133 resolves targets within one run only. A staged suggestion
+signal is the natural later step.
+
+## 5. Identity and reconciliation
+
+The API offers no instance id, so identity follows the URL-identity precedent
+(ADR-120):
+
+1. `scope.sourceKey` when set (operator pin, survives DNS changes);
+2. otherwise the canonicalised base URL (no userinfo, query, fragment, trailing
+   slash or `/api/v1`).
+
+`publicUrl` never participates in identity.
+
+Rejected: `meta.instanceId` (travels with copied workflows); owner user id from
+`GET /users` (needs the owner's key and reads personal data); the key's JWT
+`sub` (changes when someone else issues the key).
+
+| Asset | `externalId` |
+| --- | --- |
+| Instance | `{identity}::instance` |
+| Workflow | `{identity}::workflow:{id}` |
+| Data table | `{identity}::datatable:{id}` |
+
+Qualification is mandatory: workflow ids can be identical across instances that
+copy workflows through source control or export/import [A].
+
+Reconciliation consequences, all of which belong in the user guide:
+
+- A workflow that is deleted, archived (default config), filtered out by tag,
+  or no longer visible to the key is **absent** and gets retired.
+- A key belonging to a restricted user yields a partial inventory. Require an
+  owner or admin key.
+- Any failed page fails the run; a partial list must never look complete
+  (same rule as the OpenShift client [R]).
+- `401`/`403` on the workflow listing fails the run. It is never an empty
+  success.
+- A genuinely empty instance still reports identity, then yields the instance
+  component.
+
+**Optional sections that create components.** The development guide says
+optional capabilities degrade with a marker. For data tables that would retire
+previously imported components after a permission change. Proposal: if the
+operator set `includeDataTables: true` and the listing fails, fail the run.
+This departs from the guide and needs a decision (§14, Q9).
+
+## 6. Data minimisation and security
+
+| Risk | Control |
+| --- | --- |
+| Pinned production data | Always send `excludePinnedData=true`; never read `pinData` or `staticData` |
+| Secrets in node parameters | Never persist `nodes`, `parameters`, `connections`, `settings` or `meta`. Build `details` from the §4.3 allowlist only |
+| Tokens in webhook-style URL paths | Keep hostname only. Skip values that are n8n expressions (`={{…}}`) |
+| Personal data | Never call `/users`; drop `activeVersion.authors` and `shared[].project` names of personal projects |
+| Secret values | Never call `/variables`, data table rows, executions with `includeData`, or `POST /credentials/{id}/test` |
+| Logs | Never log response bodies, headers or the key. Errors name the endpoint and status only (ADR-090) |
+| Redirect leaks the key | **Do not follow redirects.** Custom headers are not stripped across origins the way `Authorization` is |
+| Over-privileged key | Document the minimum scopes; `testSecrets` needs only `workflow:list` |
+| Resource exhaustion | Bound response bytes, item count, request budget and timeouts, as `OpenshiftClient` does [R] |
+| Triggering side effects | **Never request a webhook URL**, including from URL checks: calling it executes the workflow |
+
+The importer issues `GET` only. Unit tests must assert no other method is used.
+
+Workflow and tag names are stored as data and rendered as text (ADR-085).
+
+## 7. Connectivity: the private-network problem
+
+`urlSafetyError` [R] rejects `localhost`, `.local`, RFC 1918, link-local and
+CGNAT addresses. The test instance (`http://localhost:5678`) — and most
+self-hosted n8n deployments — would be refused if `baseUrl` were a plain
+guarded field. Weakening the guard is not an option (ADR-106).
+
+| Option | Verdict |
+| --- | --- |
+| A. Typed `https` URL only, guarded | Simple; excludes private instances |
+| **B. Typed URL *or* Hub-managed `N8N` target (ADR-139)** | **Recommended.** Same shape as OpenShift: public URL typed, private address registered by an administrator |
+| C. Agent-only | Forces every user to deploy an Import Agent |
+
+Design for B:
+
+- Typed `baseUrl`: `https` only, SSRF-guarded.
+- Target profile (`.strict()`): `baseUrl`, and `allowPlainHttp` (default
+  `false`). Plain HTTP sends the API key in clear text, so it is an explicit
+  administrator decision, available only on a target (§14, Q2).
+- `testRequiresConfig: true` (the API key is a config credential);
+  `probe: false`.
+- Agent-run configs resolve `targetId` from `${SECRETS_DIR}/n8n-targets.json`.
+- Private CA through the optional `caCert` secret. No TLS-skip option.
+
+Note for the guide: when Componode runs in Docker, `localhost` means the
+Componode container. A same-host n8n is reached through
+`host.docker.internal` or a shared Compose network.
+
+## 8. Proposed contract
+
+### 8.1 Manifest
+
+```ts
+export const manifest = {
+  name: "n8n",
+  label: "n8n",
+  description: "Import n8n workflows and data tables as components.",
+  version: "1.0.0",
+  implPath: "@componode/importer-n8n/importer",
+  reportsSourceIdentity: true,
+  autoGroups: "source" as const,
+  declaredEdgesConfigKey: "importDeclaredEdges",
+  configSchema: n8nConfigSchema,
+  targetRefKey: "targetId",
+  targetKind: "N8N" as const,
+  targetRefOptional: true,
+  targetAlternativeKey: "baseUrl",
+  targetProfileSchema: n8nTargetProfileSchema,
+  secrets: [
+    { key: "apiKey", label: "n8n API key", required: true },
+    { key: "caCert", label: "CA certificate (private CA, PEM)", required: false },
+  ],
+};
+```
+
+The registry derives the class name `N8nImporter` from `n8n` [R].
+`autoGroups: "source"` also needs an `n8n` strategy in
+`source-group-service.ts`.
+
+### 8.2 Configuration
+
+| Field | Type | Default | Effect |
+| --- | --- | --- | --- |
+| `baseUrl` | https URL | — | Instance address. Exactly one of `baseUrl` / `targetId` |
+| `targetId` | string | — | Registered n8n target |
+| `sourceKey` | string | — | Pins Source identity across URL changes |
+| `publicUrl` | http(s) URL | the base URL | Used only to build "open in n8n" links; never requested |
+| `environment` | environment enum | `PRODUCTION` | Environment of every instance |
+| `includeUnpublished` | boolean | `true` | Import workflows that are not published |
+| `includeArchived` | boolean | `false` | Import archived workflows |
+| `includeTags` | string[] | `[]` | Import only workflows with any of these tags |
+| `excludeTags` | string[] | `[]` | Skip these; exclusion wins |
+| `includeDataTables` | boolean | `false` | Import data tables |
+| `importDeclaredEdges` | boolean | `false` | Create `DEPENDS_ON` edges without review |
+
+Filter on the client, so behaviour does not depend on the server's `tags`
+parameter semantics (not documented). Use `.strict()` and keep an unrefined
+base schema for `testSecrets` (`.partial()` precedent [R]).
+
+### 8.3 Credential test
+
+`testSecrets(secrets, config, resolvedTarget)` performs
+`GET /workflows?limit=1&excludePinnedData=true`.
+
+| Result | Message |
+| --- | --- |
+| 200 | ok |
+| 401 | API key rejected or expired |
+| 403 | API key lacks `workflow:list` |
+| 404 | Public API not found — disabled, free trial, or wrong base URL |
+| 3xx | Redirect refused — enter the final URL |
+| TLS / DNS / timeout | Cannot reach n8n (category only) |
+
+### 8.4 Run outline
+
+```text
+parse config → resolve base URL (typed or target)
+reportSourceIdentity
+list workflows (cursor loop, limit=100, excludePinnedData, includeParentFolder)
+if includeDataTables: list data tables
+apply filters
+if importDeclaredEdges: fetch dependencies for every kept workflow   (before any yield)
+yield data tables → workflows → instance component
+```
+
+Page size 100 rather than 250 because each item embeds two node graphs. Honour
+`Retry-After` on `429` with bounded retries, check `context.signal` between
+pages and calls, and report phases.
+
+### 8.5 Componode API surface
+
+No new endpoints. `/hub-targets` (ADR-139) already covers the new kind, and no
+per-kind alias route is added. The `N8N` provider and target kind change enum
+values, so `docs/openapi.yaml` must be checked for enumerations and `docs:api`
+re-run.
+
+## 9. UX
+
+The importer form and target pages are schema-generated (specs 037, 107), so
+most of the UX is copy and field order.
+
+**Flow A — public or Cloud instance**
+1. Credentials → new credential with `apiKey`; set its expiry to the key's
+   expiry date.
+2. Importers → new → **n8n**; enter the URL, pick the credential.
+3. Test, save, run. Sources shows the instance; Components shows the workflows.
+
+**Flow B — private instance**
+1. Admin → Targets → new → kind **n8n**; enter the address (and allow plain
+   HTTP if intended).
+2. Importer form → choose the target instead of typing a URL.
+
+**Form copy (drives `describe()` text)**
+- API key help: "Create in n8n under Settings → n8n API. Read scopes only."
+- `importDeclaredEdges`: reuse the shared wording — "Added to the catalog
+  without review. You can hide any edge later."
+- Tag filters and archive switch: "Workflows excluded here are retired from the
+  catalog on the next run."
+
+**Component detail** — an `n8n:workflow` panel (pattern:
+`github-details.tsx`): publication state, trigger kinds, integrations, external
+hosts, tags, node summary, capability markers, "Open in n8n" (`safeUrl`).
+Relationships and Sources tabs work unchanged. Data tables need only the
+generic detail view.
+
+**States to design:** zero workflows; key expired (run failed, actionable
+message); capability degraded; workflow without tags.
+
+Anything the UX needs and the backend cannot provide goes to
+`researches/ux-rewrite-gaps.md` with a flag, per AGENTS.md.
+
+## 10. Implementation surface
+
+| Area | Change |
+| --- | --- |
+| `packages/importer-n8n` | New: `manifest.ts`, `config.ts`, `target-profile.ts`, `client.ts`, `mapping.ts`, `importer.ts`, `index.ts`, tests, changeset |
+| `packages/core` | `IMPORTER_PACKAGES`; `N8N` in `component-providers.ts` (values, meta, platforms group); `N8N` in `HUB_TARGET_KINDS` plus registry entry |
+| `packages/backend` | Dependency; migration(s) after `042` widening the provider and `hub_targets.kind` CHECKs; source-group strategy |
+| `packages/agent` | Dependency (lockstep handshake, ADR-116) |
+| `Dockerfile`, `Dockerfile.agent` | `COPY packages/importer-n8n/package.json` — easy to miss |
+| `packages/frontend` | `Provider` type, `PROVIDER_META`, `IMPORTER_NAMES`, `IMPORTER_PROVIDERS`, provider mark, workflow detail panel |
+| `playwright/` | `mocks/n8n/server.ts`, compose service with TLS, coverage mapping, `registry-coverage.spec.ts` |
+| ADRs | New ADR (next free number at time of writing: 142); amendments to ADR-013 (provider), ADR-065 (importer count), ADR-129 (new adopter) |
+
+## 11. Documentation plan
+
+- `docs/importers/n8n.md` (required): what it imports; n8n setup (API enabled,
+  owner/admin account, key creation, scopes, expiry and rotation, plan
+  limits); secrets; every config field; targets and private networks; what is
+  never read; retirement behaviour; troubleshooting.
+- `docs/importers/index.md` and the sidebar in
+  `docs-site/.vitepress/config.ts`.
+- `docs/architecture.md` (importer label — checked by `docs:oracle:check`),
+  `docs/credentials-and-access.md`, `docs/using-the-catalog.md` if the panel
+  adds concepts, `docs/roadmap.md`, `AGENTS.md` importer count and list.
+- Re-run `docs:importers`, `docs:api`, `docs:schema`, then the `:check`
+  variants.
+
+Troubleshooting table to include: free trial has no API; API disabled by env
+var; expired key; key from a restricted user (workflows retired); `localhost`
+from a container; redirect from HTTP to HTTPS or from a path prefix; private
+CA.
+
+Suggested scopes: **required** `workflow:list`; **edges** `workflow:read`;
+**data tables** `dataTable:list`. n8n exposes no "read-only" preset in the
+documentation — tell users to select these explicitly. On n8n before 2.14.0
+without Enterprise, every key is full-access [D]; say so.
+
+## 12. Testing
+
+### 12.1 Unit (test-first)
+
+- Every yielded asset passes `validateDiscoveredAsset`.
+- Pagination: multiple pages, empty page with `nextCursor`, failure on page 2
+  fails the run.
+- Status mapping, including the `active` fallback.
+- Published graph preferred over draft.
+- **Redaction canaries:** fixtures carry marker secrets in `parameters`,
+  `pinData`, `staticData`, URL paths and query strings; assert no marker
+  appears in any asset or log line.
+- Only `GET`; redirect refused; `429` retried within bounds; `AbortSignal`
+  stops.
+- Source identity reported before first yield, including empty inventory.
+- Edges: completeness rule, `404` fallback, off by default.
+- Config: exactly one of `baseUrl`/`targetId`; unsafe URLs rejected.
+- `testSecrets` error table.
+
+### 12.2 Integration and E2E
+
+- Backend: run persists components, second run retires an absent workflow,
+  edges retire correctly, target kind lifecycle.
+- Playwright: credential → config → test → run → component detail → sources;
+  target flow; auth failure; redaction check on the API responses; filter
+  change retiring a workflow.
+
+### 12.3 Real-instance verification (before the spec is final)
+
+Seed the local instance by hand with: a published schedule workflow; a
+published webhook workflow with pinned data; an unpublished draft; a published
+workflow with unpublished changes; an archived one; a parent calling a
+sub-workflow (by picker and by expression); an error workflow; a data table
+used by a workflow; tags; an HTTP Request node with a literal URL; a credential.
+Then capture sanitised responses as test fixtures and verify:
+
+1. node `type` strings and where `url`, `workflowId`, `dataTableId` live;
+2. that `excludePinnedData=true` removes `pinData` from `activeVersion` too;
+3. the dependencies endpoint: draft or published graph, and expression
+   references;
+4. that archived and published state combine as assumed;
+5. behaviour of a restricted-user key;
+6. whether `limit` above 250 is clamped or rejected (`251` returned `200` on
+   the empty instance [I]).
+
+Also test one 2.x release to fix the supported floor. Until then the guide
+should claim only 3.7.9.
+
+## 13. Delivery phases
+
+| Phase | Content |
+| --- | --- |
+| 1 | Instance and workflows, status, allowlisted details, typed URL and target, docs, detail panel |
+| 2 | Data tables, declared edges |
+| 3 | Execution statistics (last run, failure count, bounded window), publication errors, project groups (licensed), credential components |
+| 4 | Webhook `API` and MCP server components with `EXPOSES`, n8n agents, cross-Source suggestion signal |
+
+Phases 1 and 2 are small enough to ship as one spec (`110-n8n-importer`);
+split if the target kind makes review too large.
+
+## 14. Open decisions for grilling
+
+| # | Question | Recommendation | Main argument against |
+| --- | --- | --- | --- |
+| Q1 | Hub target kind, typed URL only, or Agent only? | Typed URL **or** target | Adds a migration and admin surface |
+| Q2 | May a target allow plain HTTP? | Yes, explicit flag, targets only | API key in clear text; OpenShift is https-only |
+| Q3 | Workflow category `JOB`, `SERVERLESS`, or a new `WORKFLOW`? | `JOB` | Webhook-driven workflows behave like services |
+| Q4 | Is the instance `ACCOUNT` or `CONTAINER_ORCHESTRATION`? | `ACCOUNT` | n8n does execute the workflows |
+| Q5 | Import unpublished workflows by default? | Yes, as `STOPPED` | Drafts and experiments add noise |
+| Q6 | Retire archived workflows (default)? | Yes | Users may want the history visible |
+| Q7 | Dependencies endpoint (N calls) or parse nodes? | Endpoint | Unavailable on older versions |
+| Q8 | Store `externalHosts` at all? | Hostname only | Internal hostnames are sensitive topology |
+| Q9 | Fail the run when an enabled component section is denied? | Yes | Departs from the degrade-gracefully guide |
+| Q10 | One environment per config, or map tags to environments? | One per config | Some teams run dev and prod in one instance |
+| Q11 | Credential components in phase 1? | No | They are the best evidence of integrations |
+| Q12 | Extend the OpenShift "targets mandatory" setting (spec 105) to n8n? | Not now; note the gap | Typed URL sends a key wherever an admin points it |
+| Q13 | Minimum supported n8n version? | Test 2.14+ and claim what passes | Many installs are older |
+| Q14 | Auto-create a URL check on `/healthz`? | No; let users add one | Loses free availability data |
+
+## 15. Risks
+
+- **Fixtures are schema-derived.** Node-level extraction may be wrong until
+  §12.3 is done.
+- **n8n moves quickly** (3.7.9 has many surfaces absent from older releases),
+  and no API deprecation policy was found in the pages read. Parse leniently,
+  ignore unknown fields, and treat `active` as already deprecated.
+- **Large instances:** list payloads are heavy. Enforce byte limits and test
+  with about 1,000 workflows.
+- **Identity by URL:** changing the address without `sourceKey` creates a new
+  Source and duplicates components.
+- **ADR conflicts:** none found. The items in §10 are extensions; Q9 departs
+  from `docs/importer-development.md`, not from an ADR.
+
+## 16. Sources
+
+n8n (read 2027-01-01):
+
+- <https://docs.n8n.io/connect/n8n-api>
+- <https://docs.n8n.io/connect/n8n-api/authentication.md>
+- <https://docs.n8n.io/connect/n8n-api/pagination.md>
+- <https://docs.n8n.io/connect/n8n-api/rate-limits.md>
+- <https://docs.n8n.io/deploy/host-n8n/configure-n8n/security/disable-the-public-api.md>
+- <https://docs.n8n.io/connect/n8n-api/build-and-run/workflows.md>
+- OpenAPI document served by the test instance (`/api/v1/openapi.yml`,
+  `x-n8n-version: 3.7.9`)
+
+Repository: `docs/importer-development.md`;
+`packages/core/src/{importer-registry,validation/url-safety,constants}`;
+`packages/importer-openshift`, `packages/importer-github`,
+`packages/importer-mcp-server`; `packages/backend/src/services/`
+(`import-run-service`, `importer-edge-pass`, `hub-target-service`,
+`source-group-service`); ADR-085, 090, 098, 106, 119, 120, 133, 139.
