@@ -416,11 +416,27 @@ the next free one.
 ## 11. Documentation plan
 
 `docs/importers/proxmox.md` (required): what is imported; creating the user,
-token and ACLs; CA certificate; targets; every field; what is never read; VMID
-reuse; retirement behaviour; troubleshooting (hidden guests, IP address refused,
-TLS errors, offline node). Plus the importer index, sidebar, `architecture.md`,
-`credentials-and-access.md`, `roadmap.md`, `AGENTS.md`, and the `docs:*`
-generators and checks.
+token and ACLs; CA certificate; targets; every secret and config field; which
+sections degrade without which privilege; what is never read; VMID reuse;
+retirement behaviour; troubleshooting (hidden guests, IP address refused, TLS
+errors, offline node, guest agent absent). State the minimum version at the top.
+
+| Surface | Change |
+| --- | --- |
+| `docs/importers/index.md`, `docs-site/.vitepress/config.ts` | Entry and sidebar |
+| `docs/architecture.md` | Importer label (`docs:oracle:check`) |
+| `docs/using-the-catalog.md` | Guest panel and placement, if new concepts appear |
+| `docs/credentials-and-access.md` | Token id and secret |
+| `docs/deployment.md`, `docs/import-agents.md` | `${SECRETS_DIR}/proxmox-targets.json` |
+| `docs/quickstart.md` | Check whether the import overview should name Proxmox |
+| `docs/openapi.yaml`, `docs/api.md` | Provider and target kind enumerations |
+| `docs/roadmap.md`, `README.md`, `AGENTS.md` | Feature entry; importer counts and list |
+| `researches/ux-rewrite-gaps.md` | Any capability the UX needs and the backend lacks |
+| Changeset | Names `"componode"` |
+
+Regenerate with `docs:importers`, `docs:api` and `docs:schema`; the
+documentation impact gate runs their `:check` variants, `docs:oracle:check` and
+`docs:sidebar:check`.
 
 ## 12. Testing
 
@@ -433,6 +449,15 @@ generators and checks.
 - Only allowlisted `GET` paths; redirects refused; `AbortSignal` honoured.
 - A failed `config` call fails the run; a missing guest agent does not.
 - Topology: `RUNS_ON` only with the opt-in; unresolved target omits the field.
+
+Also required:
+
+- Backend integration: a run persists components, a second run retires an absent
+  guest, topology claims are written and replaced.
+- Hub target kind: tests modelled on `hub-targets-fixture-kind.test.ts` and
+  `hub-targets-pages.test.tsx`.
+- Frontend unit tests for the guest panel and provider metadata.
+- `pnpm build` and `pnpm typecheck`.
 
 ### 12.2 Mock Proxmox API
 
@@ -462,6 +487,19 @@ Playwright specs: `proxmox-inventory`, `proxmox-failures`, `proxmox-targets`,
 `proxmox-redaction`. Add `proxmox` to `validate-coverage.ts` with its own mock
 branch.
 
+**Wiring:**
+
+- `playwright/compose.test.yml`: `mock-proxmox`, and a `depends_on` on
+  `mock-control`.
+- `mocks/control/server.ts`: add it to `TARGETS`.
+- `scripts/private-material.ts`: its certificate.
+- `scripts/validate-coverage.ts`: add `proxmox` to `IMPLEMENTED` with its own
+  mock branch.
+- `coverage-matrix.md` and `registry-coverage.spec.ts`.
+
+The suite runs with `pnpm e2e` in `playwright/`, and must pass before the PR.
+Test branches do not change `packages/**`; defects become issues.
+
 ### 12.3 Real cluster, still to verify
 
 1. A `PVEAuditor` token made with the §6 commands.
@@ -488,6 +526,9 @@ Phase 4 is the largest source of value and needs a core design: topology resolve
 only within one Source [R].
 
 ## 14. Open decisions for grilling
+
+**For the grilling and ADR sessions:** §11 (documentation) and §12 (testing)
+are part of the scope to settle. An ADR or spec that drops an item should say why.
 
 | # | Question | Recommendation | Against |
 | --- | --- | --- | --- |

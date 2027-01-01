@@ -548,6 +548,21 @@ Suggested scopes: **required** `workflow:list` (edges included);
 documentation — tell users to select these explicitly. State the minimum
 version (§1a) at the top of the guide.
 
+Also owed, per AGENTS.md and `docs/importer-development.md`:
+
+| Surface | Change |
+| --- | --- |
+| `docs/quickstart.md` | Check whether the import overview should name n8n |
+| `docs/deployment.md`, `docs/import-agents.md` | `${SECRETS_DIR}/n8n-targets.json` for Agent runs |
+| `docs/openapi.yaml`, `docs/api.md` | Provider and target kind enumerations |
+| `README.md` | Importer counts and list |
+| `CONTEXT.md` | Only if grilling introduces a new term |
+| `researches/ux-rewrite-gaps.md` | Any capability the UX needs and the backend lacks |
+| Changeset | Names `"componode"` |
+
+The documentation impact gate runs `docs:oracle:check`, `docs:sidebar:check`,
+`docs:api:check`, `docs:importers:check` and `docs:schema:check`.
+
 ## 12. Testing
 
 ### 12.1 Unit (test-first)
@@ -568,6 +583,14 @@ version (§1a) at the top of the guide.
   disabled nodes ignored, off by default.
 - Config: exactly one of `baseUrl`/`targetId`; unsafe URLs rejected.
 - `testSecrets` error table.
+
+Required beyond the importer package:
+
+- Hub target kind: a backend integration test modelled on
+  `hub-targets-fixture-kind.test.ts`, and a frontend unit test modelled on
+  `hub-targets-pages.test.tsx`.
+- Frontend unit tests for the workflow panel and `PROVIDER_META`.
+- `docs/importer-development.md` checklist: `pnpm build` and `pnpm typecheck`.
 
 ### 12.2 Integration and E2E
 
@@ -662,6 +685,9 @@ One-shot state (`rate-limited`) must reset when the scenario is selected.
   branch passes the guard with no mock of its own.
 - `coverage-matrix.md` and `registry-coverage.spec.ts`.
 
+The suite runs with `pnpm e2e` in `playwright/`, and must pass before the PR.
+Test branches do not change `packages/**`; defects become issues.
+
 **Fidelity.** A mock written from assumptions can agree with an importer that is
 wrong. Build the node-level fixtures from the sanitised §12.4 captures, not
 from §4.3, and keep one fixture-shape test that fails when a field the importer
@@ -696,6 +722,9 @@ Phases 1 and 2 are small enough to ship as one spec (`110-n8n-importer`);
 split if the target kind makes review too large.
 
 ## 14. Open decisions for grilling
+
+**For the grilling and ADR sessions:** §11 (documentation) and §12 (testing)
+are part of the scope to settle. An ADR or spec that drops an item should say why.
 
 | # | Question | Recommendation | Main argument against |
 | --- | --- | --- | --- |

@@ -104,13 +104,45 @@ An explicit tag naming a slug that does not exist produces nothing.
 | Importers | Docker, OpenShift, Alibaba Cloud and n8n write `details.topics` |
 | Frontend | Show topics on component detail for every provider (today only the GitHub panel does) |
 | ADRs | Amendment to ADR-113: a fourth signal and the tag formats |
-| Docs | "Tagging for suggestions" section in `docs/using-the-catalog.md`; each importer guide |
-| Tests | One unit case per rule, including the noise cases in §1; Playwright: tagged import → suggestion → accept |
+| Docs, tests | §3.1 and §3.2 |
 
 The engine change helps curated tags and GitHub topics immediately, so it can
 ship before any other importer adopts the helper.
 
+### 3.1 Documentation
+
+| Surface | Change |
+| --- | --- |
+| `docs/digital-products.md` | The signals table: new reason, tag formats, changed matching |
+| `docs/using-the-catalog.md` | "Tagging for suggestions" under Suggestions |
+| `docs/importer-development.md` | `details.topics` and `toTopics` as the convention for new importers |
+| `docs/importers/<name>.md` | GitHub, Docker, OpenShift, Alibaba Cloud, n8n, Proxmox: which tags or labels are read |
+| `docs/openapi.yaml`, `docs/api.md` | `PRODUCT_TAG_MATCH` in the reason enum; run `docs:api` |
+| Generated docs | `docs:schema` for the CHECK change, `docs:importers` |
+| `CONTEXT.md` | The suggestion entry, if tag formats become vocabulary |
+| `docs/roadmap.md`, changeset | Feature entry; changeset naming `"componode"` |
+
+### 3.2 Testing
+
+**Unit and integration:** one case per rule in §2.2, including the noise cases in
+§1; `toTopics` aliasing, dropped owner values and limits; each importer's mapping
+through `validateDiscoveredAsset`; the migration accepts the new reason; decided
+pairs stay decided.
+
+**Playwright:**
+
+- A new journey, `journeys/tag-suggestions.spec.ts`: tagged import → suggestion
+  with its reason → accept; dismiss stays dismissed; `env:prod` produces nothing;
+  `componode-product-<slug>` works; Viewer cannot decide.
+- Tagged fixtures in the `github`, `docker-engine` and `openshift` mocks (and in
+  the `alibaba`, `n8n` and `proxmox` mocks when those importers write topics).
+- Update the Suggestions row of `playwright/coverage-matrix.md`.
+- Run `pnpm e2e` in `playwright/` before the PR.
+
 ## 4. Open decisions
+
+**For the grilling and ADR sessions:** §3.1 (documentation) and §3.2 (testing)
+are part of the scope to settle. An ADR or spec that drops an item should say why.
 
 | # | Question | Recommendation | Against |
 | --- | --- | --- | --- |
