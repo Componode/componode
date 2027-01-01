@@ -238,7 +238,7 @@ Workflow `details` — only these keys:
 | --- | --- | --- |
 | `workflowId`, `published`, `archived` | top level | — |
 | `createdAt`, `updatedAt` | top level | — |
-| `topics` | `tags[].name`; the key the suggestion engine reads | 50 |
+| `topics` | `tags[].name`, normalised as in [tags research](./importer-tags-product-suggestions_research.md); the key the suggestion engine reads. Not component tags: no tag filtering, and the n8n panel must display them | 50 |
 | `projectId` | `shared[]` | — |
 | `triggers` | trigger node types mapped to `schedule`, `webhook`, `form`, `mcp`, `subworkflow`, `manual`, `error` [I]; `chat`, `app-event` [A] | distinct |
 | `nodeCount`, `disabledNodeCount` | `nodes` | — |
