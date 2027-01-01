@@ -40,6 +40,10 @@ jobs:
     name: Prepare version PR
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      checks: read
+      pull-requests: read
     steps:
       - name: Validate requested branch
         run: |
@@ -72,8 +76,11 @@ jobs:
           HEAD_SHA=$(git rev-parse HEAD)
           echo "Checking check runs on ${BRANCH} HEAD (${HEAD_SHA})..."
           gh api "repos/${GH_REPO}/commits/${HEAD_SHA}/check-runs?per_page=100" \
-            --jq '.check_runs[] | "\(.name)\t\(.status)\t\(.conclusion // "pending")"' \
-            | grep -v '^prepare\b' | grep -v '^Prepare version PR\b' | tee "$RUNNER_TEMP/check-runs.txt"
+            --paginate \
+            --jq '.check_runs[] | "\(.name)\t\(.id)\t\(.status)\t\(.conclusion // "pending")"' \
+            | grep -v '^prepare\b' | grep -v '^Prepare version PR\b' \
+            | awk -F'\t' 'function newer(a, b) { return length(a) > length(b) || (length(a) == length(b) && a > b) } { if (!($1 in latest) || newer($2, latest[$1])) { latest[$1] = $2; status[$1] = $3; conclusion[$1] = $4 } } END { for (name in status) print name "\t" status[name] "\t" conclusion[name] }' \
+            | tee "$RUNNER_TEMP/check-runs.txt"
           if [ ! -s "$RUNNER_TEMP/check-runs.txt" ]; then
             echo "::error::No check runs found on ${BRANCH} HEAD; refusing to prepare a release."
             exit 1
@@ -108,7 +115,8 @@ jobs:
           BRANCH: ${{ github.event.inputs.branch }}
         run: |
           set -euo pipefail
-          EXISTING=$(gh api "repos/${GH_REPO}/pulls?base=${BRANCH}&state=open&per_page=100"             --jq '.[] | select(.head.ref | startswith("chore/version-v")) | .html_url' | head -n 1 || true)
+          EXISTING=$(gh api "repos/${GH_REPO}/pulls?base=${BRANCH}&state=open&per_page=100" \
+            --jq '[.[] | select(.head.ref | startswith("chore/version-v")) | .html_url][0] // empty')
           if [ -n "$EXISTING" ]; then
             echo "existing_url=${EXISTING}" >> "$GITHUB_OUTPUT"
             echo "Open version preparation PR already exists for ${BRANCH}: ${EXISTING}"
@@ -141,6 +149,10 @@ jobs:
             exit 1
           fi
           echo "Version/tag baseline is consistent: declared ${CURRENT}, highest applicable ${HIGHEST:-none}."
+
+      - name: Validate release inputs before mutation
+        if: steps.preflight.outputs.existing_url == ''
+        run: node scripts/ci/validate-release-inputs.mjs
 
       - name: Install pnpm
         if: steps.preflight.outputs.existing_url == ''
@@ -194,6 +206,10 @@ jobs:
         if: steps.preflight.outputs.existing_url == ''
         run: pnpm changeset version
 
+      - name: Validate computed product version and package scope
+        if: steps.preflight.outputs.existing_url == ''
+        run: node scripts/ci/validate-computed-version.mjs
+
       - name: Validate computed version before remote mutation
         if: steps.preflight.outputs.existing_url == ''
         env:
@@ -219,7 +235,7 @@ jobs:
           set -euo pipefail
           VERSION=$(node -p "require('./package.json').version")
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
-          EXISTING=$(gh api "repos/${GH_REPO}/pulls?base=${BRANCH}&head=${OWNER}:chore/version-v${VERSION}&state=open" --jq '.[0].html_url // empty' 2>/dev/null || true)
+          EXISTING=$(gh api "repos/${GH_REPO}/pulls?base=${BRANCH}&head=${OWNER}:chore/version-v${VERSION}&state=open" --jq '.[0].html_url // empty')
           if [ -n "$EXISTING" ]; then
             echo "url=${EXISTING}" >> "$GITHUB_OUTPUT"
           fi

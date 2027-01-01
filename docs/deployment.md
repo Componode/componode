@@ -192,17 +192,32 @@ fetch is bounded to a 64 KiB document.
 
 ## Upgrading
 
-To upgrade to a new release:
+To upgrade a source-built deployment to a new release:
 
 ```bash
 git pull
 docker compose down
-docker compose pull
-docker compose up -d
+docker compose pull postgres caddy
+docker compose up -d --build
 ```
 
-The `app` container applies pending migrations on startup, and the database
-volume preserves all data across upgrades.
+The `app` service builds locally by default and is tagged `componode-local`;
+pull the pinned third-party service images, but rebuild the application image
+from the checked-out source. The `app` container applies pending migrations on
+startup, and the database volume preserves all data across upgrades.
+
+To run a prebuilt release image instead of building locally, set
+`COMPOSE_APP_IMAGE` in `.env` to a versioned GHCR reference or exact digest
+(for example `ghcr.io/componode/componode:1.2.3` or
+`ghcr.io/componode/componode@sha256:...`), then run:
+
+```bash
+docker compose pull app
+docker compose up -d --no-build
+```
+
+Pin a version or digest for deployment. Do not use a mutable floating reference
+when reproducing or rolling back a specific release.
 
 Upgrading is also the complete patching story for the runtime inside the
 images: release images are built from digest-pinned base images whose

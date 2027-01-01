@@ -17,6 +17,7 @@ services:
       retries: 5
 
   app:
+    image: ${COMPOSE_APP_IMAGE:-componode-local}
     build:
       context: .
       dockerfile: Dockerfile

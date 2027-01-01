@@ -97,7 +97,8 @@ export interface SessionDeps {
 }
 
 const nodeRequire = createRequire(import.meta.url);
-const agentPkg = nodeRequire("../package.json") as { version: string };
+const productPkg = nodeRequire("../../../package.json") as { version: string };
+export const PRODUCT_VERSION = productPkg.version;
 
 // Default importer loader — evaluated HERE (agent package context), because
 // core is a leaf and cannot resolve @componode/importer-* itself. The package
@@ -308,7 +309,7 @@ export async function runSession(
     socket.on("open", () => {
       sendFrame("hello", {
         protocolVersion: AGENT_PROTOCOL_VERSION,
-        agentVersion: agentPkg.version,
+        agentVersion: PRODUCT_VERSION,
         importers,
         capabilities: { maxConcurrentJobs: cfg.maxJobs },
       });
