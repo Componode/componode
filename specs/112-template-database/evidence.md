@@ -325,10 +325,9 @@ with exit code 0 and an 80 ms clone setup sample; the six added/changed
 TypeScript test-infrastructure entry points again passed the strict compiler
 spot check with exit code 0; and the CI speed validator passed 173 checks.
 The two additional validator checks are the direct-container image consistency
-assertions. The full package lane result above was captured before these
-small refactors; the refactors are confined to helper-internal duplication,
-profiler summarization, test typing, and validator assertions, and the focused
-behavioral suite revalidated the changed runtime path.
+assertions. The full package lane result above was captured before these small
+refactors, so the exact post-review implementation was rerun end-to-end; see
+“Final ship validation” below.
 
 
 ## Quickstart runbook completion
@@ -363,6 +362,30 @@ passed / 1 skipped tests in 782.24 seconds. The single skip is the pre-existing
 opt-in `test/perf/audit-feed.perf.test.ts` suite, skipped because `PERF` is
 not set; it is not a change-based skip introduced by this feature. The complete
 integration lane itself had no skipped files or tests.
+
+
+## Final ship validation
+
+After the review-remediation commit, the exact post-review implementation was
+validated again before the ship metadata update. Backend `pnpm lint`,
+`pnpm typecheck`, `pnpm test`, and `pnpm build` all completed with exit code 0.
+The complete backend package lane passed 163 test files with 1 skipped file and
+1,265 tests with 1 skipped test in 774.27 seconds. As before, the only skip is
+the pre-existing opt-in performance suite disabled unless `PERF` is set; it is
+not change-based skipping introduced by this feature. The strict compiler spot
+check covering the profiler, migration helper, shared context/setup modules,
+public helper, and focused contract suite also passed with exit code 0.
+
+Root `pnpm build` completed with exit code 0: 15 of 15 package builds
+successful in 11.462 seconds (14 cache hits, backend rebuilt). The CI speed
+validator passed 173 checks and `pnpm test:ci-scripts` passed 93/93 tests. All
+documentation consistency checks passed: `docs:api:check`,
+`docs:importers:check`, `docs:schema:check`, `docs:sidebar:check`, and
+`docs:oracle:check`. After the full backend lane exited, a Docker spot check
+found zero remaining `postgres:16.11-alpine` containers, confirming that the
+Vitest-owned shared server was stopped; per-clone database drop behavior is
+directly asserted by the focused contract suite. CI latency, cache, and
+pass-rate effects remain unmeasured until observed on real CI runs.
 
 ## Boundary review
 

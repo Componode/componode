@@ -4,7 +4,7 @@
 
 **Created**: 2027-01-01
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Template database — faster backend integration tests (profile `startTestDb()` first; keep the helper interface so test files don't change)"
 
