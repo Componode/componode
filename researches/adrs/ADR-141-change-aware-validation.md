@@ -51,3 +51,24 @@ docs-only PRs) with the least risk of a wrong skip.
 - **A preflight job before integration and e2e**: dropped; it slows every green
   PR for about 5% of minutes.
 - **Merge queue**: not adopted; strict up-to-date rules remain.
+
+**Amendment 1 (spec 111-quick-wins-green-main):** the production dependency
+audit is treated as external-state supply-chain evidence, not as a
+change-aware test lane. Its result can change when a new advisory is published
+even if the pull request changes no dependency metadata, so ordinary pull
+requests run it only when dependency metadata changed while pushes, schedules,
+and manual validation still run it. Inability to establish the diff or to use
+the base branch's classifier fails closed to running the audit. The daily
+`main` audit required by decision 7 is the time-based backstop that prevents
+silent trunk drift. This amendment does not implement or authorize broader
+inert/docs change-aware skipping enforcement; that enforcement still requires
+the report-only evidence required by decision 6.
+
+**Implementation note (spec 111-quick-wins-green-main):** decision 7's daily
+production dependency audit is implemented by
+`.github/workflows/dependency-audit.yml`. Ordinary pull requests run the audit
+only when dependency metadata changed under Amendment 1, with unknown diff
+state fail-closed to running it; pushes, schedules, and dispatches still
+audit. This is only the audit batching/quick-win work — report-only or
+enforced change-based test skipping remains deferred to the later ADR-141
+spec.

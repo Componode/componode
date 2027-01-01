@@ -80,3 +80,12 @@ product version and release notes from a nested exact-release-commit checkout,
 so manual repair of older tags uses the supported exact-image contract rather
 than obsolete historical automation. This preserves decision 8 — no tag before
 approval — while avoiding one production approval per architecture lane.
+
+**Implementation note (spec 111-quick-wins-green-main):** decision 6's
+trunk-reliability work is evidenced in
+`specs/111-quick-wins-green-main/failure-dispositions.md`. Two researched
+failure categories were already fixed by merged commits, one infrastructure
+cause is fixed by explicitly pulling the PostgreSQL Testcontainers image
+before backend integration lanes, and three non-reproducing intermittent
+categories are explicitly monitored rather than hidden behind retries. Test
+retry counts remain unchanged.

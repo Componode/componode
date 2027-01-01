@@ -10,20 +10,22 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    rebase-strategy: "disabled"
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
     groups:
-      # Minor/patch dev-dependency updates are bundled into one PR; majors and
-      # production dependencies arrive individually for focused review.
+      # Minor/patch updates are bundled separately for development and
+      # production dependencies; majors arrive individually for focused review.
       dev-dependencies:
         dependency-type: "development"
         update-types:
           - "minor"
           - "patch"
-      prod-patch:
+      prod-minor-patch:
         dependency-type: "production"
         update-types:
+          - "minor"
           - "patch"
 
   - package-ecosystem: "github-actions"
@@ -31,9 +33,17 @@ updates:
     schedule:
       interval: "weekly"
       day: "monday"
+    rebase-strategy: "disabled"
     labels:
       - "dependencies"
       - "ci"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   # Covers both root Dockerfiles (Dockerfile, Dockerfile.agent): keeps the
   # digest-pinned node:26.x.y-alpine production base image tracking the
@@ -46,6 +56,7 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    rebase-strategy: "disabled"
     labels:
       - "dependencies"
       - "base-image"
@@ -64,6 +75,7 @@ updates:
     directory: "/playwright"
     schedule:
       interval: "daily"
+    rebase-strategy: "disabled"
     labels:
       - "dependencies"
       - "base-image"

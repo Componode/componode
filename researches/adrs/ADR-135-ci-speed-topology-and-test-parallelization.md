@@ -179,3 +179,15 @@ reintroduce a broad narrow-viewport project.
 
 **Amended by ADR-141**: checks may be skipped when the changed files cannot
 affect what they verify; pushes and schedules still run everything.
+
+**Implementation note (spec 111-quick-wins-green-main):** measurements and
+reviewer evidence after the initial shard implementation showed contiguous
+built-in Playwright assignment clustering long journey files. Desktop lanes now
+use deterministic line-weighted file assignment through
+`scripts/ci/playwright-desktop-shard-files.mjs` while preserving the same full
+spec inventory, serial in-stack execution, three-shard count, and aggregate
+`e2e` contract. The Docker cache topology was also narrowed operationally:
+all lanes read the four reusable `app`/`agent`/`mocks`/`runner` scopes, while
+only desktop shard 1 on a `main` push writes them. This does not introduce
+registry-backed reusable image publication or change decision 7's deferral of
+cross-job image promotion.

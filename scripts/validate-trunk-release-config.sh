@@ -17,14 +17,20 @@ done
 if [ -f .github/workflows/ci.yml ]; then
   has .github/workflows/ci.yml 'main-guard' && fail "ci.yml still contains main-guard" || pass "ci.yml has no main-guard"
   has .github/workflows/ci.yml 'develop' && fail "ci.yml still references develop" || pass "ci.yml does not reference develop"
-  has .github/workflows/ci.yml 'release/\*\*' || fail "ci.yml missing release/** trigger" || pass "ci.yml covers release/**"
+  has .github/workflows/ci.yml 'release/[*][*]' || fail "ci.yml missing release/** trigger" || pass "ci.yml covers release/**"
 fi
 for f in codeql.yml scorecard.yml; do
   if [ -f ".github/workflows/$f" ]; then
     has ".github/workflows/$f" 'develop' && fail "$f still references develop" || pass "$f does not reference develop"
-    has ".github/workflows/$f" 'release/\*\*' || fail "$f missing release/** coverage" || pass "$f covers release/**"
   fi
 done
+if [ -f .github/workflows/codeql.yml ]; then
+  has .github/workflows/codeql.yml 'release/[*][*]' || fail "codeql.yml missing release/** coverage" || pass "codeql.yml covers release/**"
+fi
+if [ -f .github/workflows/scorecard.yml ]; then
+  has .github/workflows/scorecard.yml 'release/[*][*]' && fail "scorecard.yml still runs on unsupported release/** pushes" || pass "scorecard.yml does not run on unsupported release/** pushes"
+  has .github/workflows/scorecard.yml "startsWith(github.ref_name, 'release/')" && fail "scorecard.yml job condition still includes release branches" || pass "scorecard.yml job condition excludes release branches"
+fi
 
 if grep -q 'target-branch: "develop"' .github/dependabot.yml 2>/dev/null; then
   fail "dependabot still targets develop"

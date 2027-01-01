@@ -172,10 +172,10 @@ function validateDesktopLane(jobs) {
   const runText = allRunText(job);
   check(runText.includes("pnpm e2e:debug"), "e2e-desktop runs through the workload orchestrator");
   check(runText.includes("--project=chromium-desktop"), "e2e-desktop explicitly selects chromium-desktop");
-  check(
-    runText.includes('--shard="${{ matrix.index }}/${{ matrix.count }}"'),
-    "e2e-desktop passes matrix index/count to Playwright built-in sharding",
-  );
+  check(runText.includes("playwright-desktop-shard-files.mjs"), "e2e-desktop resolves curated shard file filters with scripts/ci/playwright-desktop-shard-files.mjs");
+  check(runText.includes("DESKTOP_FILES"), "e2e-desktop stores curated shard files in a shell array");
+  check(runText.includes('"${DESKTOP_FILES[@]}"'), "e2e-desktop passes curated files as positional Playwright filters");
+  check(!runText.includes("--shard"), "e2e-desktop does not use Playwright built-in sharding");
   check(!runText.includes("--project=firefox-smoke"), "e2e-desktop does not select firefox-smoke");
   check(!runText.includes("--project=webkit-smoke"), "e2e-desktop does not select webkit-smoke");
   for (const forbidden of ["--changed", "--related", "--sinceLastRun"]) {
@@ -247,6 +247,56 @@ function validateAggregate(jobs) {
   check(String(job.env?.CI_TIMING_LANE ?? "") === "aggregate-e2e", "aggregate e2e writes aggregate-e2e timing evidence");
 }
 
+
+function collectPlaywrightSpecInventory() {
+  const base = path.join(root, "playwright", "tests");
+  const files = [];
+  function walk(directory) {
+    for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+      const absolute = path.join(directory, entry.name);
+      if (entry.isDirectory()) walk(absolute);
+      else if (entry.isFile() && entry.name.endsWith(".spec.ts")) {
+        files.push(path.relative(path.join(root, "playwright"), absolute).split(path.sep).join("/"));
+      }
+    }
+  }
+  walk(base);
+  return files.sort();
+}
+
+function validateCuratedShardCoverage(expectedCount) {
+  if (expectedCount == null) return;
+  const scriptPath = "scripts/ci/playwright-desktop-shard-files.mjs";
+  check(fs.existsSync(path.join(root, scriptPath)), `${scriptPath} exists`);
+  if (!fs.existsSync(path.join(root, scriptPath))) return;
+
+  const inventory = collectPlaywrightSpecInventory();
+  check(inventory.length > 0, "playwright desktop spec inventory is discoverable");
+  const assigned = [];
+  for (let index = 1; index <= expectedCount; index += 1) {
+    try {
+      const output = execFileSync(process.execPath, [scriptPath, "--index", String(index), "--count", String(expectedCount)], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      const files = output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      check(files.length > 0, `curated desktop shard ${index}/${expectedCount} is non-empty`);
+      assigned.push(...files);
+    } catch (error) {
+      fail(`curated desktop shard resolver succeeds for ${index}/${expectedCount} (${error.message})`);
+    }
+  }
+
+  const unique = new Set(assigned);
+  check(assigned.length === unique.size, "curated desktop shards contain no duplicate spec assignments");
+  const inventorySet = new Set(inventory);
+  const missing = inventory.filter((file) => !unique.has(file));
+  const extra = [...unique].filter((file) => !inventorySet.has(file));
+  check(missing.length === 0, `curated desktop shards cover every spec file (${missing.length} missing)`);
+  check(extra.length === 0, `curated desktop shards contain no files outside the spec inventory (${extra.length} extra)`);
+  check(unique.size === inventorySet.size, "curated desktop shard union exactly matches the spec inventory");
+}
+
 function validateWorkflow(yaml) {
   let workflow;
   try {
@@ -313,6 +363,7 @@ function validateOrchestratorSource() {
 
 const expectedCount = validateShardConfig();
 validateMatrixGenerator(expectedCount);
+validateCuratedShardCoverage(expectedCount);
 const yaml = loadYaml();
 if (yaml) validateWorkflow(yaml);
 validatePlaywrightConfig();

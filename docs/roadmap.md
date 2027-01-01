@@ -829,6 +829,24 @@ file tracks shipped and upcoming work — update it when a spec completes.
   and amd64-labeled tarball. `docs/release.md` now covers manual repair,
   immutable-tag rollback, bad-release marking, and forward-fix remediation.
 
+- `111-quick-wins-green-main` — implements the measured CI quick-win batch:
+  recurring `main` failure categories now have evidence-backed dispositions,
+  backend integration lanes pre-pull the PostgreSQL Testcontainers image, and
+  every CI job is bounded at 15 minutes without retry increases. Pull-request
+  e2e lanes read but do not write the shared Docker layer cache; only desktop
+  shard 1 on `main` writes it, the eight mock services share one
+  `componode-pw/mocks:local` image, Docker build contexts exclude non-runtime
+  documentation/automation paths, and disposable workload teardown uses a zero
+  stop timeout. Desktop shards use deterministic line-weighted spec-file
+  assignment instead of Playwright's contiguous built-in sharding. Dependency
+  audit is change-triggered for ordinary PRs with fail-closed unknown diffs,
+  while a daily trunk audit preserves advisory detection; Dependabot groups
+  production minor/patch and GitHub Actions minor/patch updates with automatic
+  rebasing disabled. Docs builds are path-scoped and skip impossible
+  pre-release output work, and Scorecard no longer runs unsupported
+  `release/**` pushes. Measured and unmeasured effects are recorded in the
+  spec evidence artifact rather than claimed broadly.
+
 - `109-node-base-image-security` — remediation of the critical Node.js
   runtime CVE-2026-143945 (memory corruption in `JSON.parse()`, pre-auth
   remotely-triggered crash with demonstrated RCE potential) plus the
@@ -899,18 +917,17 @@ canvas shipped in 038 under ADR-118) and custom importer-form widgets
 
 ### CI and release initiative
 
-Four specs were planned in this initiative. Release safety has shipped; the
-remaining three are implemented in this order. The spec numbers are assigned
-when each one is specified. Decisions:
+Four specs were planned in this initiative. Release safety and the quick-wins
+batch have shipped; the remaining two are implemented in this order. The spec
+numbers are assigned when each one is specified. Decisions:
 [ADR-140](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-140-release-publication-gates.md) (release gates),
 [ADR-141](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-141-change-aware-validation.md) (change-aware CI);
 measurements:
 [CI research](https://github.com/Componode/componode/blob/main/researches/ci-path-aware-and-speed_research.md).
 Its priority against the product queue above is not decided.
 
-1. **Quick wins and a green `main`** — remove waste and fix recurring failures.
-2. **Template database** — faster backend integration tests.
-3. **Change-based skipping** — report-only first, then enforced.
+1. **Template database** — faster backend integration tests.
+2. **Change-based skipping** — report-only first, then enforced.
 
 #### Guidance for agents specifying and implementing these specs
 
@@ -931,19 +948,7 @@ For the remaining initiative specs:
   logic through scripts, state in the PR what remains unverified, and leave
   real runs to the maintainer.
 
-**1. Quick wins and a green `main`**
-
-- Scope: research section 2 items S2–S6 and S8–S10, 15-minute job timeouts,
-  Dependabot groups with automatic rebasing off, and the daily dependency audit.
-- Write the Docker cache from one job on `main`; PRs only read it.
-- A shared mock image must still pass the prebuilt-image check in
-  `playwright/scripts/run.ts`.
-- For each failure listed in finding 5 of the research, first check whether it
-  still reproduces, then fix the cause. Pull the Postgres image before the
-  integration tests. Keep retry counts unchanged.
-- Share e2e images between jobs only if builds are still slow afterwards.
-
-**2. Template database**
+**1. Template database**
 
 - Profile `startTestDb()` first: container start plus migrations as the cause is
   an inference.
@@ -953,7 +958,7 @@ For the remaining initiative specs:
 - Six to eight shards is ADR-135's range; going lower needs an amendment to it
   and to the validator.
 
-**3. Change-based skipping** (ADR-141)
+**2. Change-based skipping** (ADR-141)
 
 - Ship report-only with the inert and docs classes. Enforcing is a separate
   change, after 30 PRs in which nothing it would skip failed because of the PR.
