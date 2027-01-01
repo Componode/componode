@@ -36,6 +36,53 @@ Recommended first release:
 
 No SDK is needed; the importer uses `node:http`/`node:https`.
 
+## 1a. Minimum supported n8n version
+
+> **The importer supports n8n 2.14.0 and later. n8n 1.x and 2.0–2.13 are not
+> supported.**
+
+| | |
+| --- | --- |
+| **Minimum** | **2.14.0** |
+| **Run-tested** | 3.7.9 only |
+| **Checked in source at 2.14.0** | `GET /workflows` returns `activeVersionId`, `activeVersion` and `isArchived`, and accepts `excludePinnedData` ([handler](https://raw.githubusercontent.com/n8n-io/n8n/n8n%402.14.0/packages/cli/src/public-api/v1/handlers/workflows/workflows.handler.ts), [parameters](https://raw.githubusercontent.com/n8n-io/n8n/n8n%402.14.0/packages/cli/src/public-api/v1/handlers/workflows/spec/paths/workflows.yml)) |
+| **Documented at 2.14.0** | API key scopes on all plans (§3.1), so a least-privilege key is possible on every edition |
+| **Release gate** | Run the importer against a real 2.14.x instance before shipping. If it fails, raise the minimum; do not add fallbacks |
+
+**Enforcement.** The Public API has no version endpoint. If a workflow item
+lacks `activeVersionId` or `isArchived`, the run fails with "n8n 2.14.0 or
+later is required". This detects missing features, not the exact version, and
+cannot detect anything on an empty instance.
+
+**Supported is not the same as safe.** n8n published high-severity advisories
+on 2026-12-23
+([GHSA-35pc-7m6h-6c56](https://github.com/n8n-io/n8n/security/advisories/GHSA-35pc-7m6h-6c56),
+[GHSA-p92p-r46p-g8gw](https://github.com/n8n-io/n8n/security/advisories/GHSA-p92p-r46p-g8gw))
+fixed in 2.50.19, 3.7.5 and 3.8.1. The user guide should recommend those
+releases or later, without the importer enforcing it.
+
+## 1b. Fit with Componode objectives
+
+| Componode needs | n8n API supplies | Fit |
+| --- | --- | --- |
+| Component inventory | Every workflow and data table the key can see | Good |
+| Environment per instance | Nothing; set in the importer config | Operator input |
+| Operational status | Published or not. Not whether runs succeed | Partial |
+| Product health (ADR-112) | Follows from status; see the warning below | Needs care |
+| Component dependencies | Literal sub-workflow and data table references in one instance | Good within n8n |
+| Dependencies on other systems | Credential types and hostnames as text, never edges | **Weak** |
+| Product suggestions (ADR-113) | Workflow names and tags | Good if tags go in `details.topics` |
+| Ownership (Team, Person) | Only a `projectId`; names need a licence, and user data is excluded | **None** |
+| Business description | Not in the workflow list; the single-workflow read has `description` | Deferred |
+| Package inventory (BOM) | `/community-packages` gives npm name and version (shape from 3.7.9; empty on the test instance) | Phase 2 |
+
+**Health warning.** ADR-112 ranks `STOPPED` above `RUNNING` and takes the
+worst. If drafts were imported, a Product depending on this Source's auto-group
+would read `STOPPED` because of one unfinished workflow. So
+`includeUnpublished` defaults to `false`. The cost: unpublishing a workflow
+retires its component at the next run instead of showing it `STOPPED`;
+publishing it again restores it.
+
 ## 2. Method and evidence levels
 
 | Tag | Meaning |
@@ -171,9 +218,8 @@ config (`environment`, default `PRODUCTION`).
 | Condition | Instance status |
 | --- | --- |
 | `activeVersionId` not null | `RUNNING` |
-| `activeVersionId` null | `STOPPED` |
+| `activeVersionId` null (only with `includeUnpublished`) | `STOPPED` |
 | archived (only with `includeArchived`) | `STOPPED` |
-| field absent (older n8n) | fall back to `active` |
 | instance component, data table | `RUNNING` |
 
 Failed executions do **not** set `ERROR`: that is run monitoring, not
@@ -192,8 +238,8 @@ Workflow `details` — only these keys:
 | --- | --- | --- |
 | `workflowId`, `published`, `archived` | top level | — |
 | `createdAt`, `updatedAt` | top level | — |
-| `tags` | `tags[].name` | 50 |
-| `projectId`, `folderId` | `shared[]`, `parentFolder` | — |
+| `topics` | `tags[].name`; the key the suggestion engine reads | 50 |
+| `projectId` | `shared[]` | — |
 | `triggers` | trigger node types mapped to `schedule`, `webhook`, `form`, `mcp`, `subworkflow`, `manual`, `error` [I]; `chat`, `app-event` [A] | distinct |
 | `nodeCount`, `disabledNodeCount` | `nodes` | — |
 | `nodeTypes` | `{type, count}` | 100 |
@@ -205,6 +251,9 @@ Workflow `details` — only these keys:
 
 Nodes are read from `activeVersion.nodes` when published, otherwise `nodes`.
 Disabled nodes do not contribute to triggers, integrations or hosts.
+
+The instance component's `version` is the running n8n version when
+`/api/v1/openapi.yml` exposes `x-n8n-version` (seen on 3.7.9); otherwise null.
 
 Instance component `details`: `workflowCount`, `publishedCount`,
 `capabilities`. It is yielded last, or its counts computed after the full
@@ -231,6 +280,10 @@ references (§3.4, observation 2). Parsing also needs no extra call, no
 The parser must also accept a plain string id (older node versions [A]).
 Sub-workflow tools used by AI agents and inline or URL workflow sources are
 [A] and need fixtures before they are supported.
+
+With edges on, every workflow asset carries `relationships`, `[]` included:
+ADR-133 treats a run with no such field as not authoritative and would keep
+stale edges.
 
 A reference that cannot be resolved (an expression, or a target outside the
 run) produces no edge and is counted in `unresolvedCallCount`. ADR-133 then
@@ -375,7 +428,7 @@ The registry derives the class name `N8nImporter` from `n8n` [R].
 | `sourceKey` | string | — | Pins Source identity across URL changes |
 | `publicUrl` | http(s) URL | the base URL | Used only to build "open in n8n" links; never requested |
 | `environment` | environment enum | `PRODUCTION` | Environment of every instance |
-| `includeUnpublished` | boolean | `true` | Import workflows that are not published |
+| `includeUnpublished` | boolean | `false` | Import workflows that are not published |
 | `includeArchived` | boolean | `false` | Import archived workflows |
 | `includeTags` | string[] | `[]` | Import only workflows with any of these tags |
 | `excludeTags` | string[] | `[]` | Skip these; exclusion wins |
@@ -405,7 +458,7 @@ base schema for `testSecrets` (`.partial()` precedent [R]).
 ```text
 parse config → resolve base URL (typed or target)
 reportSourceIdentity
-list workflows (cursor loop, limit=100, excludePinnedData, includeParentFolder)
+list workflows (cursor loop, limit=100, excludePinnedData)
 if includeDataTables: list data tables
 apply filters
 if importDeclaredEdges: parse references from each published graph
@@ -492,8 +545,8 @@ CA.
 
 Suggested scopes: **required** `workflow:list` (edges included);
 **data tables** `dataTable:list`. n8n exposes no "read-only" preset in the
-documentation — tell users to select these explicitly. On n8n before 2.14.0
-without Enterprise, every key is full-access [D]; say so.
+documentation — tell users to select these explicitly. State the minimum
+version (§1a) at the top of the guide.
 
 ## 12. Testing
 
@@ -502,7 +555,8 @@ without Enterprise, every key is full-access [D]; say so.
 - Every yielded asset passes `validateDiscoveredAsset`.
 - Pagination: multiple pages, empty page with `nextCursor`, failure on page 2
   fails the run.
-- Status mapping, including the `active` fallback.
+- Status mapping; a response without `activeVersionId` or `isArchived` fails
+  with the minimum-version message.
 - Published graph preferred over draft.
 - **Redaction canaries:** fixtures carry marker secrets in `parameters`,
   `pinData`, `staticData`, URL paths and query strings; assert no marker
@@ -558,7 +612,7 @@ status — never headers or bodies. Tests assert that no request reached
 | --- | --- | --- |
 | `wfSchedule` | Published, schedule trigger, HTTP Request node, tag `prod` | `RUNNING`, trigger kind, hostname-only extraction |
 | `wfWebhook` | Published, webhook trigger, pinned data | No webhook call, no pinned data |
-| `wfDraft` | Unpublished | `STOPPED` |
+| `wfDraft` | Unpublished | Excluded by default; `STOPPED` when included |
 | `wfDirty` | Published calling `wfChild`; draft without the call | Published graph wins, for details and edges |
 | `wfArchived` | Archived | Excluded by default |
 | `wfParent` | Calls `wfChild` by id and one target by expression; uses data table `dtOrders` | Edges, unresolved count |
@@ -579,7 +633,7 @@ audit response for `PW-N8N-CANARY`.
 | --- | --- | --- |
 | `baseline` | Fixtures above | Run completes |
 | `empty` | No workflows | Completes; Source and instance component exist |
-| `workflow-removed` | `wfDraft` gone | Its component is retired, others unchanged |
+| `workflow-removed` | `wfSchedule` gone | Its component is retired, others unchanged |
 | `edge-removed` | `wfParent` no longer calls `wfChild` | That edge is retired; curated edges stay |
 | `unauthorized` | `401` everywhere | Run fails; prior inventory intact; credential test explains |
 | `scope-missing` | `403` on workflows | Same |
@@ -589,7 +643,7 @@ audit response for `PW-N8N-CANARY`.
 | `rate-limited-hard` | Always `429` | Fails within the retry bound |
 | `api-disabled` | `404` on all `/api/v1` | Credential test names the cause |
 | `redirect` | `302` to port 5680 | Refused; sink never receives the key |
-| `legacy` | No `activeVersionId` or `activeVersion`; string workflow ids | `active` fallback; edges from `nodes` |
+| `too-old` | Items without `activeVersionId` or `isArchived` | Run fails with the minimum-version message; prior inventory intact |
 
 One-shot state (`rate-limited`) must reset when the scenario is selected.
 
@@ -623,8 +677,7 @@ and credential shapes.
 Open before the spec is final:
 
 1. a restricted-user key (what is hidden, and whether `inaccessibleCount` moves);
-2. one 2.x release, to fix the supported floor — until then the guide should
-   claim only 3.7.9;
+2. a 2.14.x instance, the release gate for the minimum version (§1a);
 3. sub-workflow tools, `toolWorkflow`, MCP client and chat triggers;
 4. a licensed instance for project names;
 5. payload size and timing with about 1,000 workflows (12 sample workflows are
@@ -635,7 +688,7 @@ Open before the spec is final:
 | Phase | Content |
 | --- | --- |
 | 1 | Instance and workflows, status, allowlisted details, typed URL and target, docs, detail panel |
-| 2 | Data tables, declared edges |
+| 2 | Data tables, declared edges, community packages as BOM entries |
 | 3 | Execution statistics (last run, failure count, bounded window), publication errors, project groups (licensed), credential components |
 | 4 | Webhook `API` and MCP server components with `EXPOSES`, n8n agents, cross-Source suggestion signal |
 
@@ -650,7 +703,7 @@ split if the target kind makes review too large.
 | Q2 | May a target allow plain HTTP? | Yes, explicit flag, targets only | API key in clear text; OpenShift is https-only |
 | Q3 | Workflow category `JOB`, `SERVERLESS`, or a new `WORKFLOW`? | `JOB` | Webhook-driven workflows behave like services |
 | Q4 | Is the instance `ACCOUNT` or `CONTAINER_ORCHESTRATION`? | `ACCOUNT` | n8n does execute the workflows |
-| Q5 | Import unpublished workflows by default? | Yes, as `STOPPED` | Drafts and experiments add noise |
+| Q5 | Import unpublished workflows by default? | No (§1b health warning) | Unpublishing then retires instead of showing `STOPPED` |
 | Q6 | Retire archived workflows (default)? | Yes | Users may want the history visible |
 | Q7 | Parse published nodes, or use the dependencies endpoint? | Parse nodes: the endpoint mixes draft and published | Parser must track n8n node formats |
 | Q8 | Store `externalHosts` at all? | Hostname only | Internal hostnames are sensitive topology |
@@ -658,7 +711,7 @@ split if the target kind makes review too large.
 | Q10 | One environment per config, or map tags to environments? | One per config | Some teams run dev and prod in one instance |
 | Q11 | Credential components in phase 1? | No | They are the best evidence of integrations |
 | Q12 | Extend the OpenShift "targets mandatory" setting (spec 105) to n8n? | Not now; note the gap | Typed URL sends a key wherever an admin points it |
-| Q13 | Minimum supported n8n version? | Test 2.14+ and claim what passes | Many installs are older |
+| Q13 | Minimum supported n8n version? | **2.14.0** (§1a) | Excludes 1.x and early 2.x installs |
 | Q14 | Auto-create a URL check on `/healthz`? | No; let users add one | Loses free availability data |
 
 ## 15. Risks
