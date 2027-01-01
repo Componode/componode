@@ -85,11 +85,14 @@ every time somebody shut a VM down.
 | **[R]** | This repository's source or ADRs |
 | **[A]** | Assumption from general knowledge — **not verified** |
 
-**Verification run (2027-01-01).** `GET` requests only; nothing on the cluster
-was created or changed. The test data has **no tags, pools, templates, guest
-agent, SDN, HA, snapshots, backups or shared storage**, and no node was offline.
-Those behaviours are unverified. No host names, addresses or identifiers from the
-cluster appear in this document.
+**Verification runs (2027-01-01).** The first used `GET` requests only, on a
+cluster with no tags, pools or guest agent settings. In the second, approved by
+its owner, test data was added: two pools, tags on all three guests, and the
+agent option on both VMs, left pending. Nothing was restarted.
+
+Still unverified: templates, a running guest agent, SDN, HA, snapshots, backups,
+shared storage and an offline node. No host names, addresses or identifiers from
+the cluster appear in this document.
 
 ## 3. Proxmox API facts
 
@@ -116,7 +119,7 @@ cluster appear in this document.
 | `GET /cluster/resources` | any user; **results filtered by privilege** | **Primary inventory** |
 | `GET /cluster/status` | `Sys.Audit` on `/` | Cluster name, nodes, quorum |
 | `GET /nodes/{node}/certificates/info` | any user | Cluster identity (§5) |
-| `GET /nodes/{node}/{qemu\|lxc}/{vmid}/config` | `VM.Audit` | Tags, OS type, disks, NICs, UUID |
+| `GET /nodes/{node}/{qemu\|lxc}/{vmid}/config?current=1` | `VM.Audit` | Tags, OS type, disks, NICs, UUID |
 | `GET /nodes/{node}/lxc/{vmid}/interfaces` | `VM.Audit` | Addresses (opt-in); `null` when stopped [I] |
 | `GET /nodes/{node}/qemu/{vmid}/agent/get-osinfo` | `VM.GuestAgent.Audit` | Guest OS (opt-in) |
 | `GET /nodes/{node}/qemu/{vmid}/agent/network-get-interfaces` | `VM.GuestAgent.Audit` | Addresses (opt-in) |
@@ -152,6 +155,11 @@ catalog data, and are not stored.
 | 6 | Each node answers for its own guests; one lists none [I] | Use the cluster-wide list |
 | 7 | QEMU config has `smbios1` `uuid` and `meta` (`ctime`); LXC has neither [I] | Affects identity (§5) |
 | 8 | Some `GET` routes are not harmless: guest-agent `file-read` returns file contents [S][A] | Allowlist exact paths, not "any GET" |
+| 9 | `tags` comes back as one `;`-separated string, in alphabetical order, from both `cluster/resources` and `config` | Split on `;`; order carries no meaning |
+| 10 | `cluster/resources` carries `pool`; guest `config` does not | Take pool membership from the list |
+| 11 | `GET config` returns **pending** values by default: an agent option not yet applied reads as set. `?current=1` returns the running ones | Always send `current=1`, or the catalog describes hardware the guest does not have yet |
+| 12 | While the agent option is pending, agent calls still fail with "No QEMU guest agent configured" | Same handling as no agent |
+| 13 | New tags appear in `/cluster/options` `allowed-tags` | Not needed by the importer |
 
 ## 4. Catalog mapping
 
@@ -366,7 +374,7 @@ export const manifest = {
 resolve URL → version → permission preflight
 cluster CA identity → reportSourceIdentity
 cluster/status, cluster/resources
-for each guest (bounded concurrency): config [+ interfaces / agent]
+for each guest (bounded concurrency): config?current=1 [+ interfaces / agent]
 yield nodes → guests (with RUNS_ON) → cluster
 ```
 
@@ -458,7 +466,8 @@ branch.
 
 1. A `PVEAuditor` token made with the §6 commands.
 2. A 9.0.x cluster (release gate).
-3. Tags and pools: the returned format of `tags`.
+3. `config?current=1` against a guest with pending hardware changes, and a tag
+   containing `:` to confirm it is refused.
 4. An offline node.
 5. A guest with the agent; paused and suspended guests; templates; SDN; HA;
    shared storage.
@@ -495,7 +504,7 @@ only within one Source [R].
 
 ## 15. Risks
 
-- **Thin test data:** much of §4 rests on the schema, not on observation.
+- **Thin test data:** three guests; much of §4 still rests on the schema.
 - **Silent permission filtering** is the main data-loss risk (§3.4).
 - **Identity** depends on a certificate field and, for LXC, on a reusable number.
 - **One call per guest** grows linearly with cluster size.
