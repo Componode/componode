@@ -49,7 +49,7 @@ No SDK is needed; the importer uses `node:http`/`node:https`.
 executions, credentials, tags and data tables, and one owner user. The API key
 is read-only, so no fixtures could be created. Response *shapes* come from the
 instance's OpenAPI schema [S]; **no real workflow object has been observed**.
-Everything about node `type` strings and `parameters` content is [A]. §12.3
+Everything about node `type` strings and `parameters` content is [A]. §12.4
 defines the fixture set that closes this gap.
 
 ## 3. n8n API facts
@@ -442,7 +442,7 @@ Anything the UX needs and the backend cannot provide goes to
 | `packages/agent` | Dependency (lockstep handshake, ADR-116) |
 | `Dockerfile`, `Dockerfile.agent` | `COPY packages/importer-n8n/package.json` — easy to miss |
 | `packages/frontend` | `Provider` type, `PROVIDER_META`, `IMPORTER_NAMES`, `IMPORTER_PROVIDERS`, provider mark, workflow detail panel |
-| `playwright/` | `mocks/n8n/server.ts`, compose service with TLS, coverage mapping, `registry-coverage.spec.ts` |
+| `playwright/` | `mocks/n8n/server.ts`, compose service with TLS, control facade, certificate, coverage mapping, `registry-coverage.spec.ts` (§12.3) |
 | ADRs | New ADR (next free number at time of writing: 142); amendments to ADR-013 (provider), ADR-065 (importer count), ADR-129 (new adopter) |
 
 ## 11. Documentation plan
@@ -496,7 +496,100 @@ without Enterprise, every key is full-access [D]; say so.
   target flow; auth failure; redaction check on the API responses; filter
   change retiring a workflow.
 
-### 12.3 Real-instance verification (before the spec is final)
+### 12.3 Mock n8n API for E2E
+
+`playwright/mocks/n8n/server.ts`, built like the OpenShift mock [R]:
+`startDataServer`, `startControlServer`, a scenario store and a request log
+from `mocks/lib/mock.ts`, reached by tests through the `mock-control` facade.
+
+**Listeners**
+
+| Port | Protocol | Purpose |
+| --- | --- | --- |
+| 5678 | HTTPS, workload-CA leaf for `mock-n8n` | Typed `baseUrl`; the credential carries `caCert` |
+| 5679 | HTTP | Hub target with `allowPlainHttp` |
+| 5680 | HTTP | Redirect sink; records only whether the API key header arrived |
+| 9444 | HTTP | Control (`/__control/*`), internal network only |
+
+**Routes** (everything requires `X-N8N-API-KEY`, except `/healthz`)
+
+| Request | Behaviour |
+| --- | --- |
+| `GET /api/v1/workflows` | `{data, nextCursor}`. Pages of 2 whatever `limit` says, so every run exercises the cursor. Unknown cursor → `400`. Without `excludePinnedData=true` the response **includes** pinned data, so a missing parameter is detectable |
+| `GET /api/v1/workflows/{id}/dependencies` | `{data, nextCursor, inaccessibleCount}` |
+| `GET /api/v1/data-tables` | `{data, nextCursor}` |
+| `/webhook/*`, `/webhook-test/*` | Logged; the suite asserts zero hits |
+| Any other path | `404 {"message":"Not Found"}`, logged |
+| Any non-`GET` method | `405`, logged |
+
+The log records method, path **with query string**, scenario and response
+status — never headers or bodies. Tests assert that no request reached
+`/users`, `/variables`, `/credentials`, `/executions` or a webhook path.
+
+**Baseline fixtures** (fixed ids, so assertions are exact)
+
+| Id | Workflow | Proves |
+| --- | --- | --- |
+| `wfSchedule` | Published, schedule trigger, HTTP Request node, tag `prod` | `RUNNING`, trigger kind, hostname-only extraction |
+| `wfWebhook` | Published, webhook trigger, pinned data | No webhook call, no pinned data |
+| `wfDraft` | Unpublished | `STOPPED` |
+| `wfDirty` | Published, with a draft that differs | Published graph wins |
+| `wfArchived` | Archived | Excluded by default |
+| `wfParent` | Calls `wfChild`, uses data table `dtOrders` | Edges |
+| `wfChild` | Sub-workflow trigger, tag `internal` | Edge target, tag filter |
+| `wfDupA`, `wfDupB` | Same name | Slug collision |
+
+Plus data table `dtOrders`.
+
+**Canaries.** A marker string `PW-N8N-CANARY-<place>` sits in node
+`parameters`, a header value, code-node source, a URL path and query string,
+`pinData`, `staticData`, `meta`, a credential *name* and an author's email.
+The redaction test searches every component, instance, run, run-error and
+audit response for `PW-N8N-CANARY`.
+
+**Scenarios**
+
+| Scenario | Mock behaviour | Expected result |
+| --- | --- | --- |
+| `baseline` | Fixtures above | Run completes |
+| `empty` | No workflows | Completes; Source and instance component exist |
+| `workflow-removed` | `wfDraft` gone | Its component is retired, others unchanged |
+| `edge-removed` | `wfParent` no longer calls `wfChild` | That edge is retired; curated edges stay |
+| `unauthorized` | `401` everywhere | Run fails; prior inventory intact; credential test explains |
+| `scope-missing` | `403` on workflows | Same |
+| `dependencies-forbidden` | `403` on dependencies | Run fails; edges intact |
+| `datatables-forbidden` | `403` on data tables | Run fails if enabled (Q9) |
+| `page-two-fails` | `500` on the second page | Run fails; nothing retired |
+| `rate-limited` | One `429` with `Retry-After: 1`, then normal | Completes |
+| `rate-limited-hard` | Always `429` | Fails within the retry bound |
+| `api-disabled` | `404` on all `/api/v1` | Credential test names the cause |
+| `redirect` | `302` to port 5680 | Refused; sink never receives the key |
+| `legacy` | No `activeVersionId`; dependencies `404` | `active` fallback; no edges written or retired |
+
+One-shot state (`rate-limited`) must reset when the scenario is selected.
+
+**Tests** under `playwright/tests/importers/`: `n8n-inventory`, `n8n-failures`,
+`n8n-targets` (typed URL, Hub target, Agent `n8n-targets.json`),
+`n8n-redaction` and, with phase 2, `n8n-declared-edges`.
+
+**Wiring**
+
+- `compose.test.yml`: `mock-n8n` service, and a `depends_on` entry on
+  `mock-control`.
+- `mocks/control/server.ts`: add `mock-n8n` to `TARGETS`.
+- `scripts/private-material.ts`: certificate for `mock-n8n`.
+- `scripts/validate-coverage.ts`: add `n8n` to `IMPLEMENTED` **and** a mock
+  directory branch. Its fallback is `docker-engine`, so a new name without a
+  branch passes the guard with no mock of its own.
+- `coverage-matrix.md` and `registry-coverage.spec.ts`.
+
+**Fidelity.** A mock written from assumptions can agree with an importer that is
+wrong. Build the node-level fixtures from the sanitised §12.4 captures, not
+from §4.3, and keep one fixture-shape test that fails when a field the importer
+reads is missing or renamed. Do not copy n8n's OpenAPI document into this
+repository: it is under the Sustainable Use License, not Apache 2.0.
+
+### 12.4 Real-instance verification (before the spec is final)
 
 Seed the local instance by hand with: a published schedule workflow; a
 published webhook workflow with pinned data; an unpublished draft; a published
@@ -551,7 +644,7 @@ split if the target kind makes review too large.
 ## 15. Risks
 
 - **Fixtures are schema-derived.** Node-level extraction may be wrong until
-  §12.3 is done.
+  §12.4 is done.
 - **n8n moves quickly** (3.7.9 has many surfaces absent from older releases),
   and no API deprecation policy was found in the pages read. Parse leniently,
   ignore unknown fields, and treat `active` as already deprecated.
