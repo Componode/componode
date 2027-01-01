@@ -73,8 +73,12 @@ broad narrow project.
 Recurring-maintenance automation is deliberately bounded. Every job in
 `ci.yml` has an explicit 15-minute timeout (release workflows use their own
 longer bounds), and backend integration lanes pull the exact
-Testcontainers PostgreSQL image before tests start. Production dependency
-audit remains unconditional for non-PR validation, but ordinary pull requests
+Testcontainers PostgreSQL image before tests start. Within each backend Vitest
+invocation, one scratch database is migrated and copied into a protected
+template. Individual helper calls receive isolated disposable database
+clones; this is an execution-speed implementation detail, not a reduction
+in inventory, retries, shard count, or required-check coverage. Production
+dependency audit remains unconditional for non-PR validation, but ordinary pull requests
 run it only when dependency metadata changed; a separate daily trunk audit
 preserves time-based advisory detection. Desktop lanes distribute Playwright
 spec files through a deterministic line-weighted file assignment rather than

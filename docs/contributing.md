@@ -76,7 +76,12 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 
 - **Test-first is non-negotiable** — a failing test before implementation;
-  testcontainers cover DB-touching code.
+  testcontainers cover DB-touching code. Backend test files continue to call
+  `startTestDb()` with no arguments. Each configured Vitest run migrates one
+  scratch database and copies it into a protected template, then gives every
+  helper call an isolated disposable clone. Tests that intentionally need an
+  empty or historical partially migrated schema still construct their own
+  direct PostgreSQL container instead of weakening migration coverage.
 - Dependencies change via `pnpm add` in the owning package, `^x.y.z` ranges,
   `pnpm-lock.yaml` committed, `pnpm audit --prod --audit-level=high` clean.
 - API changes must update `docs/openapi.yaml` and regenerate `docs/api.md`
