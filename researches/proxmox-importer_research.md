@@ -7,7 +7,10 @@ delivery.
 
 **Scope:** Research only — no code or schema changes. **Status: not grilled, not
 ratified.** Every recommendation is a proposal; §14 lists the open decisions.
-Reviewed 2027-01-01.
+Reviewed 2027-01-02.
+
+This document merges and replaces `proxmox-ve_importer_research.md` (reviewed
+2026-11-25). Where the two differed, §2a records the choice.
 
 ---
 
@@ -36,6 +39,10 @@ agent, an API client sees a VM's hardware, not its purpose. Product links will
 rest on names, tags and pools.
 
 No SDK is needed; the importer uses `node:https`.
+
+Imported capacity, placement and power state are **snapshots taken by a run**,
+not monitoring. The UI must show how old they are and never present them as
+live.
 
 ## 1a. Minimum supported Proxmox VE version
 
@@ -93,6 +100,19 @@ agent option on both VMs, left pending. Nothing was restarted.
 Still unverified: templates, a running guest agent, SDN, HA, snapshots, backups,
 shared storage and an offline node. No host names, addresses or identifiers from
 the cluster appear in this document.
+
+## 2a. Choices made when merging the two documents
+
+| Topic | Earlier document | Chosen | Why |
+| --- | --- | --- | --- |
+| Private networks | Agent-bound target, likely Agent-only | Hub-managed `PROXMOX` target, Agent optional | ADR-139 now provides Hub targets; Agent-only burdens every user |
+| Cluster category | `COMPUTE` or source-only | `COMPUTE` component | `CONTAINER_ORCHESTRATION` is described as Deployments and ReplicaSets [R]; the component also anchors the cluster group |
+| VMID reuse | Open question | Tag, else `vmid` plus a discriminator (§5, §13a.2) | `vmid` alone can hand Product links to a new guest |
+| Unknown status | Keep the raw value, map conservatively | Both: `ERROR`, raw value in `rawConfig` | Fails closed and stays diagnosable |
+| Pools | Metadata and suggested tags | Also auto-groups | A Product can depend on a pool group |
+| Client | Maintained library or narrow client | Narrow `node:https` client | Exact path allowlist, no new dependency |
+| Guide name | `proxmox-ve.md` | `proxmox.md` | Matches the importer name |
+| Provider taxonomy | Broad landscape | Kept as §4.5; only `PROXMOX` added now | A value without an importer is dead UI |
 
 ## 3. Proxmox API facts
 
@@ -167,7 +187,7 @@ catalog data, and are not stored.
 
 | Proxmox object | Category | `resourceType` | Phase |
 | --- | --- | --- | --- |
-| Cluster (or standalone node) | `CONTAINER_ORCHESTRATION` | `cluster` | 1 |
+| Cluster (or standalone node) | `COMPUTE` | `cluster` | 1 |
 | Node | `COMPUTE` | `node` | 1 |
 | QEMU VM | `COMPUTE` | `qemu` | 1 |
 | LXC container | `CONTAINER` | `lxc` | 1 |
@@ -177,6 +197,9 @@ catalog data, and are not stored.
 Resource types are unprefixed, as in the Docker and OpenShift importers; the
 provider already says `PROXMOX`. Templates are skipped unless `includeTemplates`. Provider: a new `PROXMOX` value.
 Storage is keyed by name when `shared`, otherwise by node and name.
+
+Snapshots, backup files, disks and templates do not become components without a
+separate value case. Pools become groups, not components.
 
 ### 4.2 Instances and status
 
@@ -190,7 +213,8 @@ One instance per component, in the configured environment.
 | HA-managed guest with an error `hastate` [S] | `ERROR` |
 
 A status must **always** be reported: the core writes `RUNNING` when it is
-absent [R]. Unknown values fail closed, as in the Docker importer.
+absent [R]. Unknown values fail closed, as in the Docker importer, and the raw
+value is kept in the instance's `rawConfig`.
 
 `paused` needs `status/current` (`qmpstatus`, present on running test VMs [I]);
 `cluster/resources` alone may say `running` [A].
@@ -233,6 +257,29 @@ This fits well: targets are in the same run and Source, and migration is a plain
 replacement of the claim. A guest whose target cannot be resolved omits the field,
 which preserves prior claims. Topology never affects Product health.
 
+### 4.5 Provider taxonomy
+
+Proxmox needs a new `PROXMOX` provider value, with its database constraint and
+provider filters. Related platforms, for later importers:
+
+| Family | Products (candidate providers) | Modelling note |
+| --- | --- | --- |
+| Hypervisor / VM | Proxmox VE, VMware vSphere, Hyper-V, XenServer, Nutanix AHV, XCP-ng | Hosts and VMs are `COMPUTE` |
+| Container engines | Docker, Podman | Keep engine providers distinct |
+| Orchestration | Kubernetes, OpenShift (including OpenShift Virtualization VMs) | VMs stay `COMPUTE` |
+| Fleet management | Rancher | A management plane; avoid importing the same object twice |
+| Private cloud | OpenStack | A control plane over several hypervisors, not a hypervisor |
+
+Rules:
+
+- Add a provider value only when an importer or real catalog source needs it.
+- Add no `HYPERVISOR` category. Existing categories and provider-native
+  `resourceType` values cover these platforms.
+- Where two importers can report one real object, define identity and
+  deduplication explicitly; provider labels do not merge them.
+- ADR-013 lists `PODMAN`, which the core constant lacks [R]. Reconcile that
+  before widening the list.
+
 ## 5. Identity and reconciliation
 
 **Source identity.** In order:
@@ -242,7 +289,9 @@ which preserves prior claims. Topology never affects Product health.
    issuer. All three test nodes returned the same value [I]. It survives
    address changes and node replacement, and changes if the CA is rebuilt [A].
 
-No URL fallback: if the certificate list cannot be read, the run fails.
+No URL fallback: if the certificate list cannot be read, the run fails. Identity
+never uses the display name, importer config id, endpoint or credential, so a
+changed route or token does not split the Source.
 
 | Asset | `externalId` |
 | --- | --- |
@@ -266,7 +315,9 @@ and `Sys.Audit` on `/`, else fail the run. The response also lists each path wit
 its own entry, such as `/vms/{vmid}` [I], so fail too when any `/vms` or `/pool`
 path lacks `VM.Audit`.
 
-**Completeness.** Any failed list or `config` call fails the run, with one case
+**Completeness.** An empty cluster still reports its Source identity before the
+first yield, and a failed or partial list is never treated as empty. Any failed
+list or `config` call fails the run, with one case
 still to design. On an offline node, guests are expected to stay listed while
 their `config` cannot be read [A]. A VM's id needs the UUID from `config`, so the
 list data alone cannot identify it. Failing the run is safe but blocks all
@@ -456,7 +507,9 @@ documentation impact gate runs their `:check` variants, `docs:oracle:check` and
 
 - Every asset passes `validateDiscoveredAsset`.
 - Status table; version gate; permission preflight failure.
-- Identity: migration keeps the id; reused VMID with a new UUID does not.
+- Identity: migration and rename keep the id; reused VMID with a new UUID does
+  not.
+- An empty cluster reports its Source identity and completes.
 - Redaction canaries in notes, `cipassword`, `sshkeys`, `args`, `lxc.*`.
 - Only allowlisted `GET` paths; redirects refused; `AbortSignal` honoured.
 - Every reliability row in §13a.2: a status is always set, an unnamed guest
@@ -489,6 +542,8 @@ shared and a local storage; canaries in notes and cloud-init fields.
 | --- | --- |
 | `baseline` | Inventory, status, topology |
 | `migrated` | Same component, new `RUNS_ON` |
+| `renamed` | Same component, new name |
+| `empty` | Source registered, run completes |
 | `guest-removed` | Retired |
 | `vmid-reused` | Old retired, new component created |
 | `partial-privileges` | Preflight fails; nothing retired |
@@ -530,6 +585,8 @@ Test branches do not change `packages/**`; defects become issues.
 5. A guest with the agent; paused and suspended guests; templates; SDN; HA;
    shared storage.
 6. Run time with hundreds of guests.
+7. Node rename or replacement, a rebuilt cluster CA and shared storage, before
+   identity is ratified.
 
 Do not copy Proxmox's API schema into this repository: Proxmox VE is AGPL-3.0.
 
@@ -658,7 +715,7 @@ are part of the scope to settle. An ADR or spec that drops an item should say wh
 | Q1 | Minimum version? | 9.0 | Many installs may still run 8.x |
 | Q2 | Hub target, typed URL, or Agent? | URL or target | More admin surface |
 | Q3 | LXC as `CONTAINER` or `COMPUTE`? | `CONTAINER` | LXC is often used like a VM |
-| Q4 | Cluster as `CONTAINER_ORCHESTRATION` or `ACCOUNT`? | `CONTAINER_ORCHESTRATION` | It mostly orchestrates VMs |
+| Q4 | Cluster as a `COMPUTE` component, or only the Source? | `COMPUTE` component | Adds a component that is not a machine |
 | Q5 | Import stopped guests by default? | Yes (§1b) | Unused VMs make Products read `STOPPED` |
 | Q6 | LXC identity (§13a.2 R7)? | Override tag, else `vmid` plus MAC hash | A replaced NIC recreates the component |
 | Q7 | Pool as the tag `app:<pool>`? | Yes | Pools are often used for access control |
@@ -688,6 +745,19 @@ Read 2027-01-01:
 - <https://pve.proxmox.com/wiki/Upgrade_from_8_to_9>
 - <https://pve.proxmox.com/pve-docs/datacenter.cfg.5.html>
 - The test cluster's API schema (9.2)
+
+Provider landscape: [vSphere API](https://techdocs.broadcom.com/us/en/vmware-cis/vsphere/vsphere-sdks-tools/8-0/an-introduction-getting-started-with-vsphere-apis-and-sdks-8-0/core-vsphere-apis/web-services-vim-api.html),
+[Hyper-V](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/),
+[XenServer](https://docs.xenserver.com/us/en/xenserver/8/technical-overview.html),
+[Nutanix AHV](https://www.nutanix.com/products/ahv),
+[XCP-ng](https://docs.xcp-ng.org/),
+[Podman](https://docs.podman.io/en/stable/),
+[Rancher](https://ranchermanager.docs.rancher.com/rancher-manager),
+[OpenShift Virtualization](https://www.redhat.com/en/technologies/cloud-computing/openshift/virtualization),
+[OpenStack Nova](https://docs.openstack.org/nova/latest/admin/configuration/hypervisors.html).
+
+Related: [CONTEXT.md](../CONTEXT.md), ADR-013, 056, 057, 065, 107, 116, 121,
+[Alibaba Cloud research](./alibaba-cloud-importer_research.md).
 
 Repository: `packages/core/src/{validation/url-safety,constants}`,
 `packages/importer-docker`, `packages/importer-openshift`; ADR-013, 090, 106, 112,
