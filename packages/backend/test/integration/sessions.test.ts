@@ -344,25 +344,27 @@ describe("sessions", () => {
     it("honors the createdAt/lastSeenAt/expiresAt/location sort whitelist", async () => {
       const adminId = await adminUserId();
       // Distinct orderings per key so each assertion proves its column.
+      const expiryInDays = (days: number) =>
+        new Date(Date.now() + days * 86_400_000).toISOString();
       await insertSession(adminId, {
         tokenLast4: "s001",
         createdAt: "2026-01-01T00:00:01.000Z",
         lastSeenAt: "2026-01-02T00:00:01.000Z",
-        expiresAt: "2027-03-01T00:00:00.000Z",
+        expiresAt: expiryInDays(90),
         ip: "10.0.0.3",
       });
       await insertSession(adminId, {
         tokenLast4: "s002",
         createdAt: "2026-01-02T00:00:01.000Z",
         lastSeenAt: "2026-01-03T00:00:01.000Z",
-        expiresAt: "2027-01-01T00:00:00.000Z",
+        expiresAt: expiryInDays(30),
         ip: "10.0.0.1",
       });
       await insertSession(adminId, {
         tokenLast4: "s003",
         createdAt: "2026-01-03T00:00:01.000Z",
         lastSeenAt: "2026-01-01T00:00:01.000Z",
-        expiresAt: "2027-02-01T00:00:00.000Z",
+        expiresAt: expiryInDays(60),
         ip: "10.0.0.2",
       });
 
