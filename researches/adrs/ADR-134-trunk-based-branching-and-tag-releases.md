@@ -139,3 +139,9 @@ history is not lost.
   post-approval protected-tag creation have different privilege boundaries.
 - **GitHub Releases as the only changelog for patch lines**: rejected because
   `main`'s CHANGELOG would omit published versions.
+
+---
+
+**Amended by ADR-140**: publication requires green checks on the exact
+version-bump commit, builds and smoke-tests before tagging, and every
+changeset names `componode`.
