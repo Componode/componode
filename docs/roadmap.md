@@ -883,3 +883,91 @@ Other deferred platform work:
 Deferred UI work includes interactive graph authoring (the read-only
 canvas shipped in 038 under ADR-118) and custom importer-form widgets
 (`docs/ux.md` §9).
+
+### CI and release initiative
+
+Four specs, implemented in this order. The spec numbers are assigned when each
+one is specified. Decisions:
+[ADR-140](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-140-release-publication-gates.md) (release gates),
+[ADR-141](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-141-change-aware-validation.md) (change-aware CI);
+measurements:
+[CI research](https://github.com/Componode/componode/blob/main/researches/ci-path-aware-and-speed_research.md).
+Its priority against the product queue above is not decided.
+
+1. **Release safety** — publish only verified version commits.
+2. **Quick wins and a green `main`** — remove waste and fix recurring failures.
+3. **Template database** — faster backend integration tests.
+4. **Change-based skipping** — report-only first, then enforced.
+
+#### Guidance for agents specifying and implementing these specs
+
+For all four:
+
+- Read ADR-134, ADR-135, ADR-140, ADR-141 and the research before specifying.
+  The ADRs win over the research where they differ.
+- When goals conflict: never publish unverified code, then faster PR feedback,
+  then fewer runner minutes.
+- Stay within the GitHub Free plan, GitHub-hosted runners and one human
+  maintainer. Required check names and rulesets stay as they are.
+- Put workflow logic in `scripts/ci/` and write its failing test first. Update
+  `validate-ci-speed-config.mjs` and `validate-trunk-release-config.sh` in the
+  same change when they assert what you altered. Pin actions by commit SHA.
+- Record before and after timings in the PR. Estimates in the research are
+  unmeasured; confirm the cause before optimizing.
+- Release, publish and tag workflows are not exercised by PR CI. Test their
+  logic through scripts, state in the PR what remains unverified, and leave
+  real runs to the maintainer.
+
+**1. Release safety** (ADR-140)
+
+- The gate job runs before the `production` job and needs `checks: read`. CI
+  and Release Publish start from the same push, so a missing check means wait.
+  Require `check`, `e2e`, `Analyze (javascript-typescript)` and
+  `Analyze (actions)` on the exact SHA, taking the latest run of each name.
+- The manual repair run and `release/X.Y` pass the same gate.
+- The version guard lives inside `check`. It compares only the product
+  `version`, so dependency PRs pass, and it must not fail the push run of the
+  merged version commit.
+- Today the tag is created before the build; move it after the smoke test.
+- `scripts/smoke-test.sh` starts a locally built Compose stack; make it test the
+  image being published.
+- Prove with a spike how changesets stops bumping sub-package versions, and
+  check the agent image can read the product version it must now report.
+- Include native arm64 builds, the amd64 tarball label, removal of the host
+  build, and the rollback procedure in `docs/release.md`.
+- Done when a red or missing check stops the run before approval, and a
+  changeset without `componode` or an unchanged version fails.
+
+**2. Quick wins and a green `main`**
+
+- Scope: research section 2 items S2–S6 and S8–S10, 15-minute job timeouts,
+  Dependabot groups with automatic rebasing off, and the daily dependency audit.
+- Write the Docker cache from one job on `main`; PRs only read it.
+- A shared mock image must still pass the prebuilt-image check in
+  `playwright/scripts/run.ts`.
+- For each failure listed in finding 5 of the research, first check whether it
+  still reproduces, then fix the cause. Pull the Postgres image before the
+  integration tests. Keep retry counts unchanged.
+- Share e2e images between jobs only if builds are still slow afterwards.
+
+**3. Template database**
+
+- Profile `startTestDb()` first: container start plus migrations as the cause is
+  an inference.
+- Keep the helper's interface so the test files need no change. The template
+  needs no open connections when it is copied, and migration tests need an
+  empty database.
+- Six to eight shards is ADR-135's range; going lower needs an amendment to it
+  and to the validator.
+
+**4. Change-based skipping** (ADR-141)
+
+- Ship report-only with the inert and docs classes. Enforcing is a separate
+  change, after 30 PRs in which nothing it would skip failed because of the PR.
+- Run the classifier from the base branch, diff with `--no-renames`, and fetch
+  enough history for the merge base. Unmatched paths run everything, as do
+  pushes and schedules.
+- The docs class still builds dependencies and runs the tests that read
+  `docs/`.
+- Gate CodeQL at step level, and let the aggregates accept `skipped` only when
+  change detection succeeded and did not require that lane.
