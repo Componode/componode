@@ -36,27 +36,37 @@ Each entry is either a **word** (`finance`) or a **pair** (`key:value`), the
 same shape a person can type as a Componode tag.
 
 A helper in `packages/core` does the conversion, so importers do not each invent
-one:
+one. Platform keys often contain `/` or long namespaces
+(`app.kubernetes.io/part-of`), which a Componode tag cannot, so known keys are
+first renamed to a short **canonical key**:
 
 ```ts
-// lower-case, trim, spaces to "-", "=" to ":", drop other characters,
-// de-duplicate, at most 50 entries of 100 characters
+// 1. lower-case and trim; 2. rename known keys (table below);
+// 3. drop owner and contact keys; 4. spaces to "-", drop other characters;
+// 5. de-duplicate, at most 50 entries of 100 characters
 toTopics(values: string[] | Record<string, string>): string[]
 ```
+
+| Canonical key | Recognised native keys (case-insensitive) |
+| --- | --- |
+| `product` | `product`, `componode.product`, `app.kubernetes.io/part-of` |
+| `app` | `app`, `application`, `app.kubernetes.io/name`, `com.docker.compose.project`, `org.opencontainers.image.title` |
+| `team` | `team`, `businessunit`, `opsteam` |
+| `env` | `env`, `environment`, `stage`, `tier` |
+| (dropped) | `owner`, `createdby`, `contact`, `email`, and any value containing `@` |
+
+Label maps can also carry sensitive or noisy values, so label-based importers
+pass only the keys in this table. Existing `details.labels` and `details.tags`
+stay as they are.
 
 | Source | Native form | `details.topics` |
 | --- | --- | --- |
 | GitHub | topic `payments` | `payments` (unchanged) |
 | n8n | tag `Finance Ops` | `finance-ops` |
 | n8n | tag `product:checkout` | `product:checkout` |
-| Docker, OpenShift | label `com.docker.compose.project=shop` | `com.docker.compose.project:shop` |
+| Docker | label `com.docker.compose.project=shop` | `app:shop` |
+| Kubernetes, OpenShift | label `app.kubernetes.io/part-of=shop` | `product:shop` |
 | Alibaba Cloud | tag `{key:"product", value:"checkout"}` | `product:checkout` |
-
-Label maps can carry sensitive or noisy values, so label-based importers pass
-only an allowlist of keys: `componode.product`, `product`, `app`,
-`app.kubernetes.io/name`, `app.kubernetes.io/part-of`,
-`com.docker.compose.project`. Existing `details.labels` and `details.tags` stay
-as they are.
 
 ### 2.2 Rules in the engine
 
@@ -66,12 +76,12 @@ tags, `details.topics` and product tags alike.
 | Rule | Format | Effect |
 | --- | --- | --- |
 | 1. Explicit product | `product:<slug>`, `componode.product:<slug>`, `componode-product-<slug>` | Exact product-slug match, score 1.0, reason `PRODUCT_TAG_MATCH`. No partial matching |
-| 2. Context, not identity | key is `env`, `environment`, `stage`, `tier`, `version`, `managed-by` | Ignored |
-| 3. Other pair | `team:payments`, `app:checkout` | Only the value is matched |
+| 2. Identity pair | `app:checkout`, `project:checkout`, `service:checkout`, `workload:checkout`, `team:payments` | Only the value is matched |
+| 3. Any other pair | `env:prod`, `costcenter:55332`, `version:2` | Ignored |
 | 4. Word | `finance`, `order-service` | As today |
 
-`componode-product-<slug>` exists for sources whose tags cannot contain `:`
-(GitHub topics, as far as we know — verify).
+`componode-product-<slug>` exists for sources whose tags cannot contain `:`:
+GitHub topics and Proxmox VE guest tags (§5).
 
 An explicit tag naming a slug that does not exist produces nothing.
 
@@ -109,3 +119,72 @@ ship before any other importer adopts the helper.
 | T3 | Fixed key lists, or configurable by an admin? | Fixed at first | Organisations have their own conventions |
 | T4 | Should imported topics also be filterable? | Not here | Users may expect tags to filter |
 | T5 | Applying rules 2 and 3 changes which suggestions appear. Acceptable? | Yes | Some current `PENDING` rows lose their basis and stay until decided |
+| T6 | Treat `app.kubernetes.io/part-of` as an explicit product? | Yes; it is the platform's own grouping label | Its values were never meant to be Componode slugs |
+
+## 5. Tag formats by platform
+
+Read 2027-01-01. "Not verified" means no primary source was read for it. Limits
+can differ per service within one provider.
+
+### 5.1 Cloud providers
+
+| Provider | Shape and limits | Case | Identifying keys in their guidance | Example |
+| --- | --- | --- | --- | --- |
+| AWS ([rules](https://docs.aws.amazon.com/tag-editor/latest/userguide/best-practices-and-strats.html)) | key 128, value 256; letters, numbers, spaces, `_ . : / = + - @`; 50 per resource; `aws:` reserved | Sensitive | `anycompany:application-id`, `anycompany:environment-type`, `CostCenter`, `Project` | `Environment=Production` |
+| AWS myApplications ([AppRegistry](https://docs.aws.amazon.com/servicecatalog/latest/arguide/ar-user-tags.html)) | `awsApplication` tag | Sensitive | The value is an application ARN | `awsApplication=arn:aws:…` |
+| Azure ([tags](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/tag-resources), [CAF](https://learn.microsoft.com/en-us/azure/cloud-adoption-framework/ready/azure-best-practices/resource-tagging)) | name 512, value 256; 50 per resource (some 15); no `< > % & \ ? /` in names | Names insensitive, values sensitive | `app`, `env`, `businessunit`, `costcenter`, `opsteam`, `criticality` | `app:catalogsearch1` |
+| Google Cloud labels ([overview](https://docs.cloud.google.com/resource-manager/docs/labels-overview)) | 63 and 63; 64 per resource | Lower-case only | Examples `environment`, `team`, `service`, `costcenter` | `team:shopping-cart` |
+| Google Cloud tags ([overview](https://docs.cloud.google.com/resource-manager/docs/tags/tags-overview)) | Key and value are separate managed resources | Not verified | `environment` | `environment/production` |
+| Alibaba Cloud ([limits](https://help.aliyun.com/en/resource-management/product-overview/limits)) | 20 per resource; key up to 128 (some services 64); no `aliyun` or `acs:` prefix | Sensitive on OSS | None prescribed | `product=checkout` |
+| Oracle Cloud ([tagging](https://docs.oracle.com/en-us/iaas/Content/Tagging/Concepts/taggingoverview.htm)) | Free-form `key=value` (10) and defined `namespace.key=value` (64) | Keys insensitive | `CostCenter`, `Project` in examples | `Operations.CostCenter=42` |
+| DigitalOcean ([API](https://docs.digitalocean.com/reference/api/reference/tags/)) | Plain strings, 255; letters, numbers, `:`, `-`, `_`; no dots | First spelling is canonical | None prescribed | `product:checkout` |
+
+### 5.2 Containers and orchestration
+
+| Platform | Shape and limits | Identifying keys | Example |
+| --- | --- | --- | --- |
+| Kubernetes ([labels](https://kubernetes.io/docs/concepts/overview/working-with-objects/labels/), [recommended](https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/)) | `[prefix/]name=value`; name and value 63, prefix 253; `kubernetes.io/` reserved | `app.kubernetes.io/name`, `instance`, `version`, `component`, `part-of`, `managed-by` | `app.kubernetes.io/part-of=wordpress` |
+| OpenShift ([topology](https://docs.redhat.com/ko/documentation/openshift_container_platform/4.15/html/building_applications/odc-labels-and-annotations-used-for-topology-view_viewing-application-composition-using-topology-view)) | Kubernetes rules | `app.kubernetes.io/part-of` groups; `app.openshift.io/runtime` picks an icon; annotation `app.openshift.io/connects-to` declares connections | `app.openshift.io/runtime=nodejs` |
+| Docker ([labels](https://docs.docker.com/engine/manage-resources/labels/)) | `key=value`; reverse-DNS advised; `com.docker.*` reserved | Compose sets `com.docker.compose.project` and `.service` | `com.example.team=payments` |
+| OCI images ([annotations](https://github.com/opencontainers/image-spec/blob/main/annotations.md)) | String map | `org.opencontainers.image.title`, `vendor`, `authors`, `version`, `source` | `org.opencontainers.image.title=checkout` |
+
+`app.openshift.io/connects-to` describes dependencies, not tags. It is a
+candidate for declared edges in the OpenShift importer, separately from this
+proposal.
+
+### 5.3 Hypervisors and private cloud
+
+| Platform | Shape and limits | Identifying keys | Example |
+| --- | --- | --- | --- |
+| VMware vSphere ([tagging API](https://developer.broadcom.com/xapis/vsphere-automation-api/9.0/data-structures/Vcenter%20Tagging%20Categories%20Info/)) | Tags live in categories with `SINGLE` or `MULTIPLE` cardinality; name limits not verified | None; organisations define categories | category `product`, tag `checkout` → `product:checkout` |
+| Proxmox VE ([docs](https://pve.proxmox.com/pve-docs/chapter-pve-gui.html), [format patch](https://pve.proxmox.com/pipermail/pve-devel/2019-October/039346.html)) | Plain strings; letters, digits, `_ - + .`; **no `:`** (developer list and forum, not official docs) | None | `componode-product-checkout` |
+| Nutanix Prism ([v4 API](https://www.nutanix.com/tech-center/blog/nutanix-prism-categories-v4-api-workflows-documentation)) | Categories are `key:value` pairs | `Environment`, `AppTier` appear in secondary sources; system categories not verified | `Environment:Production` |
+| Hyper-V, SCVMM | Not verified | — | — |
+
+### 5.4 Other infrastructure and development services
+
+| Service | Shape and limits | Example |
+| --- | --- | --- |
+| HashiCorp Consul ([service config](https://developer.hashicorp.com/consul/docs/services/configuration/services-configuration-reference)) | `tags`: opaque strings; `meta`: up to 64 pairs, key 128, value 512 | `meta: {product: "checkout"}` |
+| GitHub ([topics](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/classifying-your-repository-with-topics)) | Lower-case letters, numbers, hyphens; 50 characters; 20 per repository | `componode-product-checkout` |
+| GitLab ([topics](https://docs.gitlab.com/user/project/project_topics/)) | Plain strings; limits not verified | `payments` |
+| n8n (observed on 3.7.9) | Plain names on workflows | `product:checkout` |
+| Terraform `default_tags` | Not verified; it writes the target provider's tags | — |
+
+### 5.5 What this means for the design
+
+1. **Both shapes are common.** Clouds, Kubernetes, Docker, vSphere and Nutanix
+   use pairs; GitHub, GitLab, Proxmox, DigitalOcean, Consul and n8n use plain
+   strings. One list of words and `key:value` pairs covers both.
+2. **There is no shared key for "product".** AWS, Azure and Kubernetes each use
+   their own, so the alias table in §2.1 is required.
+3. **Not every source can write `:`**, so the hyphen form is required.
+4. **Case varies**, so matching is lower-case. This can merge two AWS tags that
+   differ only in case.
+5. **Most keys are not about identity** (cost centre, owner, version), so rule 3
+   ignores unknown keys, and owner values never leave the importer.
+6. **Some values are identifiers, not names** (`awsApplication` is an ARN). A
+   future AWS importer would need to resolve the application's name first.
+7. The AWS and Azure importers are scaffolds today, and no Google, Oracle,
+   DigitalOcean, vSphere, Nutanix or Consul importer exists. Their rows guide
+   future work.
