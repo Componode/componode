@@ -1,0 +1,517 @@
+# Proxmox VE Importer Research
+
+**Purpose:** Assess the Proxmox VE REST API as a source for a read-only
+`proxmox` Componode importer, and propose its end-to-end design: catalog
+mapping, identity, security, configuration, UX, documentation, testing and
+delivery.
+
+**Scope:** Research only — no code or schema changes. **Status: not grilled, not
+ratified.** Every recommendation is a proposal; §14 lists the open decisions.
+Reviewed 2027-01-01.
+
+---
+
+## 1. Executive view
+
+Proxmox VE is a good importer source and fills a gap: no current importer brings
+in virtual machines or the hosts they run on. One call,
+`GET /cluster/resources`, lists nodes, guests, storage and zones with their
+status. The value to Componode is factual infrastructure: which VM or LXC
+container exists, whether it is running, and where it runs.
+
+Recommended first release:
+
+- one component for the cluster, one `COMPUTE` component per node and per
+  virtual machine, one `CONTAINER` component per LXC container;
+- status from the guest's power state;
+- `RUNS_ON` observed topology (ADR-136) from guest to node;
+- Proxmox tags and pool as `details.topics`;
+- a strict allowlist: guest configuration holds notes, SSH keys and cloud-init
+  passwords;
+- a `PROXMOX` Hub target kind, because management interfaces belong on private
+  networks (§7).
+
+What it cannot do: say what software runs **inside** a guest. Without the guest
+agent, an API client sees a VM's hardware, not its purpose. Product links will
+rest on names, tags and pools.
+
+No SDK is needed; the importer uses `node:https`.
+
+## 1a. Minimum supported Proxmox VE version
+
+> **The importer supports Proxmox VE 9.0 and later. 8.x and earlier are not
+> supported.**
+
+| | |
+| --- | --- |
+| **Minimum** | **9.0** |
+| **Run-tested** | 9.2.32 only |
+| **Why** | Proxmox lists 8.x as end of life since mid-2026 ([FAQ](https://pve.proxmox.com/wiki/FAQ): August; [upgrade guide](https://pve.proxmox.com/wiki/Upgrade_from_8_to_9): July). 9.0 also removed `VM.Monitor` and moved HA groups to rules ([Roadmap](https://pve.proxmox.com/wiki/Roadmap)), so 8.x would need a second permission recipe |
+| **Release gate** | Run against a real 9.0.x cluster. If the `VM.GuestAgent.Audit` privilege or any §3 endpoint differs, raise the minimum |
+
+**Enforcement** is exact: `GET /version` is the first call, and a major version
+below 9 fails the run with "Proxmox VE 9.0 or later is required".
+
+The API is kept compatible within a major release
+([API](https://pve.proxmox.com/wiki/Proxmox_VE_API)), so a new major needs a
+fresh check. The importer accepts newer majors and reports a warning.
+
+## 1b. Fit with Componode objectives
+
+| Componode needs | Proxmox API supplies | Fit |
+| --- | --- | --- |
+| Component inventory | Every node, guest and storage the token may see | Good |
+| Operational status | Running or stopped, per guest and node | Good (power state, not service health) |
+| Environment per instance | Nothing; set in config, optionally mapped from tags | Operator input |
+| Placement | Guest → node, storage and network | Good, as observed topology |
+| Component dependencies | Nothing causal | **None** |
+| Product health (ADR-112) | Follows from status (see below) | Needs care |
+| Product suggestions (ADR-113) | Guest name, tags, pool | Good if the team names and tags guests |
+| Ownership (Team, Person) | Pool membership at best | Weak |
+| Package inventory (BOM) | Node packages (`apt/versions`). Nothing for guests | Hosts only, later |
+
+**Health.** A powered-off VM is still real inventory, so stopped guests are
+imported (`includeStopped: true`) and read `STOPPED`. A Product depending on one
+then reads `STOPPED`, which is accurate. Excluding them would retire a component
+every time somebody shut a VM down.
+
+## 2. Method and evidence levels
+
+| Tag | Meaning |
+| --- | --- |
+| **[I]** | Observed on a local test cluster: Proxmox VE 9.2.32, 3 nodes, 2 running QEMU VMs, 1 stopped LXC container |
+| **[S]** | Read from that cluster's own API schema (`/pve-docs/api-viewer/apidoc.js`, 462 paths) |
+| **[D]** | Official Proxmox documentation (§16) |
+| **[R]** | This repository's source or ADRs |
+| **[A]** | Assumption from general knowledge — **not verified** |
+
+**Verification run (2027-01-01).** `GET` requests only; nothing on the cluster
+was created or changed. The test data has **no tags, pools, templates, guest
+agent, SDN, HA, snapshots, backups or shared storage**, and no node was offline.
+Those behaviours are unverified. No host names, addresses or identifiers from the
+cluster appear in this document.
+
+## 3. Proxmox API facts
+
+### 3.1 Access
+
+| Topic | Fact |
+| --- | --- |
+| Base path | `https://<node>:8006/api2/json`; any cluster node answers [D][I] |
+| Auth | `Authorization: PVEAPIToken=USER@REALM!TOKENID=SECRET` [D][I]. No CSRF token for token auth [D] |
+| Privilege separation | Default for new tokens: effective rights are the **intersection** of user and token rights [D] |
+| Expiry | Optional; `GET /access/users/{user}/token/{id}` returns `expire` and `privsep` [I] |
+| Pagination | None observed; lists are returned whole [S][I] |
+| Rate limit | None documented [D] |
+| Errors | `401` bad token; `400` unknown parameter; `501` unknown path; `500` with a message for a missing guest, an unknown node or no guest agent [I] |
+| Unauthenticated | `401`, `/version` included [I] |
+| TLS | Nodes use the cluster's own CA unless a public certificate is installed. The test cluster had a public one [I] |
+
+### 3.2 Read endpoints
+
+| Endpoint | Privilege [S] | Use |
+| --- | --- | --- |
+| `GET /version` | any user | Version gate |
+| `GET /access/permissions` | own token | **Preflight** (§5) |
+| `GET /cluster/resources` | any user; **results filtered by privilege** | **Primary inventory** |
+| `GET /cluster/status` | `Sys.Audit` on `/` | Cluster name, nodes, quorum |
+| `GET /nodes/{node}/certificates/info` | any user | Cluster identity (§5) |
+| `GET /nodes/{node}/{qemu\|lxc}/{vmid}/config` | `VM.Audit` | Tags, OS type, disks, NICs, UUID |
+| `GET /nodes/{node}/lxc/{vmid}/interfaces` | `VM.Audit` | Addresses (opt-in); `null` when stopped [I] |
+| `GET /nodes/{node}/qemu/{vmid}/agent/get-osinfo` | `VM.GuestAgent.Audit` | Guest OS (opt-in) |
+| `GET /nodes/{node}/qemu/{vmid}/agent/network-get-interfaces` | `VM.GuestAgent.Audit` | Addresses (opt-in) |
+| `GET /nodes/{node}/status` | `Sys.Audit` | Node version |
+| `GET /nodes/{node}/apt/versions` | `Sys.Audit` | Node packages (later) |
+| `GET /cluster/sdn/vnets`, `/cluster/ha/resources`, `/pools` | `SDN.Audit`, `Sys.Audit`, `Pool.Audit` | Later; empty on the test cluster |
+
+The built-in `PVEAuditor` role holds `Datastore.Audit`, `Mapping.Audit`,
+`Pool.Audit`, `SDN.Audit`, `Sys.Audit`, `VM.Audit` and `VM.GuestAgent.Audit`
+[I] — every privilege above, and no write privilege.
+
+### 3.3 What `cluster/resources` returns [I]
+
+| Type | Fields used | Not present |
+| --- | --- | --- |
+| `node` | `node`, `status`, `maxcpu`, `maxmem`, `maxdisk` | version |
+| `qemu`, `lxc` | `vmid`, `name`, `node`, `status`, `template`, `maxcpu`, `maxmem`, `maxdisk`; `tags` and `pool` when set [S] | OS type, NICs, UUID — need `config` |
+| `storage` | `storage`, `node`, `plugintype`, `shared`, `status` | — |
+| `network` | SDN zones, one per node | bridges |
+
+Volatile counters (`cpu`, `mem`, `uptime`, `netin` and so on) are metrics, not
+catalog data, and are not stored.
+
+### 3.4 Behaviour and traps
+
+| # | Observation | Consequence |
+| --- | --- | --- |
+| 1 | Lists silently omit what the token may not see [S] | A narrowed permission looks like deletion and would retire components. Preflight required |
+| 2 | A token with `privsep=1` can still hold every privilege [I] | "Privilege separation" is not the same as least privilege |
+| 3 | `config` needs the guest's current node in the path; a wrong one gives `500` "does not exist" [I] | Take the node from `cluster/resources`; retry once if the guest migrated |
+| 4 | A missing guest agent is `500` "No QEMU guest agent configured" [I] | Expected state, not a failure |
+| 5 | `/cluster/ha/groups` returns `500` on 9.x [I] | Do not call it |
+| 6 | Each node answers for its own guests; one lists none [I] | Use the cluster-wide list |
+| 7 | QEMU config has `smbios1` `uuid` and `meta` (`ctime`); LXC has neither [I] | Affects identity (§5) |
+| 8 | Some `GET` routes are not harmless: guest-agent `file-read` returns file contents [S][A] | Allowlist exact paths, not "any GET" |
+
+## 4. Catalog mapping
+
+### 4.1 Components
+
+| Proxmox object | Category | `resourceType` | Phase |
+| --- | --- | --- | --- |
+| Cluster (or standalone node) | `CONTAINER_ORCHESTRATION` | `proxmox:cluster` | 1 |
+| Node | `COMPUTE` | `proxmox:node` | 1 |
+| QEMU VM | `COMPUTE` | `proxmox:qemu` | 1 |
+| LXC container | `CONTAINER` | `proxmox:lxc` | 1 |
+| Storage | `STORAGE` | `proxmox:storage` | 2, opt-in |
+| SDN VNet, Linux bridge | `NETWORK` | `proxmox:vnet`, `proxmox:bridge` | 2, opt-in |
+
+Templates are skipped unless `includeTemplates`. Provider: a new `PROXMOX` value.
+Storage is keyed by name when `shared`, otherwise by node and name.
+
+### 4.2 Instances and status
+
+One instance per component, in the configured environment.
+
+| Condition | Instance status |
+| --- | --- |
+| guest or node `running` / `online` | `RUNNING` |
+| guest `stopped`, `paused` or `suspended` | `STOPPED` |
+| node `offline` | `ERROR` |
+| `unknown` (node unreachable) | none reported |
+
+`paused` needs `status/current` (`qmpstatus`); `cluster/resources` alone may say
+`running` [A].
+
+`environment` comes from config. An optional `environmentTag` map (for example
+tag `dev` → `DEVELOPMENT`) follows the Docker and OpenShift label mapping [R].
+
+### 4.3 Details allowlist
+
+| Asset | Keys |
+| --- | --- |
+| Guest | `vmid`, `type`, `node`, `template`, `cores`, `memoryBytes`, `diskBytes`, `osType`, `topics`, `pool`, `onboot`, `haState`, `smbiosUuid`, `bridges` (`{name, vlanTag}`), `storages` (names), `capabilities` |
+| Guest, opt-in | `ipAddresses`, `guestOs` (`id`, `versionId`) |
+| Node | `pveVersion`, `cores`, `memoryBytes`, `capabilities` |
+| Cluster | `nodeCount`, `guestCount`, `quorate`, `pveVersion` |
+
+Never stored: `description` (notes), `cipassword`, `sshkeys`, `ciuser`,
+`ipconfig*`, `args`, raw `lxc.*` lines, `hookscript`, MAC addresses, serial
+numbers.
+
+`topics` holds the guest's tags, following the
+[tag research](./importer-tags-product-suggestions_research.md). Proxmox tags
+cannot contain `:`, so naming a product uses `componode-product-<slug>`. The pool
+is also added to `topics` as `app:<pool>`, if decision Q7 accepts it.
+
+### 4.4 Relations
+
+No `DEPENDS_ON` edges: Proxmox knows placement, not dependency. Placement is
+ADR-136 observed topology, opt-in through `importObservedTopology`:
+
+| Relation | From → to | Phase |
+| --- | --- | --- |
+| `RUNS_ON` | guest instance → node component | 1 |
+| `MOUNTS` | guest instance → storage (`destination`: `scsi0`, `rootfs`, `mp0`) | 2 |
+| `ATTACHED_TO` | guest instance → VNet or bridge | 2 |
+
+This fits well: targets are in the same run and Source, and migration is a plain
+replacement of the claim. A guest whose target cannot be resolved omits the field,
+which preserves prior claims. Topology never affects Product health.
+
+## 5. Identity and reconciliation
+
+**Source identity.** In order:
+
+1. `scope.sourceKey` when set;
+2. the cluster CA's unit identifier: `pve-root-ca.pem`, `OU=<uuid>` in the
+   issuer. All three test nodes returned the same value [I]. It survives
+   address changes and node replacement, and changes if the CA is rebuilt [A].
+
+No URL fallback: if the certificate list cannot be read, the run fails.
+
+| Asset | `externalId` |
+| --- | --- |
+| Cluster | `{cluster}::cluster` |
+| Node | `{cluster}::node:{name}` |
+| QEMU VM | `{cluster}::qemu:{vmid}:{smbiosUuid}` |
+| LXC | `{cluster}::lxc:{vmid}` |
+
+The node is **not** part of a guest's id, so migration keeps the component.
+
+**VMID reuse.** Proxmox offers the next free VMID, so a deleted guest's number is
+likely to be used again [A]. With `vmid` alone, a new VM would inherit the old
+one's Product links. The SMBIOS UUID prevents that for VMs. LXC has no
+equivalent, which the user guide must say (Q6).
+
+**Preflight.** Before listing, read `/access/permissions`. Require `VM.Audit`
+and `Sys.Audit` on `/`, else fail the run. Guests under a path that overrides
+`/` with fewer rights can still be hidden; the guide must say to grant at `/`.
+
+**Completeness.** Any failed list or `config` call fails the run, with one case
+still to design. On an offline node, guests are expected to stay listed while
+their `config` cannot be read [A]. A VM's id needs the UUID from `config`, so the
+list data alone cannot identify it. Failing the run is safe but blocks all
+imports while a node is down; the alternative is for the core to preserve the
+memberships of that node's guests, which it cannot do today (Q8).
+
+## 6. Data minimisation and security
+
+| Risk | Control |
+| --- | --- |
+| Secrets in guest configuration | Allowlist (§4.3); never persist a raw `config` |
+| Token with write rights | Recommend `PVEAuditor`. Warn at credential test when the token holds `*.Allocate`, `*.Modify` or `VM.PowerMgmt` |
+| Accidental write | Client issues `GET` only, from an exact path allowlist; tests assert it |
+| Guest execution and file access | Never call `agent/exec` or `agent/file-read` |
+| Redirect leaks the token | Do not follow redirects |
+| TLS | Verify always. Private CA through `caCert`. No skip-verify option |
+| Logs | Endpoint and status only; no bodies, headers or token (ADR-090) |
+| Internal topology | Addresses are opt-in and off by default; MACs never |
+| Load on the cluster | One `config` call per guest: bound concurrency, request budget, timeouts |
+
+Least-privilege setup for the guide [D]:
+
+```sh
+pveum user add componode@pve
+pveum acl modify / -user componode@pve -role PVEAuditor
+pveum user token add componode@pve importer -privsep 1
+pveum acl modify / -token 'componode@pve!importer' -role PVEAuditor
+```
+
+Both ACL lines are needed: a separated token gets the intersection. The sequence
+is assembled from documented commands and has **not been run**.
+
+## 7. Connectivity
+
+`urlSafetyError` [R] rejects `localhost`, `.local` and private or link-local IP
+**literals**. It does not resolve DNS, so a host name that resolves to a private
+address is accepted today. A Proxmox node addressed by IP is refused; the same
+node addressed by name is not.
+
+| Option | Verdict |
+| --- | --- |
+| A. Typed `https` URL only | Works by name, not by IP; relies on a gap in the guard |
+| **B. Typed URL or Hub-managed `PROXMOX` target (ADR-139)** | **Recommended.** An administrator registers private addresses |
+| C. Agent only | Forces an Import Agent on every user |
+
+The DNS behaviour applies to every importer and deserves its own review; this
+design must not depend on it.
+
+Design: `https` only (Proxmox serves nothing else on 8006); the target profile
+accepts one or more node URLs, tried in order, so one node being down does not
+stop imports; `testRequiresConfig: true`; Agent runs use
+`${SECRETS_DIR}/proxmox-targets.json`.
+
+## 8. Proposed contract
+
+### 8.1 Manifest
+
+```ts
+export const manifest = {
+  name: "proxmox",
+  label: "Proxmox VE",
+  description: "Import Proxmox VE nodes, virtual machines and containers.",
+  version: "1.0.0",
+  implPath: "@componode/importer-proxmox/importer",
+  reportsSourceIdentity: true,
+  autoGroups: "source" as const,
+  configSchema: proxmoxConfigSchema,
+  targetRefKey: "targetId",
+  targetKind: "PROXMOX" as const,
+  targetRefOptional: true,
+  targetAlternativeKey: "baseUrl",
+  targetProfileSchema: proxmoxTargetProfileSchema,
+  secrets: [
+    { key: "tokenId", label: "API token ID (user@realm!name)", required: true },
+    { key: "tokenSecret", label: "API token secret", required: true },
+    { key: "caCert", label: "Cluster CA certificate (PEM)", required: false },
+  ],
+};
+```
+
+### 8.2 Configuration
+
+| Field | Default | Effect |
+| --- | --- | --- |
+| `baseUrl` / `targetId` | — | Exactly one |
+| `sourceKey` | — | Pins Source identity |
+| `publicUrl` | base URL | "Open in Proxmox" links only; never requested |
+| `environment` | `PRODUCTION` | Default environment |
+| `environmentTag` | — | Tag → environment map |
+| `includeStopped` | `true` | Import powered-off guests |
+| `includeTemplates` | `false` | Import templates |
+| `includeTags` / `excludeTags` | `[]` | Guest filter; exclusion wins |
+| `includePools` / `excludePools` | `[]` | Guest filter |
+| `includeIpAddresses` | `false` | Store guest addresses |
+| `includeGuestOs` | `false` | Ask the guest agent for OS details |
+| `importObservedTopology` | `false` | Record placement |
+
+### 8.3 Credential test
+
+`testSecrets`: `GET /version`, then `GET /access/permissions`.
+
+| Result | Message |
+| --- | --- |
+| ok | Version, and a warning if the token can write |
+| 401 | Token id or secret rejected, or expired |
+| missing `VM.Audit` / `Sys.Audit` on `/` | Grant `PVEAuditor` on `/` to both user and token |
+| version < 9 | Proxmox VE 9.0 or later is required |
+| TLS error | Add the cluster CA (`/etc/pve/pve-root-ca.pem`) |
+| DNS, timeout | Cannot reach the node (category only) |
+
+### 8.4 Run outline
+
+```text
+resolve URL → version → permission preflight
+cluster CA identity → reportSourceIdentity
+cluster/status, cluster/resources
+for each guest (bounded concurrency): config [+ interfaces / agent]
+yield nodes → guests (with RUNS_ON) → cluster
+```
+
+Topology targets resolve anywhere within the run, so yield order does not
+matter. No new Componode endpoints.
+
+## 9. UX
+
+**Setup:** create the read-only token in Proxmox → Componode credential → (private
+network: Admin → Targets → Proxmox VE) → Importers → Proxmox VE → Test → Save →
+Run.
+
+**Form copy:** "Use a token with the PVEAuditor role." Next to `includeStopped`:
+"Turning this off retires powered-off guests on the next run."
+
+**Component detail:** a guest panel showing type, node, cores, memory, disk, OS,
+tags, pool, bridges and VLANs, "Open in Proxmox" (`safeUrl`); the existing
+Topology tab shows placement.
+
+**States:** no guests; token lacks rights; node offline; guest agent absent
+(neutral, not an error).
+
+## 10. Implementation surface
+
+| Area | Change |
+| --- | --- |
+| `packages/importer-proxmox` | New: manifest, config, target profile, client, mapping, topology, importer, tests, changeset |
+| `packages/core` | `IMPORTER_PACKAGES`; `PROXMOX` in providers and `HUB_TARGET_KINDS` |
+| `packages/backend` | Dependency; CHECK-widening migration(s); source-group strategy |
+| `packages/agent`, `Dockerfile`, `Dockerfile.agent` | Dependency and `COPY` lines |
+| `packages/frontend` | Provider metadata and mark, guest panel |
+| `playwright/` | `mocks/proxmox`, compose service, tests (§12) |
+| ADRs | New ADR; amendments to ADR-013, ADR-065, ADR-129; confirm ADR-136 needs none |
+
+ADR numbers and spec numbers are shared with the
+[n8n proposal](./n8n-importer_research.md); whichever is specified first takes
+the next free one.
+
+## 11. Documentation plan
+
+`docs/importers/proxmox.md` (required): what is imported; creating the user,
+token and ACLs; CA certificate; targets; every field; what is never read; VMID
+reuse; retirement behaviour; troubleshooting (hidden guests, IP address refused,
+TLS errors, offline node). Plus the importer index, sidebar, `architecture.md`,
+`credentials-and-access.md`, `roadmap.md`, `AGENTS.md`, and the `docs:*`
+generators and checks.
+
+## 12. Testing
+
+### 12.1 Unit
+
+- Every asset passes `validateDiscoveredAsset`.
+- Status table; version gate; permission preflight failure.
+- Identity: migration keeps the id; reused VMID with a new UUID does not.
+- Redaction canaries in notes, `cipassword`, `sshkeys`, `args`, `lxc.*`.
+- Only allowlisted `GET` paths; redirects refused; `AbortSignal` honoured.
+- A failed `config` call fails the run; a missing guest agent does not.
+- Topology: `RUNS_ON` only with the opt-in; unresolved target omits the field.
+
+### 12.2 Mock Proxmox API
+
+`playwright/mocks/proxmox/server.ts`, on the OpenShift mock pattern [R]: HTTPS on
+8006 with a workload-CA certificate, control port 9444, request log without
+headers. It requires the token header, answers `501` for unknown paths and `405`
+for non-`GET`, and **filters lists by the scenario's privileges**.
+
+Baseline: 2 nodes; running VM, stopped VM, running LXC, template; tags, pools, a
+shared and a local storage; canaries in notes and cloud-init fields.
+
+| Scenario | Expected |
+| --- | --- |
+| `baseline` | Inventory, status, topology |
+| `migrated` | Same component, new `RUNS_ON` |
+| `guest-removed` | Retired |
+| `vmid-reused` | Old retired, new component created |
+| `partial-privileges` | Preflight fails; nothing retired |
+| `unauthorized` | Run fails; inventory intact |
+| `node-offline` | Per Q8 |
+| `config-fails` | Run fails; nothing retired |
+| `no-agent` | Completes |
+| `too-old` | Version message |
+| `redirect` | Refused; token not received |
+
+Playwright specs: `proxmox-inventory`, `proxmox-failures`, `proxmox-targets`,
+`proxmox-redaction`. Add `proxmox` to `validate-coverage.ts` with its own mock
+branch.
+
+### 12.3 Real cluster, still to verify
+
+1. A `PVEAuditor` token made with the §6 commands.
+2. A 9.0.x cluster (release gate).
+3. Tags and pools: the returned format of `tags`.
+4. An offline node.
+5. A guest with the agent; paused and suspended guests; templates; SDN; HA;
+   shared storage.
+6. Run time with hundreds of guests.
+
+Do not copy Proxmox's API schema into this repository: Proxmox VE is AGPL-3.0.
+
+## 13. Delivery phases
+
+| Phase | Content |
+| --- | --- |
+| 1 | Cluster, nodes, guests, status, tags, `RUNS_ON`, typed URL and target, docs |
+| 2 | Storage and networks, `MOUNTS`, `ATTACHED_TO`, guest agent data |
+| 3 | Node packages as BOM; HA and backup facts |
+| 4 | Linking guests to Docker, Kubernetes or OpenShift components running inside them |
+
+Phase 4 is the largest source of value and needs a core design: topology resolves
+only within one Source [R].
+
+## 14. Open decisions for grilling
+
+| # | Question | Recommendation | Against |
+| --- | --- | --- | --- |
+| Q1 | Minimum version? | 9.0 | Many installs may still run 8.x |
+| Q2 | Hub target, typed URL, or Agent? | URL or target | More admin surface |
+| Q3 | LXC as `CONTAINER` or `COMPUTE`? | `CONTAINER` | LXC is often used like a VM |
+| Q4 | Cluster as `CONTAINER_ORCHESTRATION` or `ACCOUNT`? | `CONTAINER_ORCHESTRATION` | It mostly orchestrates VMs |
+| Q5 | Import stopped guests by default? | Yes (§1b) | Unused VMs make Products read `STOPPED` |
+| Q6 | LXC identity: accept VMID reuse risk? | Yes, documented | Silent wrong links |
+| Q7 | Pool as the tag `app:<pool>`? | Yes | Pools are often used for access control |
+| Q8 | Offline node: fail the run, or teach the core to preserve its guests? | Fail the run in phase 1 | One node down blocks all imports |
+| Q9 | Warn or refuse a token with write rights? | Warn | Refusing enforces least privilege |
+| Q10 | Fix DNS resolution in the URL guard first? | Review separately | This importer adds another exposed URL |
+
+## 15. Risks
+
+- **Thin test data:** much of §4 rests on the schema, not on observation.
+- **Silent permission filtering** is the main data-loss risk (§3.4).
+- **Identity** depends on a certificate field and, for LXC, on a reusable number.
+- **One call per guest** grows linearly with cluster size.
+- **ADR conflicts:** none found; ADR-136 fits as written.
+
+## 16. Sources
+
+Read 2027-01-01:
+
+- <https://pve.proxmox.com/wiki/Proxmox_VE_API>
+- <https://pve.proxmox.com/pve-docs/chapter-pveum.html>
+- <https://pve.proxmox.com/wiki/FAQ>
+- <https://pve.proxmox.com/wiki/Roadmap>
+- <https://pve.proxmox.com/wiki/Upgrade_from_8_to_9>
+- <https://pve.proxmox.com/pve-docs/datacenter.cfg.5.html>
+- The test cluster's API schema (9.2)
+
+Repository: `packages/core/src/{validation/url-safety,constants}`,
+`packages/importer-docker`, `packages/importer-openshift`; ADR-013, 090, 112,
+113, 119, 120, 129, 136, 139.
