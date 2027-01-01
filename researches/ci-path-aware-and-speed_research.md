@@ -21,6 +21,26 @@
 2. **Integration tests spend their time on setup.** `startTestDb()` (`packages/backend/test/helpers/testcontainers.ts`) starts a new Postgres container and runs 42 migrations on every call, and 85 files call a `beforeEach`. Trivial tests such as a wrong-password login take about 2.8 s. That container start plus migrations is the cause is an inference from the code; profile it before building the fix.
 3. **The image cache is over its limit.** Every PR and four parallel jobs write the same `type=gha,mode=max` scopes, so eviction removes entries that later runs need. Build time varies from 58 s to 223 s.
 4. **Every change runs everything.** Of the last 100 commits on `main`, 19 listed no files, 39 touched product code, 15 dependencies, 6 CI or scripts, 4 only Playwright, and 17 only docs, specs or agent files.
+5. **`main` fails too often.** 6 of 39 completed CI push runs on `main` since 2026-12-02 failed (15%), although the rulesets require PRs to be up to date and green before merging.
+
+| Commit | Failure | Reading |
+| --- | --- | --- |
+| `0fd5a12c` | audit, and a sessions sort test with fixed expiry dates | new advisory; test bug |
+| `671231b9` | concurrent settings toggle returned 500 (`driver has already been destroyed`) | race |
+| `21ba7da7` | `No such image: postgres:16.11-alpine` | test infrastructure |
+| `971af8d4` | TLS certificate import, expected one edge, got none | looks intermittent; not reproduced |
+| `f985d7ee` | Playwright list standards, failed on retry too | looks intermittent; not reproduced |
+| `f9ade634` | Playwright component group detail, failed on retry too | looks intermittent; not reproduced |
+
+A red `main` blocks release preparation, and would block the publish gate in 8.2. Fix this alongside that gate: pull the Postgres image in a step before the integration tests, record each failure as an issue, and track the pass rate.
+
+### 1.1 Targets (proposed, to be agreed)
+
+| Measure | Today | Target |
+| --- | --- | --- |
+| PR feedback, median wall clock | 19.2 min | under 10 min |
+| Release request to published | 65 min (v1.3.0) | under 20 min, not counting approval wait |
+| CI pass rate on `main` pushes | 85% | at least 95% |
 
 ## 2. Speed-ups that keep today's coverage
 
@@ -73,11 +93,11 @@ A `changes` step in the existing `ci-config` job runs a repository script over `
 | Class | Paths | Runs | Skips |
 | --- | --- | --- | --- |
 | inert | `researches/`, `specs/`, `.specify/`, `.agents/`, `.claude/`, `.devin/`, `.changeset/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `.gitignore` | nothing else | everything else |
-| docs | `docs/`, `docs-site/`, other root `*.md` (`README.md`, `CONTEXT.md`), `.env.example`, `docker-compose.yml` | `docs:*:check`, docs build, the two tests that read `docs/` | lint, typecheck, build, other tests, e2e, CodeQL |
+| docs | `docs/`, `docs-site/`, other root `*.md` (`README.md`, `CONTEXT.md`), `.env.example`, `docker-compose.yml` | dependency build, `docs:*:check`, docs build, the two tests that read `docs/` | lint, typecheck, other tests, e2e, CodeQL |
 | repo automation | `.github/dependabot.yml`, `codeql.yml`, `scorecard.yml`, `docs.yml`, `release*.yml` | CodeQL `actions`, CI topology validators | everything else |
 | e2e harness | `playwright/` | e2e, Playwright config validators | static, unit, integration |
 | package tests | `packages/*/test/` | lint, typecheck, the suite that owns the file | e2e, image build |
-| frontend | `packages/frontend/` | static, unit, e2e, CodeQL `javascript-typescript` | integration |
+| frontend | `packages/frontend/` except `package.json` (that is full) | static, unit, e2e, CodeQL `javascript-typescript` | integration |
 | image | `Dockerfile*`, `.dockerignore` | image build, e2e | unit, integration (they run on the runner, not in the image) |
 | full | everything else, including backend, core, importers, agent, manifests, lockfile, `ci.yml`, `.github/ci/`, `scripts/` | everything | nothing |
 
@@ -90,6 +110,8 @@ Docs are not inert because tests read them: `api-docs-contract.test.ts` checks `
 
 Examples from history: [#395](https://github.com/Componode/componode/pull/395) is docs class; [#393](https://github.com/Componode/componode/pull/393) (one changeset), [#371](https://github.com/Componode/componode/pull/371) (`.gitignore`), [#313](https://github.com/Componode/componode/pull/313), [#297](https://github.com/Componode/componode/pull/297) and [#266](https://github.com/Componode/componode/pull/266) (research only) are inert.
 
+The docs class still needs a build: the `docs:*` scripts and the API contract test import workspace packages from their `dist` output.
+
 ### 3.4 Traps to avoid
 
 1. **No workflow-level `paths` on required checks.** The check stays "Pending" and [blocks the merge](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks). A job skipped by `if` reports success.
@@ -97,6 +119,9 @@ Examples from history: [#395](https://github.com/Componode/componode/pull/395) i
 3. **The aggregates must stay fail-closed.** `evaluate-check.mjs` accepts `skipped` only when `ci-config` succeeded and said that lane is not required.
 4. **`validate-ci-speed-config.mjs` must learn the new rules**, including a test of the path classifier.
 5. **Pushes and schedules always run full.** `release.yml` relies on `check` and `e2e` for the branch head.
+6. **The classifier must not judge itself.** Run the base branch's copy of the script, or a PR that edits it can skip its own checks.
+7. **Renames and deletions must count.** Use `git diff --no-renames --name-only`, so that moving code into `docs/` also lists the old path. The checkout needs enough history for the merge base (`fetch-depth: 0`).
+8. **Try it before trusting it.** For a few weeks, only report what would be skipped, run everything, and compare with what failed.
 
 ## 4. Waste by situation
 
@@ -108,6 +133,8 @@ Examples from history: [#395](https://github.com/Componode/componode/pull/395) i
 | --- | --- | --- | --- |
 | 1 | the research commit | about 56 min | failed at `pnpm audit`, 29 s into the static job; every other job still ran |
 | 2 | merge of `main` to pick up the fix | over 75 min | one e2e shard still running after 22 min at 06:50 UTC on 2027-01-01 (its test step normally takes about 3) |
+
+The shard was cancelled by hand after about 33 minutes, and the second attempt passed in about 5. The PR has since merged.
 
 Under the inert class each round is a few short jobs.
 
@@ -155,16 +182,17 @@ What this changes in the plan:
 3. **Dependabot PRs are 16 of the 40 and about 39% of all minutes.** Most change manifests and the lockfile, so paths cannot safely narrow them. Group more, and consider `rebase-strategy: disabled` so that a PR is rebased only when someone is about to merge it. #384 ran CI 5 times and #383 4 times.
 4. **The preflight gate is worth less than it looks.** Only 4 of 66 runs failed the static job; the integration and e2e jobs in those runs used 230 min (5%). It adds 1–2 min to every green run, so do it after S1 or not at all.
 5. **A 15-minute timeout is safe.** The slowest successful job took 613 s.
-6. **Flakiness and superseded runs are not the problem.** No run was re-attempted, integration jobs failed 4 of 396 times (causes not examined), and cancelled jobs used 20 min.
+6. **Superseded runs are not the problem, but flakiness is a problem.** Cancelled jobs used 20 min. The PR sample showed no re-attempts and 4 failures in 396 integration jobs, but it hides what `main` pushes show: see finding 5 in section 1.
 7. **Release version PRs (#392, #394) are a possible extra class.** They change version fields and changelogs, and `main` pushes still run full. Detecting that needs a content check, not a path rule; low priority.
 
 ## 7. Suggested order
 
-1. Timeouts, Dependabot groups and rebase strategy, S2–S4 and S7–S8: small, independent, no ADR change.
-2. S1, measured with a short spike on three or four files. It is the largest single change for the 26 full PRs.
-3. Re-measure; then S5, S6, the shard counts, section 2.1 and the preflight gate.
-4. Amend ADR-135 and build section 3.
-5. Decide on the merge queue.
+1. Publish gate (8.2) together with the fixes for failures on `main` (finding 5).
+2. Timeouts, Dependabot groups and rebase strategy, S2–S4 and S7–S8, and the empty-release and changeset checks: small, independent, no ADR change.
+3. S1, measured with a short spike on three or four files. It is the largest single speed change for the 26 full PRs.
+4. Re-measure against 1.1; then S5, S6, the shard counts, section 2.1, native ARM builds and the preflight gate.
+5. Amend ADR-135; run section 3 in report-only mode, then enforce it.
+6. Amend ADR-134 for the rest of 8.2; decide on the merge queue and the agent rules (section 9).
 
 ## 8. Release process
 
@@ -196,9 +224,18 @@ v1.3.0 took 65 minutes:
 | Version PR | release app opens, human merges | a guard in `check`: only a `chore/version-v*` PR from the release app changes the version, and it touches only release files |
 | Verify | automatic | the commit to publish is the one that changed the version, and `check`, `e2e` and CodeQL passed on that exact SHA |
 | Approve | `production` reviewer | runs only after verify |
-| Publish | automatic | build, smoke-test the image, push, attest, release |
+| Publish | automatic | build, smoke-test the image, create the tag, push, attest, release |
 
 The guard sits inside `check`, so the rulesets need no edit. Verifying the version-bump commit makes a merge freeze unnecessary: today a later merge made before the tag exists also counts as a pending release. The guard also covers `release/X.Y`, so patch versions must go through the Release workflow. These conditions amend ADR-134.
+
+How the parts behave:
+
+- **Waiting for CI.** A verify job that runs before the `production` job polls the check runs of the exact SHA, about 10 minutes today. Polling is simpler than `workflow_run` because CI and CodeQL are separate workflows.
+- **Tag order.** Today the tag is created before the build, so a failed build leaves a permanent tag without a release. Create it only after the smoke test.
+- **Tested versus released.** E2E tests a separate build of the same code, so the published image is never tested. The smoke test on the publish build closes part of that gap; promoting one tested image would close it fully, at the cost of a registry push from CI.
+- **Repair path.** The manual republish run must pass the same verify job.
+- **Rollback.** Not described today. Document how to move `latest` back to the previous digest and how to mark a release as bad; tags stay immutable and the fix ships as a new patch version.
+- **Image tarball.** The release asset is pulled on an amd64 runner, so it holds only amd64. Say so in its name or notes, or publish one per platform.
 
 Smaller items: `scripts/smoke-test.sh` is run by no workflow and needs to target the newly built image; building arm64 on a native ARM runner should cut most of the image build (not measured); the host `pnpm build` in publish is unused; #394 changed 45 files, mostly versions and changelogs of private packages, which could be dropped once nothing is shown to rely on them.
 
