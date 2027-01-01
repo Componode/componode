@@ -266,3 +266,33 @@ Instructions guide agents but do not stop them. An agent using a maintainer's `g
 1. The CI and publish gates in 8.2, which apply to everyone.
 2. A separate token for agents without deployment-approval or merge rights.
 3. `permissions.deny` rules in `.claude/settings.json` for `gh pr merge`, tag pushes and deployment-approval calls. This covers only Claude Code, and command patterns can be worked around.
+
+## 10. Grilling decisions
+
+### Round 1 (2027-01-01)
+
+1. When goals conflict: never publish unverified code, then faster PR feedback, then fewer runner minutes.
+2. GitHub Free plan and GitHub-hosted runners only.
+3. Design for one human maintainer for the next year.
+4. Publishing requires `check`, `e2e` and CodeQL green on the exact released commit, with no override (amends ADR-134).
+5. Fix the causes of failures on `main` and add no test retries. The gate does not wait for those fixes.
+6. Amend ADR-135: a check may be skipped only when the changed files cannot affect what it verifies. Start with the inert and docs classes; `main` pushes run everything.
+7. Agents keep full access, limited by written rules. Move to technical restrictions if that proves insufficient.
+
+### Round 2 (2027-01-01)
+
+8. The publish gate waits inside `release-publish.yml`, before the approval request. A failure stops the run. The repair run and `release/X.Y` pass the same gate.
+9. Only the commit that changed the version is publishable, and only the release app's PR may change the version (guard in `check`).
+10. Publish builds, smoke-tests, then creates the tag and pushes. No promotion of a CI-built image.
+11. Every changeset names `componode`, checked on PRs; an unchanged version is rejected; sub-package versions are no longer bumped; the agent reports the product version.
+12. Add the section 9 rules to `AGENTS.md`. One unasked version-PR merge, deployment approval, tag or release run by an agent moves agents to a restricted token.
+13. Dependabot: group GitHub Actions and production minor updates, majors separate, automatic rebasing off.
+14. No merge queue for now; keep strict up-to-date rules.
+15. Change classes run report-only until 30 PRs show nothing skipped that failed because of the PR.
+16. Targets in 1.1 are accepted as reported goals, not gates.
+
+### Round 3 (2027-01-01)
+
+17. Record the decisions as ADR-140 (release gates) and ADR-141 (change-aware validation), and add the agent release rules to `AGENTS.md`. No workflow or application code on this branch.
+18. Implement as four specs, in this order, replacing the order in section 7: release safety; quick wins and a green `main`; template database; change-based skipping, report-only first.
+19. Drop the preflight gate. Share e2e images only if builds are still slow after the second spec. Native ARM builds and amd64 tarball labelling go in the first spec. Rollback is a documented manual procedure. The dependency audit also runs daily on `main`.

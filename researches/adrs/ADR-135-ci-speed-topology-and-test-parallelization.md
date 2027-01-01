@@ -174,3 +174,8 @@ largest practical below-`md` viewport — currently 767px — because that is th
 width at which ADR-108's drawer contract actually activates. This precision
 does not expand mobile/tablet scope beyond the navigation drawer and does not
 reintroduce a broad narrow-viewport project.
+
+---
+
+**Amended by ADR-141**: checks may be skipped when the changed files cannot
+affect what they verify; pushes and schedules still run everything.

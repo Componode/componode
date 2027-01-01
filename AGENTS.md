@@ -329,6 +329,20 @@ Trunk-based development — full detail in `docs/branching-and-releasing.md`:
   monitoring surface — agents should check and act on them before suggesting
   a release.
 
+### Release rules for agents
+
+These hold even where your credentials allow more (ADR-140).
+
+- Ship a changeset naming `"componode"` with every user-facing change, in the
+  same PR. A changeset naming only `@componode/*` packages leaves the product
+  version unchanged.
+- The Release workflow owns `version` in `package.json` and `CHANGELOG.md`.
+  The one hand edit is forward-porting a patch entry, above.
+- Run the Release workflow only when the user asks for a release and every
+  check on the target branch is green; otherwise report the blocking check.
+- A human merges version PRs and approves `production` deployments: stop there
+  and hand over. Images and GitHub Releases come only from Release Publish.
+
 ---
 
 ## Spec-Kit Workflow
