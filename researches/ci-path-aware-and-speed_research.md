@@ -165,3 +165,67 @@ What this changes in the plan:
 3. Re-measure; then S5, S6, the shard counts, section 2.1 and the preflight gate.
 4. Amend ADR-135 and build section 3.
 5. Decide on the merge queue.
+
+## 8. Release process
+
+### 8.1 What happened in v1.2.0 and v1.3.0
+
+| Release | Tag created (UTC) | CI on the released commit finished |
+| --- | --- | --- |
+| v1.2.0, 2026-12-05 | 08:14 | 08:21 |
+| v1.3.0, 2026-12-30 | 07:26 | 07:32 |
+
+`release-publish.yml` does not read check results. Only `release.yml` does, and it checks the commit before the version bump.
+
+v1.3.0 took 65 minutes:
+
+| Time (UTC) | Step | Avoidable |
+| --- | --- | --- |
+| 06:36–06:43 | [#392](https://github.com/Componode/componode/pull/392) opened with an unchanged version, then closed | yes |
+| 06:44–07:00 | [#393](https://github.com/Componode/componode/pull/393) added the missing `componode` changeset, with full CI | yes |
+| 07:00–07:12 | waited for CI on `main`; one preparation attempt failed on a running check | partly |
+| 07:13–07:21 | version PR [#394](https://github.com/Componode/componode/pull/394), full CI | largely |
+| 07:21–07:26 | production approval | no |
+| 07:26–07:41 | publish, 13 of the minutes in the multi-platform image build | partly |
+
+### 8.2 Enforced flow
+
+| Step | Who | Gate |
+| --- | --- | --- |
+| Request | maintainer or developer runs **Release** | changesets name `componode`; the computed version is higher than the current one; `main` is green |
+| Version PR | release app opens, human merges | a guard in `check`: only a `chore/version-v*` PR from the release app changes the version, and it touches only release files |
+| Verify | automatic | the commit to publish is the one that changed the version, and `check`, `e2e` and CodeQL passed on that exact SHA |
+| Approve | `production` reviewer | runs only after verify |
+| Publish | automatic | build, smoke-test the image, push, attest, release |
+
+The guard sits inside `check`, so the rulesets need no edit. Verifying the version-bump commit makes a merge freeze unnecessary: today a later merge made before the tag exists also counts as a pending release. The guard also covers `release/X.Y`, so patch versions must go through the Release workflow. These conditions amend ADR-134.
+
+Smaller items: `scripts/smoke-test.sh` is run by no workflow and needs to target the newly built image; building arm64 on a native ARM runner should cut most of the image build (not measured); the host `pnpm build` in publish is unused; #394 changed 45 files, mostly versions and changelogs of private packages, which could be dropped once nothing is shown to rely on them.
+
+## 9. Agent instructions
+
+`AGENTS.md` never tells an agent to add a changeset, and neither `speckit-auto` nor the PR template mentions one. That rule is only in `docs/branching-and-releasing.md` and `.changeset/README.md`. This likely contributed to the sub-package-only changesets behind #392.
+
+Proposed addition under `AGENTS.md` "Branching & Release Model":
+
+```markdown
+### Release rules for agents
+
+- A user-facing change ships a changeset in the same PR, and it MUST name
+  `"componode"`. A changeset naming only `@componode/*` packages does not
+  move the product version.
+- Never edit `version` in any `package.json`, or any `CHANGELOG.md`, by
+  hand. The Release workflow owns them.
+- Release only through the Release workflow, and only when the user asks.
+  Never create tags, GitHub Releases or images yourself.
+- Never merge a version PR and never approve a `production` deployment,
+  even when your credentials allow it. Stop and hand the step to a human.
+- Do not start a release while checks on the target branch are running or
+  failing. Report which check blocks it.
+```
+
+Instructions guide agents but do not stop them. An agent using a maintainer's `gh` login can merge a PR, and `production` allows self-review, so it may also be able to approve a deployment (not tested). Harder limits, in order of strength:
+
+1. The CI and publish gates in 8.2, which apply to everyone.
+2. A separate token for agents without deployment-approval or merge rights.
+3. `permissions.deny` rules in `.claude/settings.json` for `gh pr merge`, tag pushes and deployment-approval calls. This covers only Claude Code, and command patterns can be worked around.
