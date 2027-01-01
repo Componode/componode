@@ -57,18 +57,27 @@ So keep the five required contexts unchanged (`check`, `e2e`, `dependency-review
 
 ### 3.3 Change classes
 
-A `changes` step in the existing `ci-config` job runs a repository script over `git diff --name-only <base>...<head>` (no third-party action). Unmatched paths mean **full**.
+A `changes` step in the existing `ci-config` job runs a repository script over `git diff --name-only <base>...<head>` (no third-party action). Each file gets one class, the first that matches; the PR runs the union of their lanes. `ci-config`, `dependency-review` and the aggregates always run. Unmatched paths are **full**.
 
-| Changed paths (all of the PR) | static | unit + contract | integration | e2e | CodeQL |
-| --- | --- | --- | --- | --- | --- |
-| `docs/`, `docs-site/`, `researches/`, `specs/`, agent folders, root `*.md` | yes | yes | skip | skip | skip |
-| `playwright/**` | yes | skip | skip | yes | run |
-| `packages/frontend/**` | yes | yes | skip | yes | run |
-| Anything else: backend, core, importers, agent, manifests, lockfile, Dockerfiles, `.github/`, `scripts/` | yes | yes | yes | yes | run |
+| Class | Paths | Runs | Skips |
+| --- | --- | --- | --- |
+| inert | `researches/`, `specs/`, `.specify/`, `.agents/`, `.claude/`, `.devin/`, `.changeset/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `.gitignore` | nothing else | everything else |
+| docs | `docs/`, `docs-site/`, other root `*.md` (`README.md`, `CONTEXT.md`), `.env.example`, `docker-compose.yml` | `docs:*:check`, docs build, the two tests that read `docs/` | lint, typecheck, build, other tests, e2e, CodeQL |
+| repo automation | `.github/dependabot.yml`, `codeql.yml`, `scorecard.yml`, `docs.yml`, `release*.yml` | CodeQL `actions`, CI topology validators | everything else |
+| e2e harness | `playwright/` | e2e, Playwright config validators | static, unit, integration |
+| package tests | `packages/*/test/` | lint, typecheck, the suite that owns the file | e2e, image build |
+| frontend | `packages/frontend/` | static, unit, e2e, CodeQL `javascript-typescript` | integration |
+| image | `Dockerfile*`, `.dockerignore` | image build, e2e | unit, integration (they run on the runner, not in the image) |
+| full | everything else, including backend, core, importers, agent, manifests, lockfile, `ci.yml`, `.github/ci/`, `scripts/` | everything | nothing |
 
-A mixed PR takes the union of its rows. Unit tests stay on for docs because they read docs: `api-docs-contract.test.ts` checks `docs/openapi.yaml`, and `importer-openshift/test/rbac-coverage.test.ts` reads `docs/importers/openshift.md`.
+Also split two checks by what they inspect:
 
-The gain is limited: at most about a fifth of recent changes are docs-only. Do section 2 first.
+- **CodeQL:** analyze `javascript-typescript` only when JS or TS files changed, and `actions` only when `.github/` changed.
+- **`pnpm audit`:** run it when a manifest or the lockfile changed, on pushes, and on a new daily schedule. A new advisory then shows up on `main` without failing unrelated PRs.
+
+Docs are not inert because tests read them: `api-docs-contract.test.ts` checks `docs/openapi.yaml`, and `importer-openshift/test/rbac-coverage.test.ts` reads `docs/importers/openshift.md`. Any new test that reads a file outside its package must be added to the classifier.
+
+Examples from history: [#395](https://github.com/Componode/componode/pull/395) is docs class; [#393](https://github.com/Componode/componode/pull/393) (one changeset), [#371](https://github.com/Componode/componode/pull/371) (`.gitignore`), [#313](https://github.com/Componode/componode/pull/313), [#297](https://github.com/Componode/componode/pull/297) and [#266](https://github.com/Componode/componode/pull/266) (research only) are inert.
 
 ### 3.4 Traps to avoid
 
@@ -78,7 +87,32 @@ The gain is limited: at most about a fifth of recent changes are docs-only. Do s
 4. **`validate-ci-speed-config.mjs` must learn the new rules**, including a test of the path classifier.
 5. **Pushes and schedules always run full.** `release.yml` relies on `check` and `e2e` for the branch head.
 
-## 4. Optional policy change: merge queue
+## 4. Waste by situation
+
+### 4.1 Example: research-only PR
+
+[#396](https://github.com/Componode/componode/pull/396) adds 650 lines in three `researches/` files. Nothing builds or tests them.
+
+| Round | Trigger | Runner time | Result |
+| --- | --- | --- | --- |
+| 1 | the research commit | about 56 min | failed at `pnpm audit`, 29 s into the static job; every other job still ran |
+| 2 | merge of `main` to pick up the fix | over 75 min | one e2e shard still running after 22 min at 06:50 UTC on 2027-01-01 (its test step normally takes about 3) |
+
+Under the inert class each round is a few short jobs.
+
+### 4.2 Other causes
+
+| Situation | Evidence | Change |
+| --- | --- | --- |
+| A cheap check fails but expensive jobs run on | [#354](https://github.com/Componode/componode/pull/354): type check failed, then integration, unit and e2e jobs ran and failed too | Make integration and e2e `needs` a short preflight (install, lint, typecheck). Costs about 1–2 min on green runs. Aggregates still fail on skipped lanes |
+| A job hangs | the #396 shard above; e2e allows 45 min and the other CI jobs set no limit (default 6 h) | `timeout-minutes: 15` on test jobs |
+| Dependency bumps arrive one by one | 14 of 15 open PRs are Dependabot; CodeQL `init`, `analyze` and `upload-sarif` are three PRs, and two fail CodeQL (probably the version split; not checked) | Add `groups` for `github-actions` (keep `codeql-action/*` together) and for production minor updates |
+| Each merge outdates every open PR | strict up-to-date rulesets; 15 PRs open | merge queue (section 5), or merge related bumps as one group |
+| Release preparation runs the pipeline repeatedly | #393 (one changeset file) ran full CI before the #394 version PR did | inert class covers the changeset PR; keep the version PR and `main` pushes full |
+
+The grouping, preflight and timeout changes keep coverage, so they need no ADR-135 amendment.
+
+## 5. Optional policy change: merge queue
 
 Both rulesets set `strict_required_status_checks_policy: true`, so each merge makes every other open PR update and rerun all of CI. A merge queue on `main` tests the merged result instead.
 
@@ -87,10 +121,10 @@ Both rulesets set `strict_required_status_checks_policy: true`, so each merge ma
 - Availability for this public, Free-plan organization was not confirmed from the docs pages read; check it in the ruleset UI.
 - It changes the merge flow of ADR-134, so it needs its own decision.
 
-## 5. Suggested order
+## 6. Suggested order
 
 1. S1, measured with a short spike on three or four files.
-2. S2–S4 and S7–S8, small and independent.
+2. Timeouts, Dependabot groups, S2–S4 and S7–S8: small and independent.
 3. Re-measure; then S5, S6 and the shard counts.
 4. Amend ADR-135 and build section 3.
 5. Decide on the merge queue.
