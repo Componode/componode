@@ -68,7 +68,7 @@ fresh check. The importer accepts newer majors and reports a warning.
 | Product health (ADR-112) | Follows from status (see below) | Needs care |
 | Product suggestions (ADR-113) | Guest name, tags, pool | Good if the team names and tags guests |
 | Ownership (Team, Person) | Pool membership at best | Weak |
-| Package inventory (BOM) | Node packages (`apt/versions`). Nothing for guests | Hosts only, later |
+| Package inventory (BOM) | Proxmox's own key packages on each node (`apt/versions`). Nothing for guests | Weak |
 
 **Health.** A powered-off VM is still real inventory, so stopped guests are
 imported (`includeStopped: true`) and read `STOPPED`. A Product depending on one
@@ -167,14 +167,15 @@ catalog data, and are not stored.
 
 | Proxmox object | Category | `resourceType` | Phase |
 | --- | --- | --- | --- |
-| Cluster (or standalone node) | `CONTAINER_ORCHESTRATION` | `proxmox:cluster` | 1 |
-| Node | `COMPUTE` | `proxmox:node` | 1 |
-| QEMU VM | `COMPUTE` | `proxmox:qemu` | 1 |
-| LXC container | `CONTAINER` | `proxmox:lxc` | 1 |
-| Storage | `STORAGE` | `proxmox:storage` | 2, opt-in |
-| SDN VNet, Linux bridge | `NETWORK` | `proxmox:vnet`, `proxmox:bridge` | 2, opt-in |
+| Cluster (or standalone node) | `CONTAINER_ORCHESTRATION` | `cluster` | 1 |
+| Node | `COMPUTE` | `node` | 1 |
+| QEMU VM | `COMPUTE` | `qemu` | 1 |
+| LXC container | `CONTAINER` | `lxc` | 1 |
+| Storage | `STORAGE` | `storage` | 2, opt-in |
+| SDN VNet, Linux bridge | `NETWORK` | `vnet`, `bridge` | 2, opt-in |
 
-Templates are skipped unless `includeTemplates`. Provider: a new `PROXMOX` value.
+Resource types are unprefixed, as in the Docker and OpenShift importers; the
+provider already says `PROXMOX`. Templates are skipped unless `includeTemplates`. Provider: a new `PROXMOX` value.
 Storage is keyed by name when `shared`, otherwise by node and name.
 
 ### 4.2 Instances and status
@@ -185,14 +186,18 @@ One instance per component, in the configured environment.
 | --- | --- |
 | guest or node `running` / `online` | `RUNNING` |
 | guest `stopped`, `paused` or `suspended` | `STOPPED` |
-| node `offline` | `ERROR` |
-| `unknown` (node unreachable) | none reported |
+| node `offline`, guest or node `unknown`, any other value | `ERROR` |
+| HA-managed guest with an error `hastate` [S] | `ERROR` |
 
-`paused` needs `status/current` (`qmpstatus`); `cluster/resources` alone may say
-`running` [A].
+A status must **always** be reported: the core writes `RUNNING` when it is
+absent [R]. Unknown values fail closed, as in the Docker importer.
 
-`environment` comes from config. An optional `environmentTag` map (for example
-tag `dev` → `DEVELOPMENT`) follows the Docker and OpenShift label mapping [R].
+`paused` needs `status/current` (`qmpstatus`, present on running test VMs [I]);
+`cluster/resources` alone may say `running` [A].
+
+`environment` is the configured default, `OTHER` unless set, as in Docker and
+OpenShift [R]. An optional `environmentMap` maps a tag to an environment (for
+example `dev` → `DEVELOPMENT`).
 
 ### 4.3 Details allowlist
 
@@ -204,8 +209,9 @@ tag `dev` → `DEVELOPMENT`) follows the Docker and OpenShift label mapping [R].
 | Cluster | `nodeCount`, `guestCount`, `quorate`, `pveVersion` |
 
 Never stored: `description` (notes), `cipassword`, `sshkeys`, `ciuser`,
-`ipconfig*`, `args`, raw `lxc.*` lines, `hookscript`, MAC addresses, serial
-numbers.
+`ipconfig*`, `args`, raw `lxc.*` lines, LXC `env` and `entrypoint` (application
+containers carry secrets there [S]), `hookscript`, MAC addresses, serial
+numbers, node addresses from `cluster/status` and `nodes/{node}/network`.
 
 `topics` holds the guest's tags, following the
 [tag research](./importer-tags-product-suggestions_research.md). Proxmox tags
@@ -247,14 +253,18 @@ No URL fallback: if the certificate list cannot be read, the run fails.
 
 The node is **not** part of a guest's id, so migration keeps the component.
 
+Instance ids are the component id plus `:instance`, so a migration never
+replaces the instance.
+
 **VMID reuse.** Proxmox offers the next free VMID, so a deleted guest's number is
 likely to be used again [A]. With `vmid` alone, a new VM would inherit the old
 one's Product links. The SMBIOS UUID prevents that for VMs. LXC has no
-equivalent, which the user guide must say (Q6).
+equivalent; §13a.2 proposes one (Q6).
 
 **Preflight.** Before listing, read `/access/permissions`. Require `VM.Audit`
-and `Sys.Audit` on `/`, else fail the run. Guests under a path that overrides
-`/` with fewer rights can still be hidden; the guide must say to grant at `/`.
+and `Sys.Audit` on `/`, else fail the run. The response also lists each path with
+its own entry, such as `/vms/{vmid}` [I], so fail too when any `/vms` or `/pool`
+path lacks `VM.Audit`.
 
 **Completeness.** Any failed list or `config` call fails the run, with one case
 still to design. On an offline node, guests are expected to stay listed while
@@ -345,8 +355,9 @@ export const manifest = {
 | `baseUrl` / `targetId` | — | Exactly one |
 | `sourceKey` | — | Pins Source identity |
 | `publicUrl` | base URL | "Open in Proxmox" links only; never requested |
-| `environment` | `PRODUCTION` | Default environment |
-| `environmentTag` | — | Tag → environment map |
+| `environment` | `OTHER` | Default environment |
+| `environmentMap` | — | Tag → environment map |
+| `autoGroup` | `true` | Maintain the source and pool groups |
 | `includeStopped` | `true` | Import powered-off guests |
 | `includeTemplates` | `false` | Import templates |
 | `includeTags` / `excludeTags` | `[]` | Guest filter; exclusion wins |
@@ -374,7 +385,8 @@ export const manifest = {
 resolve URL → version → permission preflight
 cluster CA identity → reportSourceIdentity
 cluster/status, cluster/resources
-for each guest (bounded concurrency): config?current=1 [+ interfaces / agent]
+for each guest (bounded concurrency): config?current=1, status/current for running VMs
+                                      [+ interfaces / agent]
 yield nodes → guests (with RUNS_ON) → cluster
 ```
 
@@ -418,7 +430,7 @@ the next free one.
 `docs/importers/proxmox.md` (required): what is imported; creating the user,
 token and ACLs; CA certificate; targets; every secret and config field; which
 sections degrade without which privilege; what is never read; VMID reuse;
-retirement behaviour; troubleshooting (hidden guests, IP address refused, TLS
+retirement behaviour; the limits in §13a.5; troubleshooting (hidden guests, IP address refused, TLS
 errors, offline node, guest agent absent). State the minimum version at the top.
 
 | Surface | Change |
@@ -447,6 +459,10 @@ documentation impact gate runs their `:check` variants, `docs:oracle:check` and
 - Identity: migration keeps the id; reused VMID with a new UUID does not.
 - Redaction canaries in notes, `cipassword`, `sshkeys`, `args`, `lxc.*`.
 - Only allowlisted `GET` paths; redirects refused; `AbortSignal` honoured.
+- Every reliability row in §13a.2: a status is always set, an unnamed guest
+  validates, a per-guest ACL and a lost quorum fail the run, LXC recreation gets a
+  new id, the override tag merges two environments.
+- Backup coverage and pool groups, including a run where backup data is denied.
 - A failed `config` call fails the run; a missing guest agent does not.
 - Topology: `RUNS_ON` only with the opt-in; unresolved target omits the field.
 
@@ -480,6 +496,10 @@ shared and a local storage; canaries in notes and cloud-init fields.
 | `node-offline` | Per Q8 |
 | `config-fails` | Run fails; nothing retired |
 | `no-agent` | Completes |
+| `hidden-guest-acl` | Preflight fails; nothing retired |
+| `no-quorum` | Run fails; nothing retired |
+| `lxc-recreated` | Old retired, new component created |
+| `backup-denied` | Completes with a marker |
 | `too-old` | Version message |
 | `redirect` | Refused; token not received |
 
@@ -517,13 +537,116 @@ Do not copy Proxmox's API schema into this repository: Proxmox VE is AGPL-3.0.
 
 | Phase | Content |
 | --- | --- |
-| 1 | Cluster, nodes, guests, status, tags, `RUNS_ON`, typed URL and target, docs |
+| 1 | Cluster, nodes, guests, status, tags, `RUNS_ON`, typed URL and target, docs, and everything in §13a.2 and §13a.4 marked phase 1 |
 | 2 | Storage and networks, `MOUNTS`, `ATTACHED_TO`, guest agent data |
-| 3 | Node packages as BOM; HA and backup facts |
+| 3 | Node packages as BOM; storage content |
 | 4 | Linking guests to Docker, Kubernetes or OpenShift components running inside them |
 
 Phase 4 is the largest source of value and needs a core design: topology resolves
 only within one Source [R].
+
+## 13a. Reliability and value, with the Docker importer as baseline
+
+### 13a.1 What makes the Docker importer valuable [R]
+
+It reports a stable workload identity that survives recreation, health-aware
+status, bounded runtime facts, networks and volumes, placement, automatic
+groups per source and per Compose project, SBOMs with declared dependencies, and
+several ways to connect.
+
+| Docker capability | Proxmox equivalent | Verdict |
+| --- | --- | --- |
+| Identity survives recreation (Compose service) | SMBIOS UUID for VMs; none for LXC | **Weaker** (§13a.2) |
+| `componode.component-id` override | A `componode-component-<id>` tag | Add, phase 1 |
+| Status includes health checks and OOM kills | Power state, `qmpstatus`, `hastate` | Weaker: says nothing about the service inside |
+| Restart policy, limits, ports, mounts | Cores, memory, `onboot`, disks, bridges | Comparable, except ports |
+| Source group and Compose-project groups | Cluster group and **pool groups** | Add, phase 1 |
+| Networks, volumes, observed topology | Bridges, VNets, storage, `RUNS_ON` | Comparable from phase 2 |
+| Swarm nodes and services | Cluster, nodes, guests, HA | Comparable |
+| Image SBOM and declared dependencies | None for guests | **Missing** (§13a.5) |
+| Per-item degradation of optional data | Same pattern, with capability markers | Add, phase 1 |
+| Socket, TCP, SSH, context | HTTPS with a token | Enough |
+
+### 13a.2 Reliability: ways the proposal could corrupt the catalog
+
+Each comes from core behaviour [R] or an observation.
+
+| # | Failure | Cause | Fix | Phase |
+| --- | --- | --- | --- | --- |
+| R1 | An unreachable guest reads `RUNNING` | An absent status is written as `RUNNING` | Always report one (§4.2) | 1 |
+| R2 | A guest is retired because one field was bad | The core records a validation error, skips the asset, completes the run and then retires what it did not see | Validate every asset before yielding and fail the run, as Docker does | 1 |
+| R3 | An unnamed guest is that bad field | `name` is optional in Proxmox [A]; an asset name must not be empty | Fall back to `vm-{vmid}` or `ct-{vmid}` | 1 |
+| R4 | Guests hidden by a per-guest ACL are retired | Lists omit them silently | Check every permission path (§5) | 1 |
+| R5 | A pool filter retires everything | Without `Pool.Audit`, `pool` may be absent [A] | Require `Pool.Audit` when a pool filter is set | 1 |
+| R6 | Stale data from a node cut off from the cluster | A node without quorum still answers [A] | Fail the run when `quorate` is false | 1 |
+| R7 | A deleted container's links pass to a new one with the same VMID | LXC has no UUID | See below | 1 |
+| R8 | One unreachable API node stops imports | Single URL | Try each URL in the target profile | 1 |
+| R9 | A large or hostile cluster exhausts the run | One or two calls per guest | Copy the OpenShift client's limits: timeout, response size, request budget [R] | 1 |
+| R10 | An optional call fails the whole run | Agent, interfaces, backup data | Record a capability marker and keep prior data; only identity and inventory fail the run | 1 |
+| R11 | One offline node blocks all imports | The core cannot keep memberships for assets it was not given | A core "still present, not refreshed" signal (Q8) | Core change |
+
+**R7.** Three options, none exact:
+
+| Option | Survives | Breaks when |
+| --- | --- | --- |
+| `vmid` only (current) | Anything | The number is reused |
+| `vmid` plus a hash of the `net0` MAC | Rename, migration | The NIC is replaced, which retires and recreates the component |
+| `componode-component-<id>` tag | Recreation too | The tag is not set |
+
+Recommended: the tag when present, otherwise `vmid` plus the MAC hash. That MAC
+behaviour across clone, restore and recreation is assumed [A] and must be tested
+before it is ratified.
+
+The same tag also lets one application running as a development and a production
+VM be **one component with two instances** (ADR-014), which vmid-based identity
+cannot express. It would share Docker's `workload:{id}` namespace on purpose.
+
+### 13a.3 Trusting a run
+
+- Take identity, permissions, quorum and the inventory list before yielding
+  anything.
+- Report progress phases, and count guests with degraded optional data on the
+  cluster component, so a completed run shows what it could not read.
+- Filters retire what they exclude. The form and guide must say so.
+
+### 13a.4 Value: what would make it as useful as Docker
+
+Ordered by value for effort.
+
+| # | Enhancement | What the user gets | Source | Change | Phase |
+| --- | --- | --- | --- | --- | --- |
+| V1 | Cluster group and one group per pool | A product can depend on a pool group (ADR-110) and derive health from its VMs | `pool` in `cluster/resources` [I] | A `proxmox` entry in `source-group-service.ts` | 1 |
+| V2 | Override tag | Stable links, multi-environment components | Tags [I] | Importer only | 1 |
+| V3 | **Backup coverage** | "Which guests under this product have no backup job?" | `/cluster/backup-info/not-backed-up`, `Sys.Audit`; answered on the test cluster and listed all three guests [I] | `details.backupCovered`; a UI badge | 1 |
+| V4 | HA state and `onboot` | Which guests are meant to stay up | `hastate` [S], config [I] | Importer only | 1 |
+| V5 | Guest OS and addresses | OS inventory; matching against other sources | Config `ostype` [I]; agent `get-osinfo`, `network-get-interfaces` [S] | Opt-in | 2 |
+| V6 | Pool as a suggestion signal | Better product suggestions without tags | `details.pool` | Extend the namespace signal, today Kubernetes only [R] | 2 |
+| V7 | Node software versions | Which hosts run an old Proxmox | `pveversion`, `apt/versions` [I] | Details first; BOM needs a new evidence source | 3 |
+| V8 | Host relation to Docker or Kubernetes | "This engine runs in this VM", the chain from product to hardware | Names or addresses match across Sources | Core change: a suggestion a human accepts | 4 |
+
+V3 and V1 give Proxmox value Docker does not have. V8 is the largest gain and
+the largest design.
+
+### 13a.5 Limits to state plainly
+
+- **Guest software is invisible.** No read-only call lists packages in a VM or
+  container. `agent/exec` and `agent/file-read` could, and stay forbidden
+  (§6). Software inventory comes from running the Docker importer or agent, or
+  from SBOM files.
+- **Node packages are partial.** `apt/versions` covers "important Proxmox
+  packages" only [S], not the operating system.
+- **OCI application containers** (technology preview [D]) expose `entrypoint`
+  and `env`, but the config schema has no image reference [S], so no SBOM lookup.
+- **No dependencies.** Nothing says one guest calls another.
+
+### 13a.6 Improvements to shared code
+
+Importers cannot import each other (ADR-065), so these belong in `core` and
+would serve Docker and OpenShift too: tag or label to environment mapping,
+bounded concurrency, and a hardened read-only HTTPS client. Move them when the
+second caller is written, not before.
+
+---
 
 ## 14. Open decisions for grilling
 
@@ -537,11 +660,14 @@ are part of the scope to settle. An ADR or spec that drops an item should say wh
 | Q3 | LXC as `CONTAINER` or `COMPUTE`? | `CONTAINER` | LXC is often used like a VM |
 | Q4 | Cluster as `CONTAINER_ORCHESTRATION` or `ACCOUNT`? | `CONTAINER_ORCHESTRATION` | It mostly orchestrates VMs |
 | Q5 | Import stopped guests by default? | Yes (§1b) | Unused VMs make Products read `STOPPED` |
-| Q6 | LXC identity: accept VMID reuse risk? | Yes, documented | Silent wrong links |
+| Q6 | LXC identity (§13a.2 R7)? | Override tag, else `vmid` plus MAC hash | A replaced NIC recreates the component |
 | Q7 | Pool as the tag `app:<pool>`? | Yes | Pools are often used for access control |
 | Q8 | Offline node: fail the run, or teach the core to preserve its guests? | Fail the run in phase 1 | One node down blocks all imports |
 | Q9 | Warn or refuse a token with write rights? | Warn | Refusing enforces least privilege |
 | Q10 | Is ADR-106's residual DNS risk still acceptable for a token-bearing importer? | Yes | A typed name can reach a private host |
+| Q11 | Share Docker's `workload:{id}` namespace for the override tag? | Yes | A copied tag merges unrelated guests |
+| Q12 | Backup coverage in phase 1? | Yes | One more endpoint and UI element |
+| Q13 | Pool groups in phase 1? | Yes | Touches the backend, not only the importer |
 
 ## 15. Risks
 
