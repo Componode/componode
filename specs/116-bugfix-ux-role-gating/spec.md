@@ -78,11 +78,12 @@ defects listed in `researches/ux_frontend_evolution_research.md` section 14.
 ## Success Criteria *(mandatory)*
 
 - **SC-001**: All three roles open Importers and the dashboard with zero refused (403) requests from those pages' own data reads covered here.
-- **SC-002**: A non-ADMIN dashboard response contains zero credential labels and zero agent names.
+- **SC-002**: A non-ADMIN dashboard response contains zero credential-expiry and offline-agent items, and so none of their labels or names.
 - **SC-003**: A product with suggestions beyond the catalog's first 100 shows 100% of them.
 - **SC-004**: Every instance is counted in exactly the environment the rest of the product shows for it.
 
 ## Assumptions
 
 - Only the five listed defects are in scope. The dashboard redesign, attention worklist, population changes, map, navigation and tags belong to later specs.
+- Failed-run error text, which every role can already read on the run itself, can quote an agent name or credential label. It is unchanged and reported as a follow-up.
 - The other admin-only reads on importer detail, create, edit and guided-setup screens are out of scope and are reported as follow-ups.

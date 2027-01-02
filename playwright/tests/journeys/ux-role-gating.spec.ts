@@ -20,22 +20,25 @@ test.describe('UX role gating (spec 116)', () => {
       const credential = await admin('POST', '/api/v1/credentials', {
         label: `pw-expiring-${run}`,
         secrets: { token: 'pw-not-a-real-token' },
-        expiresAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+        // Long expired, so it sorts first among credential items.
+        expiresAt: '2000-01-01T00:00:00.000Z',
       });
       expect(credential.status).toBe(201);
       const config = await admin('POST', '/api/v1/importer-configs', {
-        importerName: 'web-url',
+        importerName: 'github',
         label: `pw-gate-${run}`,
-        scope: { urls: ['https://gate.example.com'] },
+        scope: { org: 'pw-org' },
+        credentialIds: [credential.body.credential.id],
       });
-      expect(config.status).toBe(201);
+      expect(config.status, JSON.stringify(config.body)).toBe(201);
 
       const api = await apiLogin(request, BASE, role);
       const summary = await api('GET', '/api/v1/dashboard/summary');
       expect(summary.status).toBe(200);
       const leaked = JSON.stringify(summary.body.attention);
       if (role === 'ADMIN') {
-        expect(leaked).toContain('CREDENTIAL_EXPIRING');
+        // The queue is capped; higher-ranked items may fill it in a full run.
+        if (summary.body.attention.length < 20) expect(leaked).toContain('CREDENTIAL_EXPIRING');
       } else {
         expect(leaked).not.toContain('CREDENTIAL_EXPIRING');
         expect(leaked).not.toContain('OFFLINE_AGENT');
@@ -50,10 +53,13 @@ test.describe('UX role gating (spec 116)', () => {
 
       reads.length = 0;
       await page.goto('/');
-      await expect(page.getByText('Needs attention')).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText('Needs attention').first()).toBeVisible({ timeout: 15_000 });
       await page.waitForLoadState('networkidle');
       expect(reads.includes('/api/v1/audit/activity')).toBe(role === 'ADMIN');
       await expect(page.getByText('Recent activity')).toHaveCount(role === 'ADMIN' ? 1 : 0);
+
+      expect((await admin('DELETE', `/api/v1/importer-configs/${config.body.config.id}`)).status).toBeLessThan(300);
+      await admin('DELETE', `/api/v1/credentials/${credential.body.credential.id}`);
     });
   }
 
@@ -69,7 +75,8 @@ test.describe('UX role gating (spec 116)', () => {
 
   test('product page lists its own suggestions; health follows the override', async ({ page, request }) => {
     const run = uid();
-    const slug = `pw-gate-product-${run}`;
+    // A single unique token: name matching pairs on any shared one.
+    const slug = `gate116${run}`;
     const api = await apiLogin(request, BASE, 'EDITOR');
 
     const product = await api('POST', '/api/v1/products', { name: slug, slug, type: 'PLATFORM' });
@@ -93,11 +100,11 @@ test.describe('UX role gating (spec 116)', () => {
     expect((await api('GET', '/api/v1/suggestions?productId=nope')).status).toBe(400);
 
     // A dependency whose instance is reported DEV but overridden to PRODUCTION.
-    const depId = await component(`pw-gate-dep-${run}`);
+    const depId = await component(`dep116${run}`);
     const inst = await api('POST', `/api/v1/components/${depId}/instances`, { environment: 'DEV' });
     expect(inst.status).toBe(201);
     const instanceId = inst.body.instance?.id ?? inst.body.id;
-    expect((await api('POST', `/api/v1/products/${slug}/depends-on`, { componentId: depId })).status).toBeLessThan(300);
+    expect((await api('POST', `/api/v1/products/${productId}/depends-on`, { componentId: depId })).status).toBeLessThan(300);
     expect(
       (await api('PATCH', `/api/v1/component-instances/${instanceId}`, { environment: 'PRODUCTION' })).status,
     ).toBe(200);
@@ -105,9 +112,9 @@ test.describe('UX role gating (spec 116)', () => {
     expect(Object.keys(detail.body.health.perEnv)).toEqual(['PRODUCTION']);
 
     await loginPage(page, 'EDITOR');
-    const request_ = page.waitForRequest((r) => r.url().includes(`productId=${productId}`));
+    const scopedRequest = page.waitForRequest((r) => r.url().includes(`productId=${productId}`));
     await page.goto(`/products/${slug}?tab=dependencies`);
-    await request_;
+    await scopedRequest;
     await expect(page.getByRole('button', { name: 'Accept' })).toHaveCount(1);
   });
 });

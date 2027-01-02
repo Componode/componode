@@ -25,3 +25,10 @@
 ## Phase 4: Verification
 
 - [ ] T014 Lint, typecheck, test, build, docs checks, Playwright run
+
+## Phase 5: Review
+
+- [X] T015 Use `ErrorState` for the activity card and keep loaded events on a failed refetch (code-review: standards)
+- [X] T016 Fix Playwright ids, shared name tokens, ordering and cleanup (code-review: spec)
+- [X] T017 Narrow SC-002 to the two admin-only item kinds and record the run-error follow-up (code-review: spec)
+- [X] T018 Compute the ADMIN check once on the importer list (code-review: standards)

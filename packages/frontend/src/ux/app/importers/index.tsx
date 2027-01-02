@@ -13,7 +13,6 @@ import { useDashboardSummary } from "@/api/hooks/dashboard";
 import { importerProvider, mapImporterConfig } from "@/api/mappers/operations";
 import { ImporterCard } from "@/ux/components/importers/importer-card";
 import { useImporterPolicy } from "@/api/hooks/settings";
-import { canAccess } from "@/ux/lib/nav";
 import { isNonCompliantOpenshift } from "@/ux/lib/importer-policy";
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header";
 import { ListPagination } from "@/ux/components/patterns/list-pagination";
@@ -63,12 +62,12 @@ export function UxImportersPage() {
   const [query, setQuery] = useListSearch(list);
   const configs = useImporterConfigs(importerConfigsListParams(list));
   const session = useSession();
+  const isAdmin = session.data?.role === "ADMIN";
   // Spec 105: the policy read is admin-only; other roles skip it (no 403 toast).
-  const policy = useImporterPolicy(canAccess(session.data?.role ?? "VIEWER", "ADMIN"));
+  const policy = useImporterPolicy(isAdmin);
   const requireOpenshiftTarget = policy.data?.policy.requireOpenshiftTarget ?? false;
   useClampPage(list, configs.data?.pagination);
   const summary = useDashboardSummary();
-  const isAdmin = session.data?.role === "ADMIN";
   // Credential labels are ADMIN-only data; other roles never ask (spec 116).
   const credentials = useCredentials({ enabled: isAdmin });
 

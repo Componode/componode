@@ -91,7 +91,9 @@ export function UxIndexPage() {
               ) : (
                 <RecentActivity
                   events={(activity.data?.items ?? []).map(mapActivityItem)}
-                  onRetry={activity.error ? () => void activity.refetch() : undefined}
+                  // A failed refetch keeps the events already loaded.
+                  error={activity.data ? undefined : activity.error}
+                  onRetry={() => void activity.refetch()}
                 />
               )}
             </div>

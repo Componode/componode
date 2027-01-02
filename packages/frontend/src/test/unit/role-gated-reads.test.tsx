@@ -195,7 +195,7 @@ describe("dashboard activity (spec 116)", () => {
     state.fail.add("/audit/activity");
     wrap(<UxIndexPage />);
     expect(await screen.findByText("Activity could not be loaded.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /retry/i })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
     expect(screen.queryByText("No activity yet.")).toBeNull();
   });
 });
