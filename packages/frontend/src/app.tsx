@@ -1,5 +1,4 @@
-﻿import { Component, type ErrorInfo, type ReactNode } from "react";
-import {
+﻿import {
   QueryClient,
   QueryClientProvider,
   QueryCache,
@@ -11,7 +10,7 @@ import { routes } from "./routes";
 import { ThemeProvider } from "@/ux/components/app/theme-provider";
 import { Toaster } from "@/ux/components/ui/sonner";
 import { TooltipProvider } from "@/ux/components/ui/tooltip";
-import { ErrorState } from "@/ux/components/patterns/states";
+import { ErrorBoundary } from "@/ux/components/app/error-boundary";
 import { UxPrefsSync } from "@/ux/lib/prefs";
 import type { ApiError } from "@/api/client";
 
@@ -53,45 +52,9 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter(routes);
 
-interface ErrorBoundaryState {
-  hasError: boolean;
-}
-
-class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { hasError: false };
-
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("Uncaught render error:", error, info);
-  }
-
-  handleRetry = (): void => {
-    this.setState({ hasError: false });
-    window.location.reload();
-  };
-
-  render(): ReactNode {
-    if (this.state.hasError) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-background p-6" role="alert">
-          <ErrorState
-            title="Something went wrong"
-            description="An unexpected error occurred. Try again — if it persists, check the hub logs."
-            onRetry={this.handleRetry}
-          />
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
 export function App() {
   return (
-    <ErrorBoundary>
+    <ErrorBoundary className="min-h-screen bg-background">
       <UxPrefsSync />
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
         <QueryClientProvider client={queryClient}>

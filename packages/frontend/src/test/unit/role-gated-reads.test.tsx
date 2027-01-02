@@ -51,11 +51,12 @@ vi.mock("@/api/client", async (importOriginal) => ({
           agent: null,
           agentIncompatible: false,
           secretRefsDeprecated: false,
+          credentials: state.role === "ADMIN" ? [{ id: "c1", label: "org-token" }] : null,
         },
       ]);
     }
     if (route === "/dashboard/summary") {
-      return { products: {}, components: {}, instances: {}, lastRuns: [] };
+      return { products: {}, components: {}, instances: {} };
     }
     if (route === "/dashboard/attention") return { ...pageOf([]), importerIssues: 0 };
     if (route === "/dashboard/gaps") return { coverage: { components: {} }, freshness: {} };
@@ -99,7 +100,6 @@ vi.mock("@/api/hooks/products", async (importOriginal) => ({
     error: null,
   }),
 }));
-vi.mock("@/api/hooks/components", () => ({ useAllComponents: () => ({ data: [] }) }));
 vi.mock("@/ux/hooks/use-entity-history", () => ({
   usePagedEntityHistory: () => ({ data: undefined, pagination: undefined }),
 }));
@@ -157,13 +157,6 @@ describe("importer list (spec 117)", () => {
     wrap(<UxImportersPage />);
     expect(await screen.findByText("org-token")).toBeTruthy();
   });
-
-  it("still surfaces a failed credentials read to ADMIN", async () => {
-    state.role = "ADMIN";
-    state.fail.add("/credentials");
-    wrap(<UxImportersPage />);
-    expect(await screen.findByText("boom")).toBeTruthy();
-  });
 });
 
 describe("dashboard activity (spec 117)", () => {
@@ -194,7 +187,7 @@ describe("dashboard activity (spec 117)", () => {
 
 describe("product suggestions (spec 117)", () => {
   it("asks for this product's suggestions and loads every page", async () => {
-    wrap(<UxProductDetailPage />, "/products/x", "/products/:slug");
+    wrap(<UxProductDetailPage />, "/products/x?tab=dependencies", "/products/:slug");
     expect(await screen.findByText("suggestions: s1,s2")).toBeTruthy();
     const asked = state.requests.filter((r) => r.startsWith("/suggestions"));
     expect(asked.length).toBe(2);

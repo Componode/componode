@@ -84,9 +84,8 @@ export function runDurationSec(
 }
 
 /**
- * ImporterConfig API row → card view. `lastRun` and `history` are left to the
- * caller — per-day aggregates are not exposed by the API yet (gap G1), so
- * `history` stays empty until they land.
+ * ImporterConfig API row → card view. `lastRun` is left to the caller;
+ * `freshness` and `history` come with list rows only.
  */
 export function mapImporterConfig(
   c: ApiImporterConfig,
@@ -116,7 +115,8 @@ export function mapImporterConfig(
           durationSec: 0,
         }
       : null,
-    history: [],
+    freshness: c.freshness ?? null,
+    history: c.runHistory ?? [],
   };
 }
 
@@ -359,6 +359,7 @@ export function mapImporterSource(s: ImporterSourceListItem): ImporterSource {
     status: narrow<SourceStatus>(s.status, SOURCE_STATUSES, "UNMONITORED"),
     boundConfig: s.boundConfig ?? null,
     lastCompletedRunAt: s.lastCompletedRunAt ?? null,
+    freshness: s.freshness ?? null,
     activeComponentMemberships: s.activeComponentMemberships,
     activeInstanceMemberships: s.activeInstanceMemberships,
     firstSeenInRunId: s.firstSeenInRunId ?? null,

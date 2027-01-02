@@ -1,5 +1,8 @@
 ﻿import { useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Suspense } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import { ErrorBoundary } from "@/ux/components/app/error-boundary";
+import { PageFallback } from "@/ux/components/app/page-fallback";
 import { AppHeader, CrumbLabelsProvider } from "@/ux/components/app/app-header";
 import { AppSidebar } from "@/ux/components/app/app-sidebar";
 import { CommandMenuProvider } from "@/ux/components/app/command-menu";
@@ -11,6 +14,7 @@ const SIDEBAR_KEY = "ux_sidebar_state";
 // Application shell for the v1.1.0 UX baseline (spec 029): the ported
 // prototype app shell mounted at / inside the app-level .ux-root token scope.
 export function UxShell() {
+  const { pathname } = useLocation();
   // Controlled: passing onOpenChange alone would suppress the provider's
   // internal state (stock shadcn sidebar semantics).
   const [sidebarOpen, setSidebarOpen] = useState(
@@ -32,7 +36,11 @@ export function UxShell() {
               <CrumbLabelsProvider>
                 <AppHeader />
                 <main id="main" className="min-w-0 flex-1">
-                  <Outlet />
+                  <ErrorBoundary resetKey={pathname}>
+                    <Suspense fallback={<PageFallback />}>
+                      <Outlet />
+                    </Suspense>
+                  </ErrorBoundary>
                 </main>
               </CrumbLabelsProvider>
             </SidebarInset>

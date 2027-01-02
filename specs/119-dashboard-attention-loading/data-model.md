@@ -63,7 +63,11 @@ neverImportedConfigs: number } }`.
 
 ## List enrichments
 - Importer config list row: `freshness`, `lastRun: {id,status,completedAt,assetsProcessed} | null`,
-  `credentials: {id,label}[] | null` (`null` for non-ADMIN).
+  `credentials: {id,label}[] | null` (`null` for non-ADMIN),
+  `runHistory: {day,created,updated,failed}[]` (14 days). The cards read
+  run aggregates once per row before, which FR-015 forbids.
+- Config freshness is `null` when every Source bound to the config is
+  `RETIRED`, matching the Source read; such a config raises no `STALE_SOURCE`.
 - Importer source list and detail: `freshness | null`.
 - Product detail component ref: `provider`, `resourceType`, `instanceCount`
   (non-`GONE`), `componentGroups: {name}[]`, `lastSeenAt` — as the components

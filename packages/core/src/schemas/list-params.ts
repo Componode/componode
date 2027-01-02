@@ -70,6 +70,14 @@ export const splitCsvParam = (v: string | string[]) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
+/** Optional CSV facet of an enum (`?status=a,b`). */
+export const csvEnumParam = <const T extends readonly [string, ...string[]]>(values: T) =>
+  z
+    .union([z.string(), z.array(z.string())])
+    .transform(splitCsvParam)
+    .pipe(z.array(z.enum(values)))
+    .optional();
+
 /** Pagination envelope metadata returned by every standardized list. */
 export interface PaginationMeta {
   page: number;

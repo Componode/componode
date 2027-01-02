@@ -217,7 +217,11 @@ export type {
 } from "./contracts/product-supporting-infrastructure.js";
 export type { LineOfBusiness } from "./contracts/line-of-business.js";
 export type { Team } from "./contracts/team.js";
-export type { ImporterConfig } from "./contracts/importer-config.js";
+export type {
+  ImporterConfig,
+  ImporterConfigLastRun,
+  ImporterConfigRunDay,
+} from "./contracts/importer-config.js";
 export type { ImportRun, ImportRunError } from "./contracts/import-run.js";
 export type {
   ImporterSource,

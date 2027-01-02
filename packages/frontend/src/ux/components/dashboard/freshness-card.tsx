@@ -1,7 +1,18 @@
+import { Link } from "react-router-dom"
 import type { DashboardGaps } from "@/api/types"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ux/components/ui/card"
 import { SOURCE_FRESHNESS_META } from "@/ux/lib/domain"
 import { formatNumber } from "@/ux/lib/format"
+import { ux } from "@/ux/lib/paths"
+
+function CountLink({ href, label, n }: { href: string; label: string; n: number }) {
+  return (
+    <Link to={href} className="flex items-center justify-between underline-offset-4 hover:underline">
+      <span>{label}</span>
+      <span className="tabular font-medium">{formatNumber(n)}</span>
+    </Link>
+  )
+}
 
 /** How old imported data is: Source counts per freshness state (spec 119). */
 export function FreshnessCard({ freshness }: { freshness: DashboardGaps["freshness"] }) {
@@ -19,17 +30,19 @@ export function FreshnessCard({ freshness }: { freshness: DashboardGaps["freshne
         ) : (
           <ul className="flex flex-col gap-2">
             {states.map((s) => (
-              <li key={s} className="flex items-center justify-between">
-                <span>{SOURCE_FRESHNESS_META[s].label}</span>
-                <span className="tabular font-medium">{formatNumber(freshness.sources[s])}</span>
+              <li key={s}>
+                <CountLink href={ux(`/sources?freshness=${s}`)} label={SOURCE_FRESHNESS_META[s].label} n={freshness.sources[s]} />
               </li>
             ))}
           </ul>
         )}
-        <p className="flex items-center justify-between border-t pt-3">
-          <span>Importers never imported</span>
-          <span className="tabular font-medium">{formatNumber(freshness.neverImportedConfigs)}</span>
-        </p>
+        <div className="border-t pt-3">
+          <CountLink
+            href={ux("/importers?freshness=NEVER_IMPORTED")}
+            label="Importers never imported"
+            n={freshness.neverImportedConfigs}
+          />
+        </div>
       </CardContent>
     </Card>
   )

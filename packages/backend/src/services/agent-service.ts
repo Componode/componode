@@ -317,8 +317,8 @@ export async function listAgents(
         .as("boundConfigCount"),
     ]);
 
-  if (query.status) {
-    q = q.where("import_agents.status", "=", query.status);
+  if (query.status?.length) {
+    q = q.where("import_agents.status", "in", query.status);
   }
   if (query.search) {
     q = q.where("import_agents.name", "ilike", `%${query.search}%`);

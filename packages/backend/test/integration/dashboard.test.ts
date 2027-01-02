@@ -411,18 +411,14 @@ describe("dashboard summary", () => {
     expect(res.json()).not.toHaveProperty("importerIssues");
   });
 
-  it("returns lastRuns per importer config with run counters", async () => {
+  it("leaves last runs to the importer list (spec 119)", async () => {
     const res = await app.inject({
       method: "GET",
       url: "/api/v1/dashboard/summary",
       cookies: { [SESSION_COOKIE_NAME]: adminSession },
     });
-    const body = res.json();
-    expect(body.lastRuns).toHaveLength(2); // org-scan + agent-bound cluster-scan
-    const orgScan = body.lastRuns.find((r: any) => r.configLabel === "org-scan");
-    expect(orgScan.status).toBe("FAILED");
-    expect(orgScan.assetsProcessed).toBe(10);
-    expect(body.lastImportAt).not.toBeNull();
+    expect(res.json()).not.toHaveProperty("lastRuns");
+    expect(res.json().lastImportAt).not.toBeNull();
   });
 
   it("clears a FAILED_RUN attention item once the config completes a newer run", async () => {

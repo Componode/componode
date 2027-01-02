@@ -5,6 +5,7 @@ import {
   type ImporterSourcesFilterKey,
   type ImporterSourcesSortKey,
 } from "@/api/hooks/importer-sources";
+import { SOURCE_FRESHNESS_STATES } from "@componode/core";
 import { mapImporterSource } from "@/api/mappers/operations";
 import { SourcesView } from "@/ux/components/sources/sources-view";
 import { PageContainer } from "@/ux/components/patterns/page-header";
@@ -21,6 +22,7 @@ const SOURCES_FILTERS: { [K in ImporterSourcesFilterKey]: ListFilterConfig } = {
     values: ["all", ...(Object.keys(SOURCE_STATUS_META) as SourceStatus[])],
   },
   importerName: { default: "all", values: ["all", ...IMPORTER_NAMES] },
+  freshness: { default: "all", values: ["all", ...SOURCE_FRESHNESS_STATES] },
 };
 
 export function UxSourcesPage() {

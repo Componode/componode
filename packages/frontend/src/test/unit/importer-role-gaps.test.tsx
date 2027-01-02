@@ -22,7 +22,7 @@ const state = {
   agentBound: false,
   runStatus: "FAILED",
   enabled: true,
-  lastRuns: [] as unknown[],
+  lastRun: null as unknown,
 };
 
 const pageOf = (data: unknown[]) => ({
@@ -44,6 +44,9 @@ const config = () => ({
   agent: state.agentBound && isAdmin() ? { id: "agent-uuid-1", name: "edge-agent", status: "OFFLINE" } : null,
   agentIncompatible: false,
   secretRefsDeprecated: true,
+  credentials: isAdmin() ? [{ id: "c1", label: "org-token" }] : null,
+  lastRun: state.lastRun,
+  runHistory: [],
 });
 
 const run = () => ({
@@ -84,7 +87,6 @@ vi.mock("@/api/client", async (importOriginal) => ({
     if (route === "/importer-configs/cfg1/runs/run1/errors") return pageOf([]);
     if (route === "/importer-configs/cfg1/runs/run1/changes") return { ...pageOf([]), errors: [] };
     if (route === "/users") return { users: [] };
-    if (route === "/dashboard/summary") return { lastRuns: state.lastRuns };
     if (route === "/settings/importer-policy") return { policy: { requireOpenshiftTarget: false } };
     if (route.endsWith("/run-aggregates")) return { days: [] };
     throw { code: "NOT_FOUND", message: path };
@@ -126,7 +128,7 @@ beforeEach(() => {
   state.agentBound = false;
   state.runStatus = "FAILED";
   state.enabled = true;
-  state.lastRuns = [];
+  state.lastRun = null;
 });
 afterEach(cleanup);
 
@@ -149,7 +151,9 @@ describe.each(ROLES)("$role importer screens (spec 118)", ({ role, canRun, canMa
     expect(Boolean(link("Guided Docker setup"))).toBe(canManage);
     expect(Boolean(screen.queryByRole("switch"))).toBe(canManage);
     expect(Boolean(button("Run now"))).toBe(canRun);
-    expect(askedCredentials()).toBe(canManage);
+    // The label comes with the row; no role reads the credential list.
+    expect(askedCredentials()).toBe(false);
+    expect(Boolean(screen.queryByText("org-token"))).toBe(canManage);
   });
 
   it("list labels a paused importer for roles without the switch", async () => {
@@ -241,7 +245,7 @@ describe.each(ROLES)("$role importer screens (spec 118)", ({ role, canRun, canMa
 });
 
 it("list renders while the latest run has not completed", async () => {
-  state.lastRuns = [{ configId: "cfg1", status: "RUNNING", completedAt: null, assetsProcessed: 3 }];
+  state.lastRun = { id: "run1", status: "RUNNING", completedAt: null, assetsProcessed: 3 };
   wrap(<UxImportersPage />);
   expect(await screen.findByText(/3 assets/)).toBeTruthy();
 });

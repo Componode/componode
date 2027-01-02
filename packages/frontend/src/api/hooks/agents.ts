@@ -87,8 +87,8 @@ export function useAgents(
 
 /**
  * Fetch every agent by paging through the list endpoint (pageSize caps at
- * 100) — for pickers/badges that legitimately need the full set (spec 068
- * exempt surfaces: sidebar attention count, agent pickers in forms).
+ * 100) — for pickers that legitimately need the full set (spec 068 exempt
+ * surfaces: agent pickers in forms).
  */
 export function useAllAgents(options?: {
   refetchInterval?: number | false;

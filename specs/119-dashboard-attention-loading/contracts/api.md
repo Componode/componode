@@ -7,7 +7,7 @@ Shapes are in [data-model.md](../data-model.md).
 | `GET /dashboard/attention` | New. ADR-130 envelope + top-level `importerIssues`. Params: `page`, `pageSize`, `sort=severity\|latest\|name` (default `severity`), `order` (default `asc`), `search` (label), `kind` (CSV of `ATTENTION_KINDS`). Role filtering before paging and totals. |
 | `GET /dashboard/gaps` | New. Coverage and freshness counts. |
 | `GET /dashboard/summary` | Inventory only. |
-| `GET /importer-configs` | Row gains `freshness`, `lastRun`, `credentials`; new `freshness` CSV filter. |
+| `GET /importer-configs` | Row gains `freshness`, `lastRun`, `runHistory`, `credentials`; new `freshness` CSV filter. |
 | `GET /importer-sources`, `/{id}` | `freshness`; list gains `freshness` CSV filter. |
 | `GET /agents` | `status` accepts CSV. |
 | `GET /products/{slug}` | Component refs enriched. |

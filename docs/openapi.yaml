@@ -947,6 +947,10 @@ paths:
             (declared+inherited semantics). A relation family that fails to
             read is listed in `unavailableRelationGroups` with an empty
             array — not rendered as a confirmed no-relations state.
+            Each ref in `components.declared` / `components.inherited` also
+            carries `provider`, `resourceType`, `instanceCount` (non-GONE),
+            `componentGroups` (`{name}[]`) and `lastSeenAt`, computed as the
+            components list computes them (spec 119).
           content:
             application/json:
               schema: { type: object }
@@ -3137,6 +3141,13 @@ paths:
             Pause-state filter — the config row exposes `enabled` rather
             than a status enum (spec 068).
         - in: query
+          name: freshness
+          schema: { type: string, example: "STALE,NEVER_IMPORTED" }
+          description: >-
+            Comma-separated derived freshness states (spec 119): FRESH, STALE,
+            UNSCHEDULED, NEVER_IMPORTED, UNMONITORED. Rows without freshness
+            (retired Sources) match none.
+        - in: query
           name: sort
           schema:
             {
@@ -3603,6 +3614,13 @@ paths:
         - name: importerName
           in: query
           schema: { type: string }
+        - in: query
+          name: freshness
+          schema: { type: string, example: "STALE,NEVER_IMPORTED" }
+          description: >-
+            Comma-separated derived freshness states (spec 119): FRESH, STALE,
+            UNSCHEDULED, NEVER_IMPORTED, UNMONITORED. Rows without freshness
+            (retired Sources) match none.
         - in: query
           name: sort
           schema:
@@ -4892,7 +4910,7 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [products, components, instances, deltas, activeImporters, lastImportAt, lastRuns]
+                required: [products, components, instances, deltas, activeImporters, lastImportAt]
                 properties:
                   products:
                     type: object
@@ -4936,9 +4954,6 @@ paths:
                     { type: integer, description: Enabled importer configs }
                   lastImportAt:
                     { type: string, format: date-time, nullable: true }
-                  lastRuns:
-                    type: array
-                    items: { type: object }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /dashboard/gaps:
@@ -5936,11 +5951,10 @@ paths:
           description: Substring match (ILIKE) on the agent `name` (spec 068)
         - in: query
           name: status
-          schema:
-            {
-              type: string,
-              enum: [NEVER_CONNECTED, CONNECTED, OFFLINE],
-            }
+          schema: { type: string, example: "OFFLINE,NEVER_CONNECTED" }
+          description: >-
+            Comma-separated agent statuses (NEVER_CONNECTED, CONNECTED,
+            OFFLINE); a row matches any of them.
         - in: query
           name: sort
           schema:
@@ -7356,6 +7370,53 @@ components:
         updatedBy: { type: string, format: uuid, nullable: true }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+        freshness:
+          description: >-
+            List rows only (spec 119). Null when the bound Source is retired.
+          allOf: [{ $ref: "#/components/schemas/SourceFreshness" }]
+          nullable: true
+        lastRun:
+          type: object
+          nullable: true
+          description: List rows only. The newest run of this config.
+          required: [id, status, completedAt, assetsProcessed]
+          properties:
+            id: { type: string, format: uuid }
+            status: { type: string }
+            completedAt: { type: string, format: date-time, nullable: true }
+            assetsProcessed: { type: integer }
+        runHistory:
+          type: array
+          description: List rows only. The last 14 days, oldest first.
+          items:
+            type: object
+            required: [day, created, updated, failed]
+            properties:
+              day: { type: string, format: date }
+              created: { type: integer }
+              updated: { type: integer }
+              failed: { type: integer }
+        credentials:
+          type: array
+          nullable: true
+          description: >-
+            List rows only. Referenced credential labels; always null for
+            non-ADMIN callers.
+          items:
+            type: object
+            required: [id, label]
+            properties:
+              id: { type: string, format: uuid }
+              label: { type: string }
+    SourceFreshness:
+      type: object
+      description: Derived on read, never stored, never a health input (ADR-142).
+      required: [state, lastCompletedRunAt]
+      properties:
+        state:
+          type: string
+          enum: [FRESH, STALE, UNSCHEDULED, NEVER_IMPORTED, UNMONITORED]
+        lastCompletedRunAt: { type: string, format: date-time, nullable: true }
     ImporterSource:
       type: object
       properties:
@@ -7375,6 +7436,10 @@ components:
         lastCompletedRunAt: { type: string, format: date-time, nullable: true }
         activeComponentMemberships: { type: integer }
         activeInstanceMemberships: { type: integer }
+        freshness:
+          description: Derived on read (spec 119); null for retired Sources.
+          allOf: [{ $ref: "#/components/schemas/SourceFreshness" }]
+          nullable: true
         firstSeenInRunId: { type: string, format: uuid, nullable: true }
         lastSeenInRunId: { type: string, format: uuid, nullable: true }
         createdAt: { type: string, format: date-time }

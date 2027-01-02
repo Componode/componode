@@ -33,7 +33,7 @@ export const IMPORTER_CONFIGS_SORT_KEYS = [
 export type ImporterConfigsSortKey = (typeof IMPORTER_CONFIGS_SORT_KEYS)[number];
 
 /** URL filter keys managed by the /importers list page (useListState). */
-export const IMPORTER_CONFIGS_FILTER_KEYS = ["enabled", "importerName"] as const;
+export const IMPORTER_CONFIGS_FILTER_KEYS = ["enabled", "importerName", "freshness"] as const;
 export type ImporterConfigsFilterKey = (typeof IMPORTER_CONFIGS_FILTER_KEYS)[number];
 
 /** API params accepted by `GET /importer-configs`. `enabled` is the
@@ -46,6 +46,7 @@ export interface ImporterConfigsListFilters {
   search?: string;
   importerName?: string;
   enabled?: string;
+  freshness?: string;
 }
 
 /**
@@ -64,6 +65,7 @@ export function importerConfigsListParams(
     search: state.search !== "" ? state.search : undefined,
     importerName: facetParam(state, "importerName"),
     enabled: facetParam(state, "enabled"),
+    freshness: facetParam(state, "freshness"),
   };
 }
 

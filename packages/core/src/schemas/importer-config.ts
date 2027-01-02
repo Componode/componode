@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SOURCE_FRESHNESS_STATES } from "../constants/source-freshness.js";
 import { ENVIRONMENTS } from "../constants/environments.js";
 import {
   URL_CHECK_AUTH_MODES,
@@ -14,6 +15,7 @@ import {
   listParamsBaseSchema,
   listOrderSchema,
   optionalBooleanParam,
+  csvEnumParam,
 } from "./list-params.js";
 
 const secretRefSchema = z.object({
@@ -67,6 +69,7 @@ export const listImporterConfigsQuerySchema = listParamsBaseSchema
   .extend({
     importerName: z.string().max(100).optional(),
     enabled: optionalBooleanParam,
+    freshness: csvEnumParam(SOURCE_FRESHNESS_STATES),
     sort: z
       .enum(["name", "importerName", "enabled", "createdAt", "updatedAt"])
       .default("createdAt"),

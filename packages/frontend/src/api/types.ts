@@ -1,3 +1,4 @@
+import type { ImporterConfigLastRun, ImporterConfigRunDay, SourceFreshness } from "@componode/core";
 import type { DashboardInventory } from "@componode/core";
 /** Shared API contract types for the Componode frontend. */
 
@@ -106,6 +107,12 @@ export interface ImporterConfig {
   agentIncompatible: boolean;
   schedule: string | null;
   enabled: boolean;
+  // List rows only (spec 119).
+  freshness?: SourceFreshness | null;
+  lastRun?: ImporterConfigLastRun | null;
+  runHistory?: ImporterConfigRunDay[];
+  /** `null` for non-ADMIN callers. */
+  credentials?: { id: string; label: string }[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -247,22 +254,7 @@ export interface ComponentWithInstances extends Component {
 
 export type { AttentionItem, AttentionList, DashboardGaps } from "@componode/core";
 
-export interface ImporterRunStatus {
-  configId: string;
-  importerName: string;
-  configLabel: string;
-  runId: string | null;
-  status: ImportRunStatus | null;
-  completedAt: string | null;
-  assetsProcessed: number;
-  assetsCreated: number;
-  assetsUpdated: number;
-}
-
-/** Inventory totals, plus `lastRuns` for the importer list until spec 119 T011. */
-export type DashboardSummary = DashboardInventory & {
-  lastRuns: ImporterRunStatus[];
-};
+export type DashboardSummary = DashboardInventory;
 
 export interface SearchHit {
   id: string;
@@ -361,6 +353,12 @@ export interface ComponentDepRef {
   category: string;
   lifecycle: string;
   sources: DepSource[];
+  /** Inventory columns, as the components list computes them (spec 119). */
+  provider: string;
+  resourceType: string;
+  instanceCount: number;
+  componentGroups: { name: string }[];
+  lastSeenAt: string | null;
 }
 
 export interface InstanceDepRef {

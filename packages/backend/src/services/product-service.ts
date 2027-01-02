@@ -10,6 +10,7 @@ import {
   type Link,
   type DepSource,
 } from "@componode/core";
+import { groupsOfComponents } from "./component-group-membership.js";
 import { db } from "../db/connection.js";
 import { logger as appLogger } from "../plugins/logging.js";
 import { writeEntityChange, writeEdgeChange, type Actor } from "./audit-service.js";
@@ -375,6 +376,45 @@ async function computeComponentCountsForProducts(
   return result;
 }
 
+/**
+ * The inventory columns of each component ref, as the components list
+ * computes them (spec 119), so the page needs no catalog download.
+ */
+async function componentInventory(ids: string[]) {
+  if (ids.length === 0) return new Map<string, never>();
+  const [components, instances, groups] = await Promise.all([
+    db
+      .selectFrom("components")
+      .select(["id", "provider", "resourceType"])
+      .where("id", "in", ids)
+      .execute(),
+    db
+      .selectFrom("component_instances")
+      .select((eb) => [
+        "componentId",
+        eb.fn.countAll().filterWhere("status", "!=", "GONE").as("instanceCount"),
+        eb.fn.max("lastSeenAt").as("lastSeenAt"),
+      ])
+      .where("componentId", "in", ids)
+      .groupBy("componentId")
+      .execute(),
+    groupsOfComponents(ids),
+  ]);
+  const byComponent = new Map(instances.map((i) => [i.componentId, i]));
+  return new Map(
+    components.map((c) => [
+      c.id,
+      {
+        provider: c.provider,
+        resourceType: c.resourceType,
+        instanceCount: Number(byComponent.get(c.id)?.instanceCount ?? 0),
+        componentGroups: (groups.get(c.id) ?? []).map(({ name }) => ({ name })),
+        lastSeenAt: byComponent.get(c.id)?.lastSeenAt ?? null,
+      },
+    ]),
+  );
+}
+
 /** FR-003: full detail — composition edges, declared+inherited deps, instances. */
 export async function getProductDetail(slug: string) {
   const product = await getProductBySlug(slug);
@@ -455,6 +495,7 @@ export async function getProductDetail(slug: string) {
 
   type DepEntry = ScopedComponent;
   const toComponentDepRef = (entry: ScopedComponent) => ({
+    ...inventory.get(entry.id)!,
     id: entry.id,
     name: entry.name,
     slug: entry.slug,
@@ -476,6 +517,7 @@ export async function getProductDetail(slug: string) {
   }
 
   const componentIds = [...depMap.keys()];
+  const inventory = await componentInventory(componentIds);
   const declaredComponentIds = new Set(declared.map((c) => c.id));
   const viaByComponent = new Map<string, { id: string; name: string; slug: string }>();
   for (const entry of inherited) {

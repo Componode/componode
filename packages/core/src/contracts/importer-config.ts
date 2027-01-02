@@ -1,3 +1,21 @@
+import type { SourceFreshness } from "./source-freshness.js";
+
+/** The newest run of a config, as a list row carries it. */
+export interface ImporterConfigLastRun {
+  id: string;
+  status: string;
+  completedAt: string | null;
+  assetsProcessed: number;
+}
+
+/** One day of a config's run history. */
+export interface ImporterConfigRunDay {
+  day: string;
+  created: number;
+  updated: number;
+  failed: number;
+}
+
 export interface ImporterConfig {
   id: string;
   importerName: string;
@@ -17,6 +35,13 @@ export interface ImporterConfig {
   // Read-time flag: bound agent is revoked or its non-empty
   // allowedImporters policy does not cover this config's importer.
   agentIncompatible?: boolean;
+  // The fields below are on list rows only (spec 119).
+  /** `null` when the bound Source is retired. */
+  freshness?: SourceFreshness | null;
+  lastRun?: ImporterConfigLastRun | null;
+  runHistory?: ImporterConfigRunDay[];
+  /** `null` for callers who may not read credentials (ADMIN only). */
+  credentials?: { id: string; label: string }[] | null;
   schedule?: string | null;
   enabled: boolean;
   createdBy?: string | null;

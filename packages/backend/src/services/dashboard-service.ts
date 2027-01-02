@@ -15,73 +15,13 @@ import { freshnessByConfig, freshnessBySource } from "./freshness-service.js";
 
 const DELTA_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-export interface ImporterRunStatusRow {
-  configId: string;
-  importerName: string;
-  configLabel: string;
-  runId: string | null;
-  status: string | null;
-  completedAt: string | null;
-  assetsProcessed: number;
-  assetsCreated: number;
-  assetsUpdated: number;
-}
-
-/** `lastRuns` stays until the importer list reads its own last run (spec 119 T011). */
-export type DashboardSummary = DashboardInventory & {
-  lastRuns: ImporterRunStatusRow[];
-};
-
 const count = (row: { n: unknown } | undefined) => Number(row?.n ?? 0);
-
-/** Latest run per importer config. */
-async function latestRuns(): Promise<ImporterRunStatusRow[]> {
-  const rows = await db
-    .selectFrom("importer_configs")
-    .leftJoin("import_runs", (join) =>
-      join
-        .onRef("import_runs.configId", "=", "importer_configs.id")
-        .on("import_runs.id", "=", (eb) =>
-          eb
-            .selectFrom("import_runs as r2")
-            .select("r2.id")
-            .whereRef("r2.configId", "=", "importer_configs.id")
-            .orderBy("r2.createdAt", "desc")
-            .limit(1),
-        ),
-    )
-    .select([
-      "importer_configs.id as configId",
-      "importer_configs.importerName",
-      "importer_configs.label as configLabel",
-      "import_runs.id as runId",
-      "import_runs.status",
-      "import_runs.completedAt",
-      "import_runs.assetsProcessed",
-      "import_runs.assetsCreated",
-      "import_runs.assetsUpdated",
-    ])
-    .orderBy("importer_configs.label")
-    .execute();
-
-  return rows.map((r) => ({
-    configId: r.configId,
-    importerName: r.importerName,
-    configLabel: r.configLabel,
-    runId: r.runId ?? null,
-    status: r.status ?? null,
-    completedAt: r.completedAt?.toString() ?? null,
-    assetsProcessed: r.assetsProcessed ?? 0,
-    assetsCreated: r.assetsCreated ?? 0,
-    assetsUpdated: r.assetsUpdated ?? 0,
-  }));
-}
 
 /**
  * Dashboard inventory totals (spec 119 FR-003). Each population equals the
  * list its count links to. Side-effect-free GET (ADR-094).
  */
-export async function getDashboardSummary(): Promise<DashboardSummary> {
+export async function getDashboardSummary(): Promise<DashboardInventory> {
   const since = new Date(Date.now() - DELTA_WINDOW_MS).toISOString();
 
   // Active components that are neither libraries nor gone-only.
@@ -115,7 +55,6 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     dInstances,
     importers,
     lastRun,
-    lastRuns,
   ] = await Promise.all([
     products
       .select(["type", (eb) => eb.fn.countAll<number>().as("n")])
@@ -151,7 +90,6 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
       .where("completedAt", "is not", null)
       .orderBy("completedAt", "desc")
       .executeTakeFirst(),
-    latestRuns(),
   ]);
 
   const byType = Object.fromEntries(
@@ -184,7 +122,6 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     },
     activeImporters: count(importers),
     lastImportAt: lastRun?.completedAt?.toString() ?? null,
-    lastRuns,
   };
 }
 
@@ -209,7 +146,7 @@ export async function getDashboardGaps(): Promise<DashboardGaps> {
     freshness: {
       sources: states,
       neverImportedConfigs: [...configs.values()].filter(
-        (f) => f.state === "NEVER_IMPORTED",
+        (f) => f?.state === "NEVER_IMPORTED",
       ).length,
     },
   };

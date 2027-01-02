@@ -1,4 +1,5 @@
 import type { ImporterSourceStatus } from "../constants/importer-source.js";
+import type { SourceFreshness } from "./source-freshness.js";
 
 /**
  * ImporterSource — the durable provenance record an import run is
@@ -44,6 +45,8 @@ export interface BoundConfigSummary {
 export interface ImporterSourceListItem extends ImporterSource {
   boundConfig: BoundConfigSummary | null;
   lastCompletedRunAt: string | null;
+  /** Derived on read; `null` for retired Sources. */
+  freshness: SourceFreshness | null;
   activeComponentMemberships: number;
   activeInstanceMemberships: number;
 }

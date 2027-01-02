@@ -10,10 +10,10 @@ import {
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useEffect, type ComponentType } from "react"
 import { Logo, LogoMark } from "@/ux/components/app/logo"
-import { useAllAgents } from "@/api/hooks/agents"
+import { useAgents } from "@/api/hooks/agents"
 import { useLogout } from "@/api/hooks/auth"
 import { useSuggestions } from "@/api/hooks/suggestions"
-import { mapAgentAttentionCount, mapPendingSuggestionCount } from "@/api/mappers/nav-cues"
+import { AGENT_ATTENTION_STATUSES, mapAgentAttentionCount, mapPendingSuggestionCount } from "@/api/mappers/nav-cues"
 import { useSession } from "@/ux/components/app/session-context"
 import { Avatar, AvatarFallback } from "@/ux/components/ui/avatar"
 import {
@@ -145,8 +145,8 @@ function PendingSuggestionsBadge() {
 }
 
 function AgentsAttentionBadge() {
-  // The badge needs every agent — fetch-all sweep (spec 068 exempt surface).
-  const { data } = useAllAgents({ refetchInterval: false })
+  // One single-row read; the count is the filtered total (spec 119 FR-015).
+  const { data } = useAgents({ pageSize: 1, status: AGENT_ATTENTION_STATUSES }, { refetchInterval: false })
   return <CountBadge count={mapAgentAttentionCount(data)} />
 }
 

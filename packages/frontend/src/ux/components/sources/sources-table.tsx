@@ -1,9 +1,11 @@
 import { ChevronRightIcon, SearchXIcon } from "lucide-react"
 import { Link, useNavigate } from "react-router-dom"
 import * as React from "react"
+import { SOURCE_FRESHNESS_STATES } from "@componode/core"
 import { importerProvider } from "@/api/mappers/operations"
 import type { PaginationMeta } from "@/api/types"
 import type { ImporterSourcesFilterKey, ImporterSourcesSortKey } from "@/api/hooks/importer-sources"
+import { FreshnessBadge } from "@/ux/components/patterns/freshness-badge"
 import { ListPagination } from "@/ux/components/patterns/list-pagination"
 import { ListToolbar } from "@/ux/components/patterns/list-toolbar"
 import { MonoValue, RelativeTime } from "@/ux/components/patterns/primitives"
@@ -15,7 +17,13 @@ import { Card } from "@/ux/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ux/components/ui/table"
 import type { ListState } from "@/ux/hooks/use-list-state"
 import { useListSearch } from "@/ux/hooks/use-list-search"
-import { IMPORTER_NAMES, PROVIDER_META, SOURCE_STATUS_META, type SourceStatus } from "@/ux/lib/domain"
+import {
+  IMPORTER_NAMES,
+  PROVIDER_META,
+  SOURCE_FRESHNESS_META,
+  SOURCE_STATUS_META,
+  type SourceStatus,
+} from "@/ux/lib/domain"
 import { ux } from "@/ux/lib/paths"
 import type { ImporterSource } from "@/ux/lib/view-types"
 
@@ -74,6 +82,13 @@ export function SourcesTable({
             value: list.filters.importerName,
             onChange: (v) => list.setFilter("importerName", v),
             options: IMPORTER_OPTIONS,
+          },
+          {
+            id: "freshness",
+            label: "Freshness",
+            value: list.filters.freshness,
+            onChange: (v) => list.setFilter("freshness", v),
+            options: SOURCE_FRESHNESS_STATES.map((s) => ({ value: s, label: SOURCE_FRESHNESS_META[s].label })),
           },
         ]}
       />
@@ -143,7 +158,13 @@ export function SourcesTable({
                   <TableCell className="tabular text-right">{s.activeComponentMemberships}</TableCell>
                   <TableCell className="tabular text-right">{s.activeInstanceMemberships}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {s.lastCompletedRunAt ? <RelativeTime iso={s.lastCompletedRunAt} /> : "Never"}
+                    {s.freshness ? (
+                      <FreshnessBadge freshness={s.freshness} />
+                    ) : s.lastCompletedRunAt ? (
+                      <RelativeTime iso={s.lastCompletedRunAt} />
+                    ) : (
+                      "Never"
+                    )}
                   </TableCell>
                   <TableCell className="pr-4 text-muted-foreground">
                     <ChevronRightIcon className="size-4" aria-hidden="true" />

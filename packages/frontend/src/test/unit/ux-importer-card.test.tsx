@@ -6,12 +6,6 @@ import { ImporterCard } from "@/ux/components/importers/importer-card";
 import type { ImporterConfig } from "@/ux/lib/view-types";
 
 vi.mock("@/api/hooks/importers", () => ({
-  useRunAggregates: vi.fn(() => ({
-    data: [
-      { day: "2026-10-23", created: 10, updated: 2, failed: 0 },
-      { day: "2026-10-24", created: 5, updated: 1, failed: 1 },
-    ],
-  })),
   useTriggerImportRun: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useUpdateImporterConfig: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
 }));
@@ -30,7 +24,10 @@ const importer = {
   description: null,
   enabled: true,
   lastRun: null,
-  history: [],
+  history: [
+    { day: "2026-10-23", created: 10, updated: 2, failed: 0 },
+    { day: "2026-10-24", created: 5, updated: 1, failed: 1 },
+  ],
   scheduleLabel: "Every 6h",
   credentialLabel: "pat",
   statusLabel: "Running",

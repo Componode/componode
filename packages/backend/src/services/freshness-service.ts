@@ -81,21 +81,41 @@ async function lastCompletedBy(
   return new Map(rows.map((r) => [r.id!, iso(r.at)]));
 }
 
-/** Freshness of every importer config. */
+/** Configs whose every bound Source is retired. */
+async function configsWithRetiredSources(): Promise<Set<string>> {
+  const rows = await db
+    .selectFrom("importer_sources")
+    .select("boundConfigId")
+    .where("boundConfigId", "is not", null)
+    .groupBy("boundConfigId")
+    .having((eb) => eb.fn.countAll().filterWhere("status", "!=", "RETIRED"), "=", 0)
+    .execute();
+  return new Set(rows.map((r) => r.boundConfigId!));
+}
+
+/**
+ * Freshness of every importer config; `null` when its bound Source is
+ * retired, as for the Source itself.
+ */
 export async function freshnessByConfig(
   now: Date = new Date(),
-): Promise<Map<string, SourceFreshness>> {
-  const [configs, completed] = await Promise.all([
+): Promise<Map<string, SourceFreshness | null>> {
+  const [configs, completed, retired] = await Promise.all([
     db.selectFrom("importer_configs").select(["id", "schedule", "enabled"]).execute(),
     lastCompletedBy("configId"),
+    configsWithRetiredSources(),
   ]);
   return new Map(
     configs.map((c) => [
       c.id,
       deriveFreshness(
-        { sourceStatus: null, config: c, lastCompletedRunAt: completed.get(c.id) ?? null },
+        {
+          sourceStatus: retired.has(c.id) ? "RETIRED" : null,
+          config: c,
+          lastCompletedRunAt: completed.get(c.id) ?? null,
+        },
         now,
-      )!,
+      ),
     ]),
   );
 }

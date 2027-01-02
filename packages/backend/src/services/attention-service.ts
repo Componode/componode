@@ -117,7 +117,7 @@ async function importerItems(items: Items, includeAdminItems: boolean): Promise<
       ),
     );
 
-  const [configs, latest, totals, freshness, retiredBindings] = await Promise.all([
+  const [configs, latest, totals, freshness] = await Promise.all([
     db.selectFrom("importer_configs").select(["id", "importerName", "label"]).execute(),
     unresolved
       .select([
@@ -141,17 +141,10 @@ async function importerItems(items: Items, includeAdminItems: boolean): Promise<
       .groupBy("import_runs.configId")
       .execute(),
     freshnessByConfig(),
-    db
-      .selectFrom("importer_sources")
-      .select("boundConfigId")
-      .where("status", "=", "RETIRED")
-      .where("boundConfigId", "is not", null)
-      .execute(),
   ]);
 
   const latestByConfig = new Map(latest.map((r) => [r.configId!, r]));
   const totalsByConfig = new Map(totals.map((r) => [r.configId!, r]));
-  const retired = new Set(retiredBindings.map((r) => r.boundConfigId));
 
   for (const config of configs) {
     const key = `config:${config.id}`;
@@ -170,7 +163,7 @@ async function importerItems(items: Items, includeAdminItems: boolean): Promise<
         at: iso(total.at),
         failureCount: Number(total.failures),
       });
-    } else if (fresh?.state === "STALE" && !retired.has(config.id)) {
+    } else if (fresh?.state === "STALE") {
       items.add(key, item, {
         kind: "STALE_SOURCE",
         detail: `Last completed import ${relAgo(fresh.lastCompletedRunAt)}`,

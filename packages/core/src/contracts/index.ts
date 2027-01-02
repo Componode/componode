@@ -6,7 +6,11 @@ export type { ComponentGroup } from "./component-group.js";
 export type { DigitalProduct } from "./digital-product.js";
 export type { LineOfBusiness } from "./line-of-business.js";
 export type { Team } from "./team.js";
-export type { ImporterConfig } from "./importer-config.js";
+export type {
+  ImporterConfig,
+  ImporterConfigLastRun,
+  ImporterConfigRunDay,
+} from "./importer-config.js";
 export type { ImportRun, ImportRunError } from "./import-run.js";
 export type { OidcConfig } from "./oidc-config.js";
 export type { AppSettings } from "./app-settings.js";

@@ -29,7 +29,7 @@ export const IMPORTER_SOURCES_SORT_KEYS = [
 export type ImporterSourcesSortKey = (typeof IMPORTER_SOURCES_SORT_KEYS)[number];
 
 /** URL filter keys managed by the /sources list page (useListState). */
-export const IMPORTER_SOURCES_FILTER_KEYS = ["status", "importerName"] as const;
+export const IMPORTER_SOURCES_FILTER_KEYS = ["status", "importerName", "freshness"] as const;
 export type ImporterSourcesFilterKey = (typeof IMPORTER_SOURCES_FILTER_KEYS)[number];
 
 /** API params accepted by `GET /importer-sources`. */
@@ -41,6 +41,7 @@ export interface ImporterSourcesListFilters {
   search?: string;
   status?: string;
   importerName?: string;
+  freshness?: string;
 }
 
 /**
@@ -59,6 +60,7 @@ export function importerSourcesListParams(
     search: state.search !== "" ? state.search : undefined,
     status: facetParam(state, "status"),
     importerName: facetParam(state, "importerName"),
+    freshness: facetParam(state, "freshness"),
   };
 }
 

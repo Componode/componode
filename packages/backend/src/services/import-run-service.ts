@@ -1826,42 +1826,52 @@ export async function listRunsForConfig(
  * O(days), not O(run rows); the sparse group-by result is zero-filled so
  * every day in the window appears, ascending.
  */
-export async function listRunDayAggregates(configId: string, days: number) {
+export async function listRunDayAggregates(configIds: string[], days: number) {
   const cutoff = new Date(Date.now() - days * 86400000)
     .toISOString()
     .slice(0, 10);
 
-  const rows = await db
-    .selectFrom("import_runs")
-    .select((eb) => [
-      sql<string>`to_char("createdAt", 'YYYY-MM-DD')`.as("day"),
-      eb.fn.countAll<number>().as("runs"),
-      eb.fn.sum("assetsCreated").as("created"),
-      eb.fn.sum("assetsUpdated").as("updated"),
-      eb.fn
-        .countAll<number>()
-        .filterWhere("status", "=", "FAILED")
-        .as("failed"),
-    ])
-    .where("configId", "=", configId)
-    .where("createdAt", ">=", cutoff)
-    .groupBy(sql`to_char("createdAt", 'YYYY-MM-DD')`)
-    .orderBy("day")
-    .execute();
+  const rows =
+    configIds.length === 0
+      ? []
+      : await db
+          .selectFrom("import_runs")
+          .select((eb) => [
+            "configId",
+            sql<string>`to_char("createdAt", 'YYYY-MM-DD')`.as("day"),
+            eb.fn.countAll<number>().as("runs"),
+            eb.fn.sum("assetsCreated").as("created"),
+            eb.fn.sum("assetsUpdated").as("updated"),
+            eb.fn
+              .countAll<number>()
+              .filterWhere("status", "=", "FAILED")
+              .as("failed"),
+          ])
+          .where("configId", "in", configIds)
+          .where("createdAt", ">=", cutoff)
+          .groupBy(["configId", sql`to_char("createdAt", 'YYYY-MM-DD')`])
+          .execute();
 
-  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const byKey = new Map(rows.map((r) => [`${r.configId}|${r.day}`, r]));
   const start = Date.now() - (days - 1) * 86400000;
-  return Array.from({ length: days }, (_, i) => {
-    const day = new Date(start + i * 86400000).toISOString().slice(0, 10);
-    const r = byDay.get(day);
-    return {
-      day,
-      runs: r ? Number(r.runs) : 0,
-      created: r ? Number(r.created ?? 0) : 0,
-      updated: r ? Number(r.updated ?? 0) : 0,
-      failed: r ? Number(r.failed) : 0,
-    };
-  });
+  const dayKeys = Array.from({ length: days }, (_, i) =>
+    new Date(start + i * 86400000).toISOString().slice(0, 10),
+  );
+  return new Map(
+    configIds.map((configId) => [
+      configId,
+      dayKeys.map((day) => {
+        const r = byKey.get(`${configId}|${day}`);
+        return {
+          day,
+          runs: r ? Number(r.runs) : 0,
+          created: r ? Number(r.created ?? 0) : 0,
+          updated: r ? Number(r.updated ?? 0) : 0,
+          failed: r ? Number(r.failed) : 0,
+        };
+      }),
+    ]),
+  );
 }
 
 // Spec 068 / ADR-130: run errors paginate with an id tie-break; sort keys

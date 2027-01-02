@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { AGENT_STATUSES } from "../constants/import-agent.js";
-import { listParamsBaseSchema } from "./list-params.js";
+import { csvEnumParam, listParamsBaseSchema } from "./list-params.js";
 
 // k8s-label style: env/shell/audit safe (spec 025 clarification).
 export const AGENT_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/;
@@ -55,7 +55,7 @@ export const listAgentSessionsQuerySchema = z
  */
 export const listAgentsQuerySchema = listParamsBaseSchema
   .extend({
-    status: z.enum(AGENT_STATUSES).optional(),
+    status: csvEnumParam(AGENT_STATUSES),
     sort: z
       .enum([
         "name",

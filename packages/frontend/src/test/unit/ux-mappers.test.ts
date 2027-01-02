@@ -717,13 +717,15 @@ describe("mapCoverage", () => {
 });
 
 describe("mapDepComponent", () => {
-  it("joins the dep ref with catalog rows for provider/resourceType", () => {
-    const row = mapDepComponent(
-      { id: "c1", name: "pg", slug: "pg", category: "database", lifecycle: "ACTIVE", sources: ["COMPOSES"] } as never,
-      [{ id: "c1", provider: "AWS", resourceType: "rds", instanceCount: 2, componentGroups: [{ id: "g1", name: "data", slug: "data", lifecycle: "ACTIVE" }], lastSeenAt: "2026-11-01T00:00:00Z" } as never],
-    );
+  it("reads the inventory columns from the ref itself (spec 119)", () => {
+    const row = mapDepComponent({
+      id: "c1", name: "pg", slug: "pg", category: "database", lifecycle: "ACTIVE",
+      sources: [{ kind: "DIRECT" }], provider: "AWS", resourceType: "rds", instanceCount: 2,
+      componentGroups: [{ name: "data" }], lastSeenAt: "2026-11-01T00:00:00Z",
+    } as never);
     expect(row.provider).toBe("AWS");
     expect(row.resourceType).toBe("rds");
+    expect(row.instanceCount).toBe(2);
     expect(row.componentGroupName).toBe("data");
     expect(row.lastSeenAt).toBe("2026-11-01T00:00:00Z");
   });
@@ -857,6 +859,11 @@ describe("mapProductTopology component dependencies (spec 061)", () => {
     id,
     name: `comp-${id}`,
     slug: `comp-${id}`,
+    provider: "OTHER",
+    resourceType: "db",
+    instanceCount: 0,
+    componentGroups: [],
+    lastSeenAt: null,
     category: "DATABASE",
     lifecycle: "ACTIVE",
     sources,
@@ -952,6 +959,7 @@ describe("mapProductTopology GONE exclusion (spec 061, review)", () => {
               id: "gone-only",
               name: "gone",
               slug: "gone",
+              provider: "OTHER", resourceType: "db", instanceCount: 0, componentGroups: [], lastSeenAt: null,
               category: "DATABASE",
               lifecycle: "ACTIVE",
               sources: [{ kind: "DIRECT" }],

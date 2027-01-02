@@ -22,14 +22,14 @@ Paths are under `packages/` unless stated.
 
 ## Phase 4: US3 freshness (P2)
 
-- [ ] T008 [US3] Backend tests then: `freshness` on importer config list rows and importer source list/detail, `freshness` CSV filter on both lists, `STALE_SOURCE` covered in attention tests; freshness never changes product health (test)
-- [ ] T009 [US3] Frontend: freshness badge with age on importer card, `ux/app/sources/index.tsx` and `sources/$id.tsx`, freshness filter on both lists; dashboard gaps counts link to the filtered lists (`/sources?freshness=stale` etc., `/importers?freshness=NEVER_IMPORTED`; use the API enum values in URLs). Unit tests first
+- [X] T008 [US3] Backend tests then: `freshness` on importer config list rows and importer source list/detail, `freshness` CSV filter on both lists, `STALE_SOURCE` covered in attention tests; freshness never changes product health (test)
+- [X] T009 [US3] Frontend: freshness badge with age on importer card, `ux/app/sources/index.tsx` and `sources/$id.tsx`, freshness filter on both lists; dashboard gaps counts link to the filtered lists (`/sources?freshness=stale` etc., `/importers?freshness=NEVER_IMPORTED`; use the API enum values in URLs). Unit tests first
 
 ## Phase 5: US4 bounded loading (P3)
 
-- [ ] T010 [US4] Backend tests then: importer config list rows gain `lastRun` and `credentials` (`null` for non-ADMIN; test); `GET /agents` `status` accepts CSV; `GET /products/{slug}` component refs gain provider, resourceType, instanceCount, componentGroups, lastSeenAt (batched, same values as the components list)
-- [ ] T011 [US4] Frontend tests that record every request and fail on a full-collection sweep, unopened-tab read or per-row read for dashboard, sidebar badges, importer list, product detail; then: importer list drops dashboard and credential reads; sidebar agent badge uses one `pageSize=1` status-filtered read; product detail drops `useAllComponents` and enables suggestions/history only when their tab is open
-- [ ] T012 [US4] Test that `routes.tsx` statically imports no `ux/app` page module, then route splitting with `React.lazy` + `Suspense` inside the shell (research.md D5); fix affected tests
+- [X] T010 [US4] Backend tests then: importer config list rows gain `lastRun` and `credentials` (`null` for non-ADMIN; test); `GET /agents` `status` accepts CSV; `GET /products/{slug}` component refs gain provider, resourceType, instanceCount, componentGroups, lastSeenAt (batched, same values as the components list)
+- [X] T011 [US4] Frontend tests that record every request and fail on a full-collection sweep, unopened-tab read or per-row read for dashboard, sidebar badges, importer list, product detail; then: importer list drops dashboard and credential reads; sidebar agent badge uses one `pageSize=1` status-filtered read; product detail drops `useAllComponents` and enables suggestions/history only when their tab is open
+- [X] T012 [US4] Test that `routes.tsx` statically imports no `ux/app` page module, then route splitting with `React.lazy` + `Suspense` inside the shell (research.md D5); fix affected tests
 
 ## Phase 6: Follow-ups
 

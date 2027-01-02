@@ -18,7 +18,7 @@ export function SourcesView({
   pagination?: PaginationMeta
   list: ListState<ImporterSourcesSortKey, ImporterSourcesFilterKey>
 }) {
-  const unfiltered = !list.search && list.filters.status === "all" && list.filters.importerName === "all"
+  const unfiltered = !list.search && list.filters.status === "all" && list.filters.importerName === "all" && list.filters.freshness === "all"
 
   return (
     <PageContainer>
