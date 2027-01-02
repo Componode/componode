@@ -226,8 +226,10 @@ sleeps.
 - **SC-001**: Truncation overlapping an in-flight worker produces zero
   deadlocks and zero post-completion pass failures where the unfixed code
   produced overlap symptoms in essentially every iteration — and the
-  regression test demonstrating it is deterministically red when the drain
-  wiring is removed (mutation-tested), not merely probabilistically.
+  regression test demonstrating it is red when the drain wiring is removed
+  (mutation-tested) under the bounded-window contract defined in FR-006 —
+  strictly deterministic in the fixed world, wide-margin in the broken
+  world, not merely probabilistic.
 - **SC-002**: The full backend integration lane passes with the fix, with no
   new test timeouts or latency regressions beyond the time workers genuinely
   need to finish.

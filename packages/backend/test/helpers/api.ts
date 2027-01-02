@@ -121,7 +121,9 @@ export async function truncateImportTables(db: import("kysely").Kysely<unknown>)
   // post-completion passes keep writing after the terminal status write, and
   // ACCESS EXCLUSIVE truncation against an in-flight worker is the deadlock
   // source this helper exists in front of. Draining first makes the race
-  // impossible rather than merely unlikely.
+  // impossible for workers already in the local queue rather than merely
+  // unlikely (residual seams — cron-fired runs, module resets, remote
+  // finalization — are documented in spec 114).
   await drainImportRunQueueIfAvailable();
   await sql`
     TRUNCATE TABLE

@@ -45,7 +45,7 @@ became visible — exactly what `beforeEach` does:
    resolves before the gate opens. This is the deterministic form of the
    race: a literal terminal-edge race cannot discriminate reliably because
    TRUNCATE blocks on worker row locks either way, so the broken world was
-   only intermittently observable by timing. The gate design removes timing
+   only intermittently observable by timing. The gate design removes fixed-world timing
    from the discrimination entirely.
 
 ### Mutation evidence (drain call removed from `truncateImportTables`)
@@ -73,17 +73,21 @@ warnings, zero `driver has already been destroyed` occurrences:
 | 4   | 2/2 pass | 0 | 0 |
 | 5   | 2/2 pass | 0 | 0 |
 
-## Teardown validation (T007)
+## Teardown validation (T007) — SUPERSEDED in review round 1
 
-Before the cleanup wiring, the focused file itself produced an unhandled
-rejection at teardown — `driver has already been destroyed` inside
-`updateRun` (`import-run-service.ts:196`) — because a post-completion worker
-outlived `db.destroy()`. After wiring `drainImportRunWorkers()` into both
+*This section is retained as history. It is superseded on two points: the
+helper it names (`drainImportRunWorkers`) was replaced by the shared
+`drainImportRunQueueIfAvailable` (review round 1), and the structural-only
+coverage conclusion was rejected in review because the gate seam made a real
+teardown test practical — see the round-1 validation section below and
+`import-run-drain-cleanup.test.ts` for the actual coverage.*
+
+Original text: before the cleanup wiring, the focused file itself produced
+an unhandled rejection at teardown — `driver has already been destroyed`
+inside `updateRun` (`import-run-service.ts:196`) — because a post-completion
+worker outlived `db.destroy()`. After wiring the drain into both
 `performCleanup` paths (shared-clone and legacy), all stability runs show
-zero occurrences. No separate test seam was added: the structural argument is
-that cleanup now drains the same queue the truncation funnel drains, so no
-worker can outlive either funnel; the stability-loop noise count is the
-empirical confirmation.
+zero occurrences.
 
 ## Review round 1 validation
 

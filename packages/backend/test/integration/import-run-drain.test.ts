@@ -181,9 +181,11 @@ describe("import run drain (spec 114 / issue #410)", () => {
     // resolution is impossible regardless of machine speed. With the drain
     // missing, the parked worker holds no locks and the TRUNCATE commits
     // during this window — empty-table truncation takes tens of
-    // milliseconds, so two seconds is a wide margin, not a race. The
+    // milliseconds, so two seconds is a wide margin. The
     // wait-for-resolution-first ordering is what makes the broken-world
-    // outcome deterministic rather than a race.
+    // outcome deterministic in practice rather than a race — strictly
+    // timing-free discrimination is impossible without controlling the
+    // truncate internals (see spec FR-006).
     for (let waited = 0; waited < 2000 && !truncateResolved; waited += 25) {
       await new Promise((r) => setTimeout(r, 25));
     }

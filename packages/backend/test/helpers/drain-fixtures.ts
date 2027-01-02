@@ -8,12 +8,8 @@ import type { TestDb } from "./testcontainers.js";
 // BOM entries exactly match seeded library components, producing a large,
 // unambiguous batch of staged suggestions in the post-completion match pass.
 
-export const PROBE_PURL_IDENTITY = "pkg:npm/drain-probe";
-export const PADDING_COUNT = 150;
-
-export function probeNow(): string {
-  return new Date().toISOString();
-}
+const PROBE_PURL_IDENTITY = "pkg:npm/drain-probe";
+const PADDING_COUNT = 150;
 
 export interface ProbeImporterOptions {
   // When set, the generator parks on this promise before any write — no
@@ -75,7 +71,7 @@ export function probeAssets(tag: string): DiscoveredAsset[] {
   ];
 }
 
-export function componentRow(fields: {
+function componentRow(fields: {
   name: string;
   slug: string;
   category: string;
@@ -97,12 +93,12 @@ export function componentRow(fields: {
     lastSeenInRunId: null,
     createdBy: null,
     updatedBy: null,
-    createdAt: probeNow(),
-    updatedAt: probeNow(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
   };
 }
 
-export async function insertProbeComponent(
+async function insertProbeComponent(
   db: TestDb["db"],
   fields: { name: string; slug: string; category: string; externalId: string },
 ): Promise<void> {

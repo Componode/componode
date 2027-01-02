@@ -46,6 +46,10 @@ contract test; see spec.md FR-006 and evidence.md for the mutation-testing ratio
 - [x] T022 [code-review: standards] Extract the shared probe config-create/trigger flow into drain-fixtures.ts so both drain suites use it instead of the inline duplicate
 - [x] T023 [code-review: spec+standards] Correct stale artifacts: evidence.md must record the actual round-1 lane result (134/134 files, 1039/1039 tests — the 133/1038 numbers predate the cleanup test); plan.md regression design must reflect three tests across two files with real teardown coverage; replace the volatile "21 test files" count with caller-neutral wording in spec/evidence
 
+## Phase 7: Review round 3
+
+- [x] T024 [code-review: spec+standards] Align artifact language with implementation reality: plan wiring diagram shows the guarded helper; T007 evidence section marked SUPERSEDED with the round-1 replacement noted; determinism/impossibility overclaims scoped in spec SC-001, test comment, api.ts comment, and roadmap (impossible-for-queued-local-workers with documented cron/reset/remote residuals); drain-fixtures exports tightened to externally-used surface only. Rejected: gate/park scaffolding extraction (explicitness is the test narrative; reviewer non-blocking)
+
 ## Dependencies
 
 - T001/T002 independent of each other, both before T003/T004

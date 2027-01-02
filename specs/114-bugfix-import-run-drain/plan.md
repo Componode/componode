@@ -28,16 +28,24 @@ import-run-service.ts
     await queue.onIdle();   // waits for queued AND in-flight tasks
   }
 
+test/helpers/import-run-drain.ts — drainImportRunQueueIfAvailable()
+  try/catch dynamic import of the service (exact worker-existence test:
+  workers exist only if the module evaluated, in which case the import
+  resolves from cache regardless of later env manipulation), then drain
+
 test/helpers/api.ts — truncateImportTables(db)
-  await drainImportRunQueue()   // before TRUNCATE — race impossible
+  await drainImportRunQueueIfAvailable()   // before TRUNCATE
   TRUNCATE ...
 
 test/helpers/testcontainers.ts — both cleanup paths
   performCleanup = async () => {
-    await drainImportRunQueue()   // before drop/destroy
+    await drainImportRunQueueIfAvailable()   // before drop/destroy
     ...existing drop/teardown...
   }
 ```
+
+(The guarded-helper indirection was added in review round 1; the diagram
+above reflects final wiring.)
 
 ### Why funnels, not test files
 

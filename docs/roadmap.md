@@ -907,9 +907,12 @@ file tracks shipped and upcoming work — update it when a spec completes.
   fire while a worker was still writing. The fix is a passive
   `drainImportRunQueue()` quiesce seam wired into the two shared test
   funnels — `truncateImportTables` and both `startTestDb` cleanup paths — so
-  the race becomes impossible rather than rare, with zero production behavior
-  change and zero per-test-file edits. Regression coverage pins the contract
-  deterministically with a gate-parked importer instead of a timing race.
+  the race becomes impossible for queued local workers rather than rare,
+  with zero production behavior change and zero per-test-file edits (the
+  cron/module-reset/remote-finalization residuals are documented in the spec
+  and tracked in #414). Regression coverage pins the contract with a
+  gate-parked importer whose park is directly observed instead of a timing
+  race.
 
 - `115-bugfix-import-phase-crash` � makes hub-side importer phase telemetry
   best-effort when it races terminal run bookkeeping: the local executor now
