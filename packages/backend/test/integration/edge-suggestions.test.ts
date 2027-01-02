@@ -221,6 +221,38 @@ describe("edge suggestions queue", () => {
     for (const r of visible) expect(ids).toContain(r.id);
   });
 
+  it("productId scopes rows and totals before pagination", async () => {
+    const productId = await mkProduct("scoped-target");
+    const otherId = await mkProduct("scoped-other");
+    const mine = await mkComponent("scoped-mine");
+    // 101 higher-ranked suggestions elsewhere push ours past the first page.
+    for (let i = 0; i < 101; i++) {
+      await mkSuggestion(otherId, await mkComponent(`scoped-noise-${i}`), { score: 200 });
+    }
+    const id = await mkSuggestion(productId, mine, { score: 1 });
+
+    const get = (query: string) =>
+      app.inject({ method: "GET", url: `/api/v1/suggestions?${query}`, ...authed(viewerSession) });
+
+    const res = await get(`productId=${productId}&pageSize=100`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.map((r: any) => r.id)).toEqual([id]);
+    expect(res.json().pagination).toMatchObject({ total: 1, pageCount: 1, hasNext: false });
+
+    const none = await get(`productId=${uuidv7()}`);
+    expect(none.json().pagination.total).toBe(0);
+
+    for (const bad of [
+      "productId=not-a-uuid",
+      `productId=${productId}&kind=dependency`,
+    ]) {
+      const r = await get(bad);
+      expect(r.statusCode, bad).toBe(400);
+      expect(r.json().code).toBe("VALIDATION_FAILED");
+    }
+    await testDb.db.deleteFrom("edge_suggestions").where("productId", "in", [productId, otherId]).execute();
+  });
+
   it("rejects bad query params and unauthenticated requests", async () => {
     const bad = await app.inject({
       method: "GET",

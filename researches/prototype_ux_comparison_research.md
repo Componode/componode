@@ -1,15 +1,15 @@
 # Prototype UX comparison research
 
 > **Research tracking**
-> - **Status:** `awaiting-grilling`
-> - **Grilling:** `pending`
-> - **Decisions:** none
+> - **Status:** `reference`
+> - **Grilling:** `not-required`
+> - **Decisions:** [ADR-142](./adrs/ADR-142-dashboard-evidence-and-navigation.md), [ADR-143](./adrs/ADR-143-shared-map-and-potential-exposure.md), [ADR-144](./adrs/ADR-144-health-explanation-and-fleet-monitoring.md)
 > - **Implementation:** none
 > - **Refreshed by:** [UX refresh](./ux_importer_refresh_research.md)
 > - **Superseded by:** none
-> - **Next action:** `grill`
+> - **Next action:** `none`
 > - **Last reviewed:** 2027-01-02
-> - **Resolution:** Prototype comparison evidence for the UX evolution program; none of its recommendations is ratified or implemented by this document.
+> - **Resolution:** Evidence for the [UX evolution assessment](./ux_frontend_evolution_research.md), which was grilled 2027-01-02 and carries the lifecycle.
 
 ## Purpose and scope
 

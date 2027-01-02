@@ -1,15 +1,15 @@
 # Review of imported tags and Product suggestions
 
 > **Research tracking**
-> - **Status:** `awaiting-grilling`
-> - **Grilling:** `pending`
-> - **Decisions:** none
+> - **Status:** `awaiting-spec`
+> - **Grilling:** `complete`
+> - **Decisions:** [ADR-145](./adrs/ADR-145-imported-tags-for-product-suggestions.md)
 > - **Implementation:** none
 > - **Refreshed by:** none
 > - **Superseded by:** none
-> - **Next action:** `grill`
+> - **Next action:** `create-spec`
 > - **Last reviewed:** 2027-01-02
-> - **Resolution:** Review findings and corrections for the shared importer-tag proposal; they must be settled together with that proposal before specification.
+> - **Resolution:** Grilled 2027-01-02 with the shared tag proposal; ADR-145 deletes unmatched pending rows instead of flagging them "Evidence changed".
 
 **Purpose** — Assess the [shared tags proposal](./importer-tags-product-suggestions_research.md) against Componode `5c6610d4` and prepare decisions for grilling. The review covers Product suggestion signals, imported metadata, and how both appear in the catalog and visual map.
 

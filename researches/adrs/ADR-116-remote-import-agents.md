@@ -575,3 +575,9 @@ Refines Amendment 5 (Agent-local target registry) for the second adopter, OpenSh
 ---
 
 **Amended by ADR-138 Amendment 11**: OpenShift is the second adopter; optional references resolve Agent-side when carried.
+
+---
+
+**Amended by ADR-142**: the `OFFLINE_AGENT` and `CREDENTIAL_EXPIRING` attention
+items, and their contribution to totals, are returned to ADMIN only.
+See [ADR-142](./ADR-142-dashboard-evidence-and-navigation.md).

@@ -2,7 +2,7 @@ import { useParams } from "react-router-dom";
 import { useAllComponents } from "@/api/hooks/components";
 import { useProduct } from "@/api/hooks/products";
 import { usePagedEntityHistory } from "@/ux/hooks/use-entity-history";
-import { useSuggestions } from "@/api/hooks/suggestions";
+import { useProductSuggestions } from "@/api/hooks/suggestions";
 import { isDirectDep, mapDepComponent, mapProduct, mapProductTopology, mapRelatedProduct } from "@/api/mappers/catalog";
 import { mapActivityItem } from "@/api/mappers/dashboard";
 import { mapSuggestion } from "@/api/mappers/suggestions";
@@ -18,7 +18,7 @@ export function UxProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const detail = useProduct(slug);
   const catalog = useAllComponents();
-  const suggestions = useSuggestions("PENDING", { page: 1, pageSize: 100 });
+  const suggestions = useProductSuggestions(detail.data?.product.id);
   const history = usePagedEntityHistory("digital_product", detail.data?.product.id ?? "");
 
   if (detail.isPending) {
@@ -95,9 +95,7 @@ export function UxProductDetailPage() {
         dependsOnGroups: d.dependsOnGroups ?? [],
       }}
       topology={mapProductTopology(d, { instances: allInstances })}
-      suggestions={(suggestions.data?.items ?? [])
-        .filter((s) => s.productId === d.product.id)
-        .map(mapSuggestion)}
+      suggestions={(suggestions.data ?? []).map(mapSuggestion)}
       activity={(history.data?.items ?? []).map(mapActivityItem)}
       activityPagination={history.pagination}
     />

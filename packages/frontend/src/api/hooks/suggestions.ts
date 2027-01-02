@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/api/client";
-import { buildApiQueryString, type ListQueryState } from "@/api/list-query";
+import { buildApiQueryString, fetchAllPages, type ListQueryState } from "@/api/list-query";
 import type {
   EdgeSuggestion,
   SuggestionListResult,
@@ -115,6 +115,23 @@ export function useSuggestions(
           : undefined;
       return prevStatus === filters.status ? prev : undefined;
     },
+  });
+}
+
+/**
+ * Every pending edge suggestion of one product (spec 117). Filtered by the
+ * server and swept page by page, so none is lost behind the global queue.
+ */
+export function useProductSuggestions(productId: string | undefined) {
+  return useQuery({
+    queryKey: ["suggestions", "product", productId],
+    enabled: !!productId,
+    queryFn: () =>
+      fetchAllPages<SuggestionQueueItem>((page) =>
+        api<SuggestionListResult>(
+          `/suggestions${buildApiQueryString({ status: "PENDING", productId, page, pageSize: 100 })}`,
+        ),
+      ),
   });
 }
 

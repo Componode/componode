@@ -133,3 +133,8 @@ fallback. It does not supersede read-only topology bounds or relation coverage.
 read-only surface. Amendment 2 adds direct Component dependency nodes;
 Amendment 3 restores its dedicated Map tab while Dependencies retains
 edge-authoring controls.
+
+---
+
+**Amended by ADR-143**: the map opens at one hop and can expand to three. It
+becomes the shared map; the dedicated Map tab stays. See [ADR-143](./ADR-143-shared-map-and-potential-exposure.md).

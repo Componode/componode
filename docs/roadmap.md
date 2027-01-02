@@ -922,6 +922,12 @@ file tracks shipped and upcoming work — update it when a spec completes.
   process. Regression coverage forces the database-write ordering
   deterministically and proves both active phase visibility and terminal-row
   integrity.
+- `117-bugfix-ux-role-gating` — first step of the UX evolution program
+  (ADR-142, ADR-144): VIEWER and EDITOR can browse Importers; the dashboard
+  sends the audit read only for ADMIN and shows a failed read as an error;
+  credential and Import Agent attention items are ADMIN-only; a product page
+  lists all of its own suggestions (`GET /suggestions?productId=`); product
+  health groups instances by effective environment.
 
 - `116-agent-host-profiles` - adds per-host profiles (Devin, Claude Code,
   Codex) and subagent definitions to `speckit-auto`, so each tool delegates
@@ -936,12 +942,27 @@ from `researches/` and the deferred queues below.
 Next steps, in order (full gap entries in
 `researches/ux-rewrite-gaps.md`):
 
-1. **Security/auth batch** — G16 TOTP (settings/security toggle, no
+1. **UX evolution program** — nine specs, in order. Decisions:
+   [ADR-142](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-142-dashboard-evidence-and-navigation.md),
+   [ADR-143](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-143-shared-map-and-potential-exposure.md),
+   [ADR-144](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-144-health-explanation-and-fleet-monitoring.md),
+   [ADR-145](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-145-imported-tags-for-product-suggestions.md).
+   1. Role-gating bugfix — shipped (see the list above).
+   2. **Next**: dashboard populations, Source freshness, attention worklist,
+      and bounded loading.
+   3. Navigation groups and importer metadata.
+   4. Shared map with the Dependencies lens.
+   5. Health explanation and stored status writer.
+   6. Monitoring page, Web/API profile status tab, and check history chart.
+   7. Imported tags and suggestion matching.
+   8. Potential exposure lens.
+   9. Infrastructure lens.
+2. **Security/auth batch** — G16 TOTP (settings/security toggle, no
    backend; needs ADR), G17 session-concurrency + IP-binding controls,
    G27 auth hardening (allowed email domains, password policy,
    register work-email), G30 "keep me signed in" per-session TTL on
    login. Cohesive grouped spec; needs an ADR for 2FA.
-2. **G26** — `includeGone` opt-in on component detail. Small
+3. **G26** — `includeGone` opt-in on component detail. Small
    standalone, quick win.
 
 Further deferred entries — kept here as the standing reference so
@@ -954,6 +975,8 @@ future planning/discussion can surface them directly:
 
 Other deferred platform work:
 
+- Import preview, endpoint probe, and partial run outcomes — need their own
+  research, because they affect reconciliation
 - Runtime-loaded importer plugins
 - Invite-based registration
 - Per-environment blast-radius traversal

@@ -224,3 +224,8 @@ remain distinct and do not manufacture an endpoint failure.
 ---
 
 **Amended by ADR-137**: instance config gains `trackTlsCertificate`; Web/API importers also yield certificate assets.
+
+---
+
+**Amended by ADR-144**: every ComponentInstance status write also records its
+writer. Status authority is unchanged. See [ADR-144](./ADR-144-health-explanation-and-fleet-monitoring.md).

@@ -137,7 +137,11 @@ describe("product health", () => {
 
   async function mkInstance(
     componentId: string,
-    over: { environment?: string; status?: string } = {},
+    over: {
+      environment?: string;
+      environmentOverride?: string;
+      status?: string;
+    } = {},
   ) {
     await testDb.db
       .insertInto("component_instances")
@@ -145,6 +149,7 @@ describe("product health", () => {
         id: uuidv7(),
         componentId,
         environment: over.environment ?? "PRODUCTION",
+        environmentOverride: over.environmentOverride ?? null,
         externalId: `ext-${uuidv7()}`,
         slug: `inst-${uuidv7().slice(-8)}`,
         url: null,
@@ -213,6 +218,37 @@ describe("product health", () => {
     const detail = await getDetail("checkout");
     expect(detail.health.status).toBe("RUNNING");
     expect(detail.health.perEnv).toEqual({ PRODUCTION: "RUNNING", DEV: "ERROR" });
+  });
+
+  it("groups by the effective environment: override wins over the reported value", async () => {
+    const productId = await mkProduct("overridden");
+    const compId = await mkComponent("overridden-svc");
+    await mkDirectEdge(productId, compId);
+    // Reported DEV, operator says PRODUCTION → this error headlines.
+    await mkInstance(compId, {
+      environment: "DEV",
+      environmentOverride: "PRODUCTION",
+      status: "ERROR",
+    });
+    // Reported PRODUCTION, operator says DEV → no longer a production source.
+    await mkInstance(compId, {
+      environment: "PRODUCTION",
+      environmentOverride: "DEV",
+      status: "RUNNING",
+    });
+
+    const detail = await getDetail("overridden");
+    expect(detail.health).toEqual({
+      status: "ERROR",
+      perEnv: { PRODUCTION: "ERROR", DEV: "RUNNING" },
+      sourceCount: 1,
+    });
+    // Keep later dashboard assertions independent of this product.
+    await testDb.db
+      .updateTable("digital_products")
+      .set({ lifecycle: "RETIRED" })
+      .where("id", "=", productId)
+      .execute();
   });
 
   it("health is null with no deps, GONE-only instances, and RETIRED components", async () => {

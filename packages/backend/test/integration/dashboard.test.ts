@@ -1,6 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { startTestDb, type TestDb } from "../helpers/testcontainers.js";
-import { loginAs, SESSION_COOKIE_NAME } from "../helpers/api.js";
+import {
+  loginAs,
+  createPersonInDb,
+  createSessionInDb,
+  SESSION_COOKIE_NAME,
+} from "../helpers/api.js";
+import { hashPassword } from "../../src/utils/argon2.js";
 import { uuidv7 } from "uuidv7";
 
 const ADMIN_USERNAME = "admin";
@@ -363,6 +369,98 @@ describe("dashboard summary", () => {
 
     // Full-queue importer-issue count: 1 failed run + 1 bound offline agent.
     expect(body.importerIssues).toBe(2);
+  });
+
+  async function summaryAs(role: "EDITOR" | "VIEWER") {
+    const id = await createPersonInDb(testDb.db, {
+      username: `dash-${role.toLowerCase()}-${uuidv7().slice(-8)}`,
+      passwordHash: await hashPassword("RolePassword123!"),
+      role,
+    });
+    const token = (await createSessionInDb(testDb.db, id)).token;
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/v1/dashboard/summary",
+      cookies: { [SESSION_COOKIE_NAME]: token },
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json();
+  }
+
+  it.each(["EDITOR", "VIEWER"] as const)(
+    "omits credential and agent items, names and counts for %s (ADR-142 d5)",
+    async (role) => {
+      const body = await summaryAs(role);
+      const kinds = body.attention.map((a: any) => a.kind);
+      expect(kinds).not.toContain("CREDENTIAL_EXPIRING");
+      expect(kinds).not.toContain("OFFLINE_AGENT");
+      expect(kinds).toContain("FAILED_RUN");
+      const raw = JSON.stringify(body);
+      expect(raw).not.toContain("expiring-token");
+      expect(raw).not.toContain("expired-token");
+      expect(raw).not.toContain("edge-offline");
+      // Only the failed run counts; the offline agent adds nothing.
+      expect(body.importerIssues).toBe(1);
+    },
+  );
+
+  it("removes admin-only items before the 20-item cut for non-admins", async () => {
+    // 20 bound offline agents rank above the overdue sunset: for ADMIN they
+    // fill the queue; a VIEWER must still see the sunset item.
+    const agentIds = Array.from({ length: 20 }, () => uuidv7());
+    const configIds = agentIds.map(() => uuidv7());
+    await testDb.db
+      .insertInto("import_agents")
+      .values(
+        agentIds.map((id, n) => ({ id, name: `cut-agent-${n}`, status: "OFFLINE" })) as any,
+      )
+      .execute();
+    await testDb.db
+      .insertInto("importer_configs")
+      .values(
+        agentIds.map((agentId, n) => ({
+          id: configIds[n],
+          importerName: "kubernetes",
+          label: `cut-config-${n}`,
+          scope: {},
+          secretRefs: null,
+          schedule: null,
+          enabled: false,
+          agentId,
+          createdBy: null,
+          updatedBy: null,
+          createdAt: now(),
+          updatedAt: now(),
+        })) as any,
+      )
+      .execute();
+    const sunsetId = uuidv7();
+    await testDb.db
+      .insertInto("digital_products")
+      .values({
+        id: sunsetId,
+        name: "Overdue Thing",
+        slug: "overdue-thing",
+        type: "BUSINESS_CAPABILITY",
+        lifecycle: "ACTIVE",
+        sunsetAt: new Date(Date.now() - 86_400_000).toISOString(),
+        description: null,
+        lobOwnerId: null,
+        teamOwnerId: null,
+        createdBy: null,
+        updatedBy: null,
+        createdAt: now(),
+        updatedAt: now(),
+      } as any)
+      .execute();
+    try {
+      const body = await summaryAs("VIEWER");
+      expect(body.attention.map((a: any) => a.label)).toContain("Overdue Thing");
+    } finally {
+      await testDb.db.deleteFrom("digital_products").where("id", "=", sunsetId).execute();
+      await testDb.db.deleteFrom("importer_configs").where("id", "in", configIds).execute();
+      await testDb.db.deleteFrom("import_agents").where("id", "in", agentIds).execute();
+    }
   });
 
   it("returns lastRuns per importer config with run counters", async () => {

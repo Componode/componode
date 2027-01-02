@@ -98,10 +98,12 @@ export function ImporterCard({ importer: i, nonCompliant = false }: { importer: 
             <TimerIcon className="size-4" aria-hidden="true" />
             {i.scheduleLabel}
           </li>
-          <li className="flex items-center gap-2">
-            <KeyRoundIcon className="size-4" aria-hidden="true" />
-            <span className="truncate">{i.credentialLabel}</span>
-          </li>
+          {i.credentialLabel !== null && (
+            <li className="flex items-center gap-2">
+              <KeyRoundIcon className="size-4" aria-hidden="true" />
+              <span className="truncate">{i.credentialLabel}</span>
+            </li>
+          )}
         </ul>
       </CardContent>
       <CardFooter className="mt-auto gap-2">

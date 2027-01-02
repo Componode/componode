@@ -90,10 +90,11 @@ export function runDurationSec(
  */
 export function mapImporterConfig(
   c: ApiImporterConfig,
-  credentials: Pick<Credential, "id" | "label">[],
+  /** `null` = the viewer may not read credentials (no credential line). */
+  credentials: Pick<Credential, "id" | "label">[] | null,
   lastRun?: { status: string | null; completedAt: string | null; assetsProcessed: number } | null,
 ): ImporterConfig {
-  const credential = credentials.find((cr) => c.credentialIds.includes(cr.id));
+  const credential = credentials?.find((cr) => c.credentialIds.includes(cr.id));
   return {
     id: c.id,
     importerName: importerProvider(c.importerName),
@@ -102,7 +103,7 @@ export function mapImporterConfig(
     schedule: c.schedule,
     scheduleLabel: scheduleLabel(c.schedule),
     enabled: c.enabled,
-    credentialLabel: credential?.label ?? "None",
+    credentialLabel: credentials ? (credential?.label ?? "None") : null,
     agent: c.agent ? { id: c.agent.id, name: c.agent.name } : null,
     agentIncompatible: c.agentIncompatible,
     secretRefsDeprecated: c.secretRefsDeprecated,

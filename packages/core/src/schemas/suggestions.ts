@@ -28,13 +28,25 @@ export const listSuggestionsQuerySchema = listParamsBaseSchema
     // `childComponentId` scopes `kind=dependency` rows to one library —
     // per-group expansion fetches stay bounded at any queue depth.
     childComponentId: z.string().uuid().optional(),
+    // Spec 117: scopes the edge queue to one product, before pagination.
+    productId: z.string().uuid().optional(),
     status: z.enum(["PENDING", "DISMISSED", "DECIDED"]).default("PENDING"),
     sort: z
       .enum(["createdAt", "score", "decidedAt", "status"])
       .default("score"),
     order: listOrderSchema.default("desc"),
   })
-  .strict();
+  .strict()
+  .superRefine((q, ctx) => {
+    // The dependency queue is component-level; refuse rather than ignore.
+    if (q.productId && q.kind === "dependency") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["productId"],
+        message: "productId applies to kind=edge only",
+      });
+    }
+  });
 
 export type ListSuggestionsQuery = z.infer<typeof listSuggestionsQuerySchema>;
 

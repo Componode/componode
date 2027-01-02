@@ -1,15 +1,15 @@
 # Current Componode UX and API assessment notes
 
 > **Research tracking**
-> - **Status:** `awaiting-grilling`
-> - **Grilling:** `pending`
-> - **Decisions:** none
+> - **Status:** `reference`
+> - **Grilling:** `not-required`
+> - **Decisions:** [ADR-142](./adrs/ADR-142-dashboard-evidence-and-navigation.md), [ADR-143](./adrs/ADR-143-shared-map-and-potential-exposure.md), [ADR-144](./adrs/ADR-144-health-explanation-and-fleet-monitoring.md)
 > - **Implementation:** none
 > - **Refreshed by:** [UX refresh](./ux_importer_refresh_research.md)
 > - **Superseded by:** none
-> - **Next action:** `grill`
+> - **Next action:** `none`
 > - **Last reviewed:** 2027-01-02
-> - **Resolution:** Current-application evidence for the UX evolution program; the 2027-01-02 refresh found the assessed runtime surfaces unchanged.
+> - **Resolution:** Evidence for the [UX evolution assessment](./ux_frontend_evolution_research.md), which was grilled 2027-01-02 and carries the lifecycle.
 
 **Purpose:** Evidence supporting a comparison with the v0 design repository and a subsequent UX plan. **Scope:** source-based assessment of the checked-out application; documentation only. **Baseline:** `0fd5a12cb6b269becac021dac56026ded8e56798`, inspected 2027-01-01. **Status:** informative research, not an ADR, specification, implementation task list, or measured performance report.
 

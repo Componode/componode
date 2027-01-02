@@ -225,3 +225,8 @@ execution, and the 30-day observation policy remain in force.
 **Amended by ADR-126**: ImporterConfig owns managed check definitions,
 URL Check records/history and the independent scheduler remain, and check
 outcomes update monitored ComponentInstance status.
+
+---
+
+**Amended by ADR-144**: `GET /api/v1/url-checks` lists checks across Components.
+See [ADR-144](./ADR-144-health-explanation-and-fleet-monitoring.md).

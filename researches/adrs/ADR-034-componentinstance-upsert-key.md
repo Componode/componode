@@ -26,3 +26,9 @@ effective value is `override ?? reported` computed at serialization. The
 importer contract is untouched — overrides are backend/domain data, not
 `DiscoveredAsset` fields. `environment: null` on the PATCH clears the
 override so the instance follows the latest reported value again.
+
+---
+
+**Amended by ADR-144**: the effective environment (`override ?? reported`) also
+applies to derived reads such as Product health, not only to serialization.
+See [ADR-144](./ADR-144-health-explanation-and-fleet-monitoring.md).

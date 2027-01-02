@@ -130,7 +130,8 @@ export interface ImporterConfig {
   schedule: string | null;
   scheduleLabel: string;
   enabled: boolean;
-  credentialLabel: string;
+  /** `null` when the viewer may not read credentials. */
+  credentialLabel: string | null;
   /** Bound execution agent; null = in-process on the hub. */
   agent?: { id: string; name: string } | null;
   /** Bound agent is revoked or its policy no longer covers this importer. */

@@ -16,9 +16,10 @@ export type CredentialFilterKey = (typeof CREDENTIAL_FILTER_KEYS)[number];
  * settings) — spec 068 exempt surfaces. Pages through GET /credentials at
  * pageSize=100 and re-wraps rows in `{credentials}`.
  */
-export function useCredentials() {
+export function useCredentials({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["credentials", "all"],
+    enabled,
     queryFn: () =>
       fetchAllPages<CredentialListItem>((page) =>
         api<CredentialListResponse>(`/credentials${allPagesQueryString(page)}`),

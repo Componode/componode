@@ -1,15 +1,15 @@
 # UX and frontend evolution assessment
 
 > **Research tracking**
-> - **Status:** `awaiting-grilling`
-> - **Grilling:** `pending`
-> - **Decisions:** none
+> - **Status:** `awaiting-spec`
+> - **Grilling:** `complete`
+> - **Decisions:** [ADR-142](./adrs/ADR-142-dashboard-evidence-and-navigation.md), [ADR-143](./adrs/ADR-143-shared-map-and-potential-exposure.md), [ADR-144](./adrs/ADR-144-health-explanation-and-fleet-monitoring.md)
 > - **Implementation:** none
 > - **Refreshed by:** [UX refresh](./ux_importer_refresh_research.md)
 > - **Superseded by:** none
-> - **Next action:** `grill`
+> - **Next action:** `create-spec`
 > - **Last reviewed:** 2027-01-02
-> - **Resolution:** Main UX evolution plan remains proposed, not grilled or ratified; the refresh is the current handoff.
+> - **Resolution:** Grilled 2027-01-02; outcome in section 14 and ADR-142 to 144. Import preview, endpoint probe, partial run outcomes and graph editing are deferred.
 
 **Purpose:** Compare the current Componode UX with the latest available Componode v0 prototype, and prepare detailed design guidance for a subsequent grilling, ADR, and specification process.
 
@@ -448,3 +448,26 @@ Findings are reproducible against the pinned sources and local file links. Runti
 Documentation impact: research files only; no application, schema, API contract, generated region, sidebar, roadmap, or ratified ADR was changed. No generated-region regeneration is applicable.
 
 Validation on 2027-01-01: the normal `pnpm --filter @componode/backend docs:oracle:check` and `docs:sidebar:check` commands could not launch because this worktree has no installed dependencies (`tsx` missing). Running the unchanged sidebar checker directly with Node 24 succeeded. The docs oracle remains unverified because it requires the workspace packages/importer manifests. Local research-link and whitespace checks were performed separately; no runtime tests were run for this documentation-only assessment.
+
+## 14. Grilling outcome (2027-01-02)
+
+Sections 1 to 13 are the proposal as researched. Where they differ from the ADRs, the ADRs win.
+
+| Agenda item | Outcome |
+| --- | --- |
+| D1, D2, D3, D5, D6, D7, D8, D12 | [ADR-142](./adrs/ADR-142-dashboard-evidence-and-navigation.md) |
+| D4 | "Catalog coverage" keeps its meaning; Source freshness and Monitored share are separate terms in [CONTEXT.md](../CONTEXT.md). External discovery coverage is not shown |
+| D9 | [ADR-144](./adrs/ADR-144-health-explanation-and-fleet-monitoring.md) |
+| D10 | [ADR-143](./adrs/ADR-143-shared-map-and-potential-exposure.md): goes beyond direct products and follows Component dependencies |
+| D11 | Existing reads are extended; new reads are limited to attention, the map, the health explanation and the URL Check list |
+| D13 | Deferred: import preview, endpoint probe and partial run outcomes need their own research |
+
+Defects confirmed in source during grilling, not reproduced at runtime:
+
+1. The Importers page loads ADMIN-only credentials for every role and shows an error page when that read fails.
+2. The dashboard requests the ADMIN-only activity feed for every role and shows a refusal as no activity.
+3. `GET /dashboard/summary` returns credential labels and Import Agent names to every role.
+4. Product detail filters the first 100 global suggestions in the browser, so later ones are missed.
+5. Product health reads the reported `environment` and ignores the human override (ADR-034 Amendment 1).
+
+Items 3 and 5 were not in the original assessment. All five belong to the first bugfix spec. The spec order is in the [roadmap](../docs/roadmap.md).

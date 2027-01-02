@@ -13,7 +13,6 @@ import { useDashboardSummary } from "@/api/hooks/dashboard";
 import { importerProvider, mapImporterConfig } from "@/api/mappers/operations";
 import { ImporterCard } from "@/ux/components/importers/importer-card";
 import { useImporterPolicy } from "@/api/hooks/settings";
-import { canAccess } from "@/ux/lib/nav";
 import { isNonCompliantOpenshift } from "@/ux/lib/importer-policy";
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header";
 import { ListPagination } from "@/ux/components/patterns/list-pagination";
@@ -63,15 +62,16 @@ export function UxImportersPage() {
   const [query, setQuery] = useListSearch(list);
   const configs = useImporterConfigs(importerConfigsListParams(list));
   const session = useSession();
+  const isAdmin = session.data?.role === "ADMIN";
   // Spec 105: the policy read is admin-only; other roles skip it (no 403 toast).
-  const policy = useImporterPolicy(canAccess(session.data?.role ?? "VIEWER", "ADMIN"));
+  const policy = useImporterPolicy(isAdmin);
   const requireOpenshiftTarget = policy.data?.policy.requireOpenshiftTarget ?? false;
   useClampPage(list, configs.data?.pagination);
-  const credentials = useCredentials();
   const summary = useDashboardSummary();
-  const isAdmin = session.data?.role === "ADMIN";
+  // Credential labels are ADMIN-only data; other roles never ask (spec 117).
+  const credentials = useCredentials({ enabled: isAdmin });
 
-  if (configs.isPending || credentials.isPending) {
+  if (configs.isPending || (isAdmin && credentials.isPending)) {
     return (
       <PageContainer>
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -82,18 +82,22 @@ export function UxImportersPage() {
       </PageContainer>
     );
   }
-  const err = configs.error ?? credentials.error;
+  const err = configs.error ?? (isAdmin ? credentials.error : null);
   if (err) {
     return (
       <PageContainer>
-        <ErrorState description={errorMessage(err)} onRetry={() => void configs.refetch()} />
+        <ErrorState description={errorMessage(err)} onRetry={() => {
+            void configs.refetch();
+            if (isAdmin) void credentials.refetch();
+          }}
+        />
       </PageContainer>
     );
   }
 
   const lastRunByConfig = new Map((summary.data?.lastRuns ?? []).map((r) => [r.configId, r]));
   const items = (configs.data?.data ?? []).map((c) =>
-    mapImporterConfig(c, credentials.data?.credentials ?? [], lastRunByConfig.get(c.id)),
+    mapImporterConfig(c, isAdmin ? (credentials.data?.credentials ?? []) : null, lastRunByConfig.get(c.id)),
   );
   const pagination = configs.data?.pagination;
   const unfiltered =
