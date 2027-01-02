@@ -93,7 +93,7 @@
 - [X] T016 Audit the final diff for documentation impact per `AGENTS.md`; update docs only if the backend behavior change creates user-facing documentation drift
 - [X] T017 Update `docs/roadmap.md` to move `115-bugfix-import-phase-crash` into the correct lifecycle section while preserving every numbered spec entry
 - [X] T018 Flip `specs/115-bugfix-import-phase-crash/spec.md` `Status` from `Draft` to `Shipped` only in the final ship commit after implementation and review are complete
-- [ ] T019 Run the documentation impact gate again after the latest branch update/conflict resolution, then commit with a message written to a temporary file and open the PR with `gh pr create --body-file`
+- [X] T019 Run the documentation impact gate again after the latest branch update/conflict resolution, then commit with a message written to a temporary file and open the PR with `gh pr create --body-file`
 
 ---
 
