@@ -15,6 +15,32 @@ Drive the feature or bugfix described in $ARGUMENTS end-to-end through the
 spec-kit pipeline. Report a one-line status after each stage. One spec per
 run.
 
+## Host profiles
+
+Load the profile for the host you run on; it assigns each stage below an
+owner (parent or subagent) and a model:
+
+- Devin → `PROFILES/devin.md`
+- Claude Code → `PROFILES/claude.md`
+- Codex → `PROFILES/codex.md`
+
+No matching profile → run every stage in the parent session.
+
+## Delegation contract
+
+Applies whenever a profile delegates a stage:
+
+- **Brief** (parent → subagent): feature directory, `tasks.md` path, stage,
+  and the task IDs to execute.
+- **Result** (subagent → parent): tasks done, tasks blocked, files touched;
+  Stage 8 adds the checks run (pass/fail) and the PR URL.
+- Stage 8 runs in the foreground where the host distinguishes it (approvals
+  for push and PR creation); the parent reports a PR URL only after seeing
+  it in the result.
+- A blocked task or failed gate → STOP and surface it; never force past it.
+- The parent alone owns the cumulative 8-round counters and the `## Phase N:
+  Review` injection into `tasks.md`.
+
 ## Stage 1 — Specify
 
 Invoke /speckit-specify $ARGUMENTS.

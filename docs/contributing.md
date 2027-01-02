@@ -108,6 +108,12 @@ The binding rules live in
 is the full rulebook the AI agents follow — worth a read, since the same
 rules apply to human PRs.
 
+`speckit-auto` adapts to the host agent (Devin, Claude Code, Codex) through
+short profiles under `.agents/skills/speckit-auto/PROFILES/` and subagent
+definitions in `.devin/agents/`, `.claude/agents/` and `.codex/agents/`. The
+`.agents/skills/speckit-auto/` and `.claude/skills/speckit-auto/` copies must
+stay identical; edit one and mirror the other.
+
 ## Notes for contributors
 
 - Importer packages depend only on `packages/core` — never on backend or
