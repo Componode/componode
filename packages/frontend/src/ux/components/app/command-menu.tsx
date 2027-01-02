@@ -138,10 +138,12 @@ function CommandMenu({ open, setOpen }: { open: boolean; setOpen: (v: boolean) =
               Create product
               <CommandShortcut>C P</CommandShortcut>
             </CommandItem>
-            <CommandItem onSelect={() => go("/importers/new")}>
-              <PlusIcon />
-              Add importer
-            </CommandItem>
+            {canAccess(user.role, "ADMIN") && (
+              <CommandItem onSelect={() => go("/importers/new")}>
+                <PlusIcon />
+                Add importer
+              </CommandItem>
+            )}
           </CommandGroup>
         )}
         {!showResults && (

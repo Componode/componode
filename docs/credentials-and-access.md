@@ -15,9 +15,13 @@ enforced by the API — UI hiding is advisory only:
 
 | Role | Can do |
 |---|---|
-| `VIEWER` | Read the catalog, dashboard, sources, and suggestions. Default for self-registered users. |
-| `EDITOR` | Everything a viewer can, plus curate: create/edit products, wire edges, decide suggestions, manage org entities, trigger imports. |
+| `VIEWER` | Read the catalog, dashboard, importers and their runs, sources, and suggestions. Default for self-registered users. |
+| `EDITOR` | Everything a viewer can, plus curate: create/edit products, wire edges, decide suggestions, manage org entities, trigger and cancel import runs. |
 | `ADMIN` | Everything an editor can, plus: users and roles, credentials, Import Agents, audit feed, workspace/auth/session settings, source retire/reactivate. |
+
+Importer configuration is ADMIN-only. Credential names, Import Agent names and
+the detailed text of a failed import run (which can quote both) are returned to
+ADMIN only; other roles get a general reason derived from the error type.
 
 ![The Users page: people records with role and activation state](./assets/users.png)
 

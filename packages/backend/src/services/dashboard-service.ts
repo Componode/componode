@@ -15,6 +15,7 @@ import {
   getCatalogCoverage,
   coveragePopulationPredicate,
 } from "./catalog-coverage-service.js";
+import { failureReason } from "./role-redaction.js";
 import { lastDisconnectReasons } from "./agent-service.js";
 
 const ATTENTION_LIMIT = 20;
@@ -313,8 +314,10 @@ export async function getDashboardSummary({
     ...failedRuns.map((r) => ({
       kind: "FAILED_RUN" as const,
       label: `${r.importerName} / ${r.configLabel}`,
-      detail:
-        [r.errorType, r.errorMessage].filter(Boolean).join(": ") || null,
+      // ADR-142 Amendment 1: failure text can quote admin-only names.
+      detail: includeAdminItems
+        ? [r.errorType, r.errorMessage].filter(Boolean).join(": ") || null
+        : failureReason(r.errorType),
       href: `/importers/${r.configId}/runs/${r.runId}`,
       at: (r.completedAt ?? r.createdAt).toString(),
     })),

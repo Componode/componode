@@ -16,6 +16,10 @@ vi.mock("@/api/hooks/importers", () => ({
   useUpdateImporterConfig: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
 }));
 
+vi.mock("@/api/hooks/auth", () => ({
+  useSession: () => ({ data: { role: "ADMIN" } }),
+}));
+
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const importer = {

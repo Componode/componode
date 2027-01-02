@@ -3,6 +3,7 @@ import { z } from "zod";
 import { importerSourceListQuerySchema } from "@componode/core";
 import type { AuthenticatedRequest } from "../plugins/session.js";
 import { requireRole } from "../plugins/rbac.js";
+import { isAdmin, redactRun } from "../services/role-redaction.js";
 import {
   listSources,
   getSource,
@@ -62,7 +63,8 @@ export async function importerSourceRoutes(
       return reply.status(404).send({ code: "SOURCE_NOT_FOUND", message: "Importer source not found" });
     }
     const runs = await listSourceRuns(id);
-    return reply.status(200).send({ runs });
+    // ADR-142 Amendment 1: run failure text is ADMIN-only data.
+    return reply.status(200).send({ runs: isAdmin(req) ? runs : runs.map(redactRun) });
   });
 
   app.get("/importer-sources/:id/memberships", {

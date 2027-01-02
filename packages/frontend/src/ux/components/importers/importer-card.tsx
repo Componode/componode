@@ -2,6 +2,8 @@
 import { KeyRoundIcon, PlayIcon, TimerIcon } from "lucide-react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
+import { useSession } from "@/api/hooks/auth"
+import { canAccess } from "@/ux/lib/nav"
 import { RelativeTime } from "@/ux/components/patterns/primitives"
 import { ProviderMark } from "@/ux/components/patterns/provider-mark"
 import { RunStatusBadge, StatusBadge } from "@/ux/components/patterns/status-badge"
@@ -39,6 +41,7 @@ export function ImporterCard({ importer: i, nonCompliant = false }: { importer: 
   const update = useUpdateImporterConfig()
   const aggregates = useRunAggregates(i.id)
   const enabled = i.enabled
+  const role = useSession().data?.role ?? "VIEWER"
   return (
     <Card className={cn("h-full", !enabled && "opacity-70")}>
       <CardHeader>
@@ -60,20 +63,24 @@ export function ImporterCard({ importer: i, nonCompliant = false }: { importer: 
           </div>
         </div>
         <CardAction>
-          <Switch
-            checked={enabled}
-            disabled={update.isPending}
-            onCheckedChange={(v) =>
-              update.mutate(
-                { id: i.id, enabled: v },
-                {
-                  onSuccess: () => toast.success(v ? `${i.label} enabled` : `${i.label} paused`),
-                  onError: (e) => toast.error(e.message),
-                },
-              )
-            }
-            aria-label={enabled ? "Pause importer" : "Enable importer"}
-          />
+          {canAccess(role, "ADMIN") ? (
+            <Switch
+              checked={enabled}
+              disabled={update.isPending}
+              onCheckedChange={(v) =>
+                update.mutate(
+                  { id: i.id, enabled: v },
+                  {
+                    onSuccess: () => toast.success(v ? `${i.label} enabled` : `${i.label} paused`),
+                    onError: (e) => toast.error(e.message),
+                  },
+                )
+              }
+              aria-label={enabled ? "Pause importer" : "Enable importer"}
+            />
+          ) : (
+            !enabled && <StatusBadge tone="neutral" label="Paused" />
+          )}
         </CardAction>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -110,20 +117,22 @@ export function ImporterCard({ importer: i, nonCompliant = false }: { importer: 
         <Button variant="outline" size="sm" className="flex-1" asChild>
           <Link to={ux(`/importers/${i.id}`)}>View runs</Link>
         </Button>
-        <Button
-          size="sm"
-          className="flex-1"
-          disabled={!enabled || trigger.isPending}
-          onClick={() =>
-            trigger.mutate(i.id, {
-              onSuccess: () => toast.success(`Run queued for ${i.label}`),
-              onError: (e) => toast.error(e.message),
-            })
-          }
-        >
-          <PlayIcon data-icon="inline-start" />
-          Run now
-        </Button>
+        {canAccess(role, "EDITOR") && (
+          <Button
+            size="sm"
+            className="flex-1"
+            disabled={!enabled || trigger.isPending}
+            onClick={() =>
+              trigger.mutate(i.id, {
+                onSuccess: () => toast.success(`Run queued for ${i.label}`),
+                onError: (e) => toast.error(e.message),
+              })
+            }
+          >
+            <PlayIcon data-icon="inline-start" />
+            Run now
+          </Button>
+        )}
       </CardFooter>
     </Card>
   )

@@ -2,6 +2,8 @@
 import { CircleAlertIcon, PlayIcon, Settings2Icon } from "lucide-react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
+import { useSession } from "@/api/hooks/auth"
+import { canAccess } from "@/ux/lib/nav"
 import type { PaginationMeta } from "@/api/types"
 import type { ImporterRunsFilterKey, ImporterRunsSortKey } from "@/api/hooks/importers"
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header"
@@ -27,7 +29,7 @@ import type { CollectionScope } from "@componode/core"
 
 /** Read-only profile listing for Web/API collection importers (spec 058):
  *  the config's declared profiles, their instances, and managed checks. */
-function ProfilesCard({ scope }: { scope: unknown }) {
+function ProfilesCard({ scope, canEdit }: { scope: unknown; canEdit: boolean }) {
   const s = scope as CollectionScope | null
   if (!s || !Array.isArray(s.components)) return null
   return (
@@ -36,7 +38,7 @@ function ProfilesCard({ scope }: { scope: unknown }) {
         <CardTitle>Component profiles</CardTitle>
         <CardDescription>
           Declared on this configuration — Components, instances, and managed
-          URL checks materialize on each run. Edit via Configure.
+          URL checks materialize on each run.{canEdit && " Edit via Configure."}
         </CardDescription>
       </CardHeader>
       <Table>
@@ -96,6 +98,9 @@ export function ImporterDetail({
 }) {
   const trigger = useTriggerImportRun()
   const convert = useConvertSecrets()
+  const role = useSession().data?.role ?? "VIEWER"
+  const canManage = canAccess(role, "ADMIN")
+  const canRun = canAccess(role, "EDITOR")
   // `runs` is only the current server page — under a non-default sort,
   // filter, or page its first row is NOT necessarily the latest run, so
   // the alert reads the dedicated latest-run fetch instead.
@@ -117,24 +122,28 @@ export function ImporterDetail({
         meta={nonCompliant ? <StatusBadge tone="warning" label={NON_COMPLIANT_LABEL} /> : undefined}
         actions={
           <>
-            <Button variant="outline" asChild>
-              <Link to={ux(`/importers/${i.id}/edit`)}>
-                <Settings2Icon data-icon="inline-start" />
-                Configure
-              </Link>
-            </Button>
-            <Button
-              disabled={!i.enabled || trigger.isPending}
-              onClick={() =>
-                trigger.mutate(i.id, {
-                  onSuccess: () => toast.success("Run queued"),
-                  onError: (e) => toast.error(e.message),
-                })
-              }
-            >
-              <PlayIcon data-icon="inline-start" />
-              Run now
-            </Button>
+            {canManage && (
+              <Button variant="outline" asChild>
+                <Link to={ux(`/importers/${i.id}/edit`)}>
+                  <Settings2Icon data-icon="inline-start" />
+                  Configure
+                </Link>
+              </Button>
+            )}
+            {canRun && (
+              <Button
+                disabled={!i.enabled || trigger.isPending}
+                onClick={() =>
+                  trigger.mutate(i.id, {
+                    onSuccess: () => toast.success("Run queued"),
+                    onError: (e) => toast.error(e.message),
+                  })
+                }
+              >
+                <PlayIcon data-icon="inline-start" />
+                Run now
+              </Button>
+            )}
           </>
         }
       />
@@ -154,19 +163,21 @@ export function ImporterDetail({
           <AlertTitle>Legacy secret references</AlertTitle>
           <AlertDescription className="flex items-center justify-between gap-4">
             <span>This config still uses env/file secret references.</span>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={convert.isPending}
-              onClick={() =>
-                convert.mutate(i.id, {
-                  onSuccess: (r) => toast.success(`Secrets converted — linked credential “${r.credential.label}”`),
-                  onError: (e) => toast.error(e.message),
-                })
-              }
-            >
-              Convert secrets
-            </Button>
+            {canManage && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={convert.isPending}
+                onClick={() =>
+                  convert.mutate(i.id, {
+                    onSuccess: (r) => toast.success(`Secrets converted — linked credential “${r.credential.label}”`),
+                    onError: (e) => toast.error(e.message),
+                  })
+                }
+              >
+                Convert secrets
+              </Button>
+            )}
           </AlertDescription>
         </Alert>
       )}
@@ -175,7 +186,10 @@ export function ImporterDetail({
           <CircleAlertIcon />
           <AlertTitle>The last run failed</AlertTitle>
           <AlertDescription>
-            {lastError ?? "Unknown error"}. Rotate the credential “{i.credentialLabel}” and run again.
+            {lastError ?? "Unknown error"}.{" "}
+            {i.credentialLabel !== null
+              ? `Rotate the credential “${i.credentialLabel}” and run again.`
+              : "Ask an administrator to check this importer."}
           </AlertDescription>
         </Alert>
       )}
@@ -273,7 +287,9 @@ export function ImporterDetail({
                 { label: "Provider", value: PROVIDER_META[i.importerName].label },
                 { label: "Schedule", value: i.scheduleLabel },
                 { label: "Cron", value: <code className="font-mono text-xs">{i.schedule ?? "Manual only"}</code> },
-                { label: "Credential", value: i.credentialLabel },
+                ...(i.credentialLabel !== null
+                  ? [{ label: "Credential", value: i.credentialLabel }]
+                  : []),
                 { label: "Status", value: i.enabled ? "Enabled" : "Paused" },
                 {
                   label: "Executor",
@@ -286,6 +302,9 @@ export function ImporterDetail({
                         <StatusBadge tone="warning" label="Cannot serve this importer" />
                       )}
                     </span>
+                  ) : i.agentId ? (
+                    // The agent record is ADMIN-only; the binding is not.
+                    "Import agent"
                   ) : (
                     "Hub (in-process)"
                   ),
@@ -296,7 +315,7 @@ export function ImporterDetail({
         </Card>
       </div>
       {(i.importerName === "WEB_URL" || i.importerName === "API_URL") && (
-        <ProfilesCard scope={i.scope} />
+        <ProfilesCard scope={i.scope} canEdit={canManage} />
       )}
     </PageContainer>
   )

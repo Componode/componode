@@ -934,6 +934,11 @@ file tracks shipped and upcoming work — update it when a spec completes.
   implementation, review and ship stages to its own worker or reviewer on its
   own model while the neutral pipeline stays the single source of truth.
 
+- `118-bugfix-role-gaps` — VIEWER and EDITOR get a general reason instead
+  of run failure text and no Import Agent names (ADR-142 Amendment 1); importer
+  screens send credential reads only for ADMIN and offer only permitted
+  actions.
+
 ## Next — post-v1.1
 
 The shipped list above is the canonical inventory. The next initiative comes

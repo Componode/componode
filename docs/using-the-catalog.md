@@ -200,8 +200,11 @@ one.
 
 **Importers** (`/importers`) — one config per source you want to pull from:
 importer type + credential + scope fields. Runs execute in the background
-with phases, errors, and a result summary. Every role can browse the list;
-credential names are shown to ADMIN only. See the
+with phases, errors, and a result summary. Every role can browse importers and
+their runs. EDITOR and ADMIN can start and cancel runs; only ADMIN can add,
+configure, enable or pause an importer. Credential names, Import Agent names and
+the detailed text of a failed run are shown to ADMIN only — other roles see a
+general reason such as "Credential problem". See the
 [importers overview](./importers/) for what each one discovers.
 
 ![Importer configs with run history sparklines, schedules, and Run now actions](./assets/importers.png)

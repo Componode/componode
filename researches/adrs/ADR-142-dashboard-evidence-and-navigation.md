@@ -92,3 +92,33 @@ broken and an hourly one from looking fine after a day of silence.
 - **Lead with curation or personal ownership** — rejected as the default; gaps
   stay second, and ownership needs a user-to-team link that does not exist.
 - **Numeric budgets now** — rejected: none has been measured.
+
+## Amendment 1 — run failure text and agent names on other reads (2027-01-02, spec 118)
+
+**Context**: decision 5 keeps credential labels and Import Agent names out of
+the attention list for non-ADMIN roles. Run failure text quotes both, and
+agent names were joined into other reads for every role.
+
+**Decision**: the server decides from the caller's role on every read that
+carries either. For non-ADMIN callers:
+
+- Run and run-error text is a fixed reason derived only from `errorType`;
+  unknown or missing types read "Import failed". Stack text is `null`.
+  `errorType` is still returned. This covers the dashboard `FAILED_RUN`
+  detail, importer run list, detail, errors and changes, and Source runs.
+- Agent records and names are omitted: `agent` on ImporterConfig reads and
+  `agentName` on run, monitoring setup and URL Check reads. `agentId` and
+  `agentIncompatible` stay. The revoked-agent error on the monitoring setup
+  write does not name the agent.
+- Entity history of `import_agent` and `credential` records needs the same
+  permission as reading the record (403 otherwise), because its entries quote
+  names and labels.
+
+Free text is never searched for names. Stored rows, audit records and ADMIN
+responses are unchanged.
+
+**Rationale**: a name can be quoted anywhere in free text, so replacing names
+cannot be complete. A reason chosen from the error type cannot leak one.
+
+**Rejected**: string replacement inside messages (incomplete); withholding the
+run reads from non-ADMIN roles (they need run status and counts).

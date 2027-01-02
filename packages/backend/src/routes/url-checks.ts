@@ -8,6 +8,7 @@ import {
 import type { AuthenticatedRequest } from "../plugins/session.js";
 import { requireRole, hasPermission } from "../plugins/rbac.js";
 import { toActor } from "../services/actor.js";
+import { isAdmin } from "../services/role-redaction.js";
 import { sendServiceError, validationFailed } from "./route-helpers.js";
 import { getSetup, upsertSetup } from "../services/monitoring-setup-service.js";
 import {
@@ -27,6 +28,9 @@ const forbidden = (reply: FastifyReply) =>
   reply.status(403).send({ code: "AUTH_FORBIDDEN", message: "Forbidden" });
 const can = (req: AuthenticatedRequest, permission: string) =>
   hasPermission(req.user?.role ?? "VIEWER", permission);
+// ADR-142 Amendment 1: agent names are ADMIN-only data.
+const forRole = <T extends { agentName?: string | null }>(req: FastifyRequest, body: T): T =>
+  isAdmin(req) ? body : { ...body, agentName: null };
 
 export async function urlCheckRoutes(app: FastifyInstance): Promise<void> {
   app.get(
@@ -42,7 +46,7 @@ export async function urlCheckRoutes(app: FastifyInstance): Promise<void> {
           message: "Monitoring setup not found",
         });
       }
-      return reply.status(200).send({ setup });
+      return reply.status(200).send({ setup: forRole(req, setup) });
     },
   );
 
@@ -74,8 +78,9 @@ export async function urlCheckRoutes(app: FastifyInstance): Promise<void> {
           params.data.componentId,
           parsed.data,
           toActor(req),
+          { nameAgent: isAdmin(req) },
         );
-        return reply.status(200).send({ setup });
+        return reply.status(200).send({ setup: forRole(req, setup) });
       } catch (err) {
         return sendServiceError(reply, err);
       }
@@ -90,7 +95,10 @@ export async function urlCheckRoutes(app: FastifyInstance): Promise<void> {
       if (!params.success) return validationFailed(reply, params.error.issues);
       try {
         const result = await listChecks(params.data.componentId);
-        return reply.status(200).send(result);
+        return reply.status(200).send({
+          ...result,
+          setup: result.setup && forRole(req, result.setup),
+        });
       } catch (err) {
         return sendServiceError(reply, err);
       }
@@ -122,7 +130,7 @@ export async function urlCheckRoutes(app: FastifyInstance): Promise<void> {
       if (!params.success) return validationFailed(reply, params.error.issues);
       try {
         const check = await getCheckDetail(params.data.id);
-        return reply.status(200).send({ check });
+        return reply.status(200).send({ check: forRole(req, check) });
       } catch (err) {
         return sendServiceError(reply, err);
       }
@@ -158,7 +166,7 @@ export async function urlCheckRoutes(app: FastifyInstance): Promise<void> {
           params.data.id,
           query.data.window as "24h" | "7d" | "30d",
         );
-        return reply.status(200).send(metrics);
+        return reply.status(200).send(forRole(req, metrics));
       } catch (err) {
         return sendServiceError(reply, err);
       }

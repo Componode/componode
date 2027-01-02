@@ -34,8 +34,9 @@ const RUNS_FILTERS: { [K in ImporterRunsFilterKey]: ListFilterConfig } = {
 
 export function UxImporterDetailPage() {
   const session = useSession();
+  const isAdmin = canAccess(session.data?.role ?? "VIEWER", "ADMIN");
   // Spec 105: the policy read is admin-only; other roles skip it (no 403 toast).
-  const policy = useImporterPolicy(canAccess(session.data?.role ?? "VIEWER", "ADMIN"));
+  const policy = useImporterPolicy(isAdmin);
   const { id } = useParams<{ id: string }>();
   const config = useImporterConfig(id ?? null);
   // Server-paginated run history — state lives in the URL (spec 068).
@@ -56,8 +57,10 @@ export function UxImporterDetailPage() {
     sort: "createdAt",
     order: "desc",
   });
-  const credentials = useCredentials();
-  const users = useUsers();
+  // Credential labels are ADMIN-only data; other roles never ask (spec 118).
+  const credentials = useCredentials({ enabled: isAdmin });
+  // The user list is ADMIN-only too; it only names who triggered a run.
+  const users = useUsers({ enabled: isAdmin });
   useLeafCrumb(config.data?.config?.label ?? null);
 
   if (config.isPending || runs.isPending) {
@@ -70,7 +73,7 @@ export function UxImporterDetailPage() {
     );
   }
 
-  const err = config.error ?? runs.error ?? latestRun.error ?? credentials.error;
+  const err = config.error ?? runs.error ?? latestRun.error ?? (isAdmin ? credentials.error : null);
   if (err || !config.data) {
     if (err && isForbidden(err)) {
       return (
@@ -101,7 +104,10 @@ export function UxImporterDetailPage() {
   const userNames = new Map(
     (users.data?.users ?? []).map((u) => [u.id, u.displayName ?? u.username]),
   );
-  const detailImporter = mapImporterConfig(config.data.config, credentials.data?.credentials ?? []);
+  const detailImporter = mapImporterConfig(
+    config.data.config,
+    isAdmin ? (credentials.data?.credentials ?? []) : null,
+  );
   return (
     <ImporterDetail
       importer={detailImporter}

@@ -104,6 +104,7 @@ export function mapImporterConfig(
     scheduleLabel: scheduleLabel(c.schedule),
     enabled: c.enabled,
     credentialLabel: credentials ? (credential?.label ?? "None") : null,
+    agentId: c.agentId,
     agent: c.agent ? { id: c.agent.id, name: c.agent.name } : null,
     agentIncompatible: c.agentIncompatible,
     secretRefsDeprecated: c.secretRefsDeprecated,

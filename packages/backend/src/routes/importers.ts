@@ -10,6 +10,7 @@ import {
 } from "@componode/core";
 import type { AuthenticatedRequest } from "../plugins/session.js";
 import { requireRole } from "../plugins/rbac.js";
+import { isAdmin, redactRun, redactRunError } from "../services/role-redaction.js";
 import { getManifests, getManifest } from "../services/importer-registry.js";
 import {
   listImporterConfigs,
@@ -71,7 +72,9 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
       return validationFailed(reply, parsed.error.issues);
     }
     const result = await listImporterConfigs(parsed.data);
-    return reply.status(200).send(result);
+    return reply.status(200).send(
+      isAdmin(req) ? result : { ...result, data: result.data.map((c) => ({ ...c, agent: null })) },
+    );
   });
 
   app.get("/importer-configs/:id", {
@@ -82,7 +85,7 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
     if (!config) {
       return reply.status(404).send({ code: "NOT_FOUND", message: "Importer config not found" });
     }
-    return reply.status(200).send({ config });
+    return reply.status(200).send({ config: isAdmin(req) ? config : { ...config, agent: null } });
   });
 
   app.post("/importer-configs", {
@@ -175,7 +178,9 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
       return validationFailed(reply, parsed.error.issues);
     }
     const result = await listRunsForConfig(id, parsed.data);
-    return reply.status(200).send(result);
+    return reply.status(200).send(
+      isAdmin(req) ? result : { ...result, data: result.data.map(redactRun) },
+    );
   });
 
   app.get("/importer-configs/:configId/runs/:runId", {
@@ -186,7 +191,7 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
     if (!run) {
       return reply.status(404).send({ code: "NOT_FOUND", message: "Run not found" });
     }
-    return reply.status(200).send({ run });
+    return reply.status(200).send({ run: isAdmin(req) ? run : redactRun(run) });
   });
 
   app.get("/importer-configs/:configId/runs/:runId/errors", {
@@ -198,7 +203,9 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
       return validationFailed(reply, parsed.error.issues);
     }
     const result = await listRunErrors(runId, parsed.data);
-    return reply.status(200).send(result);
+    return reply.status(200).send(
+      isAdmin(req) ? result : { ...result, data: result.data.map(redactRunError) },
+    );
   });
 
   app.get("/importer-configs/:configId/runs/:runId/changes", {
@@ -214,7 +221,9 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
       return reply.status(404).send({ code: "NOT_FOUND", message: "Run not found" });
     }
     const result = await getRunChanges(runId, parsed.data);
-    return reply.status(200).send(result);
+    return reply.status(200).send(
+      isAdmin(req) ? result : { ...result, errors: result.errors.map(redactRunError) },
+    );
   });
 
   app.post("/importer-configs/:configId/runs/:runId/cancel", {
