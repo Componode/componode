@@ -68,3 +68,9 @@ making the canvas itself an authoring surface.
 
 **Amended by ADR-127**: the Product Map is relocated to Dependencies and its
 relation coverage and allowed read-only interactions are refined in Amendment 1.
+
+---
+
+**Amended by ADR-143**: the canvas also covers Components and expands to three
+hops. It stays read-only, without pan, zoom, drag or edge authoring.
+See [ADR-143](./ADR-143-shared-map-and-potential-exposure.md).

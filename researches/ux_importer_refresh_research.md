@@ -2,14 +2,14 @@
 
 > **Research tracking**
 > - **Status:** `awaiting-grilling`
-> - **Grilling:** `pending`
-> - **Decisions:** none
+> - **Grilling:** `partial`
+> - **Decisions:** [ADR-142](./adrs/ADR-142-dashboard-evidence-and-navigation.md), [ADR-143](./adrs/ADR-143-shared-map-and-potential-exposure.md), [ADR-144](./adrs/ADR-144-health-explanation-and-fleet-monitoring.md), [ADR-145](./adrs/ADR-145-imported-tags-for-product-suggestions.md)
 > - **Implementation:** none
 > - **Refreshed by:** none
 > - **Superseded by:** none
 > - **Next action:** `grill`
 > - **Last reviewed:** 2027-01-02
-> - **Resolution:** Current UX/importer refresh and integration handoff remains proposed, not grilled or ratified.
+> - **Resolution:** UX and shared-tag questions were settled 2027-01-02; the n8n and Proxmox identity, publication, completeness and health questions still need grilling.
 
 **Purpose:** Refresh the UX assessment against latest `main`, and integrate the new Proxmox VE, n8n, and shared-tag research into a coherent visual mapping, dashboard, and importer experience.
 

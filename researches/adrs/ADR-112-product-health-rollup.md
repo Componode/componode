@@ -69,3 +69,15 @@ status consumed by this unchanged derived Product health rollup.
 ---
 
 **Amended by ADR-137**: certificate Components are health-neutral and the dashboard attention contract gains `CERTIFICATE_CHANGED`.
+
+## Amendment 2 — Effective environment and explanation read (2027-01-02, ADR-144)
+
+The rollup groups instances by `environmentOverride ?? environment`. An
+on-demand explanation read returns the counted, other-environment and excluded
+instances from the same calculation. Sources, ranking, production preference
+and empty semantics are unchanged, and health is still never propagated between
+products.
+
+---
+
+**Amended by ADR-144**: see Amendment 2 and [ADR-144](./ADR-144-health-explanation-and-fleet-monitoring.md).

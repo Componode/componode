@@ -131,3 +131,13 @@ policy are ratified in ADR-138 Amendment 6.
 - Core imports gain a generic provider-neutral seam before any production importer emits topology.
 - Hub and remote-agent completion paths must apply identical write semantics.
 - Later carrier and UI specs can rely on stable provenance, reconciliation, visibility, and read behavior without re-opening the domain model.
+
+## Amendment 5 — Infrastructure lens (2027-01-02, ADR-143)
+
+Observed topology may also be shown as a separate, read-only lens of the shared
+map. Claims, visibility, factual wording and the separation from dependency,
+impact and health are unchanged. The evidence table remains the detailed view.
+
+---
+
+**Amended by ADR-143**: see Amendment 5 and [ADR-143](./ADR-143-shared-map-and-potential-exposure.md).

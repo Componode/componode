@@ -229,3 +229,9 @@ see Amendment 2.
 The OpenShift importer reports `ClusterVersion.spec.clusterID` as its source identity, falling back to the canonical API URL, then admin `sourceKey`.
 
 **Amended by ADR-138**: see Amendment 3.
+
+---
+
+**Amended by ADR-142**: Source freshness is derived from the bound config's
+schedule and the last `COMPLETED` run. The Source lifecycle is unchanged.
+See [ADR-142](./ADR-142-dashboard-evidence-and-navigation.md).

@@ -98,3 +98,9 @@ tab with typed, one-hop relations and nested ComponentInstances.
 ## Amendment — observed component topology (ADR-136)
 
 ADR-136 keeps observed topology out of this typed causal relationship payload. Observed topology uses a dedicated instance-scoped read because its subject and provenance model differ from Component-to-Component edges.
+
+---
+
+**Amended by ADR-143**: decision 6 (no shared graph module) and the one-hop limit
+are superseded by the shared map. Typed relations and provenance still bind.
+See [ADR-143](./ADR-143-shared-map-and-potential-exposure.md).

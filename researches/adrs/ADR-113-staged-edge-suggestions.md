@@ -91,3 +91,16 @@ rejected outright (violates constitution V).
 > G32). Per-status reads stay limited to `PENDING`/`DISMISSED`; terminal
 > states remain final — the new value is read-only and changes no transition
 > semantics.
+
+## Amendment — Imported tags and unmatched pending rows (2027-01-02, ADR-145)
+
+- A fourth reason, `PRODUCT_TAG_MATCH`, covers explicit product tags.
+- Tags and topics follow one grammar: explicit tag, identity pair, ignored pair,
+  or plain word.
+- A generation pass deletes `PENDING` rows in its scope that no longer match.
+  This replaces the rule that left them untouched. Decided rows stay terminal.
+- A product slug change re-runs matching for that product.
+
+---
+
+**Amended by ADR-145**: see [ADR-145](./ADR-145-imported-tags-for-product-suggestions.md).

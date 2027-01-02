@@ -92,3 +92,15 @@ data fetching outside mappers remain forbidden.
 ## Amendment — observed component topology (ADR-136)
 
 ADR-136 reserves observed-topology UX for later specs. Any such UI must show instance-scoped factual evidence and hidden/empty states honestly; the core backend slice ships no Component or Product topology UI.
+
+---
+
+**Amended by ADR-142**: navigation groups, dashboard hierarchy and populations,
+the shared chart frame, and structural loading limits. See [ADR-142](./ADR-142-dashboard-evidence-and-navigation.md).
+
+---
+
+**Amended by ADR-143**: one shared read-only map with three lenses, up to three
+hops, replaces the separate Product and Component canvases. See [ADR-143](./ADR-143-shared-map-and-potential-exposure.md).
+
+`docs/ux.md` changes in the spec that ships each part.

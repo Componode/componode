@@ -88,6 +88,12 @@ _Avoid_: top-level type
 Ownership and organizational entities referenced by products and groups.
 _Avoid_: department, org unit
 
+**Potential exposure**:
+The Digital Products reachable from a Component or Product through declared
+relationships, and so possibly affected if it fails. Never a claim that an
+outage exists, and never an input to health.
+_Avoid_: impact, blast radius, affected products
+
 **Importer**:
 A pull-only integration that discovers Components from an external source.
 _Avoid_: connector, sync
@@ -124,6 +130,13 @@ classified `RENEWED`, `ISSUER_CHANGED`, `IDENTITY_CHANGED`, or
 `CERTIFICATE_NOT_DECLARED`. It surfaces as a **Needs attention** entry until a user
 acknowledges it; the first sighting is a silent baseline.
 _Avoid_: alert, certificate alert, notification
+
+**Source freshness**:
+Whether an ImporterSource is importing on its own schedule. A Source is stale
+when two consecutive scheduled runs have passed without a completed run; a
+Source without an active schedule shows only its age. Separate from health and
+from the Source's lifecycle.
+_Avoid_: health, sync status, up to date
 
 **Source membership**:
 The durable record that an ImporterSource reported a given Component or
@@ -202,6 +215,12 @@ namespaces), reviewed in the Suggestions queue, and decided by a human
 and superseded pairs never resurface.
 _Avoid_: auto-wiring, recommendation
 
+**Explicit product tag**:
+A tag of the form `componode.product:<slug>` or `componode-product-<slug>` that
+names one Digital Product by its exact slug. It yields a candidate edge, never
+an edge. A plain `product:<slug>` tag is only a hint.
+_Avoid_: product tag (when it could mean a Tag on a Digital Product)
+
 **Bootstrap import**:
 A one-shot curated upload of a YAML/JSON document declaring Digital
 Products and their `DEPENDS_ON` refs — the cold-start path for existing
@@ -215,6 +234,12 @@ share of active components with a product edge, and products without
 owner, dependencies, or description. A dashboard signal for the next
 curation action.
 _Avoid_: scorecard, maturity
+
+**Monitored share**:
+The share of eligible Component Instances that have at least one enabled URL
+Check. An instance is eligible when it is not `GONE`, belongs to an active
+Component, and has an http(s) URL.
+_Avoid_: monitoring coverage, uptime
 
 **Bill of materials (BOM)**:
 A Component's factual package inventory — the set of BOM entries

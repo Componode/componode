@@ -1,0 +1,94 @@
+# ADR-142 — Dashboard evidence, Source freshness, attention worklist, and navigation
+
+> **Status:** Ratified (2027-01-02)
+> **Research:** `researches/ux_frontend_evolution_research.md` (grilled 2027-01-02)
+> **Amends:** ADR-056, ADR-103, ADR-116, ADR-119
+
+## Context
+
+The dashboard mixes populations: the Products total includes retired products,
+and the instance chart includes `GONE` instances while the headline beside it
+does not. Nothing defines when imported data is too old to trust. The attention
+list is cut at 20 rows without saying so, repeats one importer's failures, and
+returns credential labels and Import Agent names to every signed-in user,
+although those records are admin-only. Several pages download whole collections
+to show a count. The importer picker cannot tell a working importer from a
+scaffold.
+
+## Decision
+
+1. **One shared dashboard, triage first.** Every role sees the same layout:
+   what is broken and which Digital Products it affects, then catalog gaps,
+   then inventory totals. Actions depend on permission. Panels load and fail
+   independently; a failed or forbidden read never renders as an empty or
+   healthy state.
+2. **Numbers match their lists.** Each count uses the default population of the
+   list it links to: active products; active Components that are neither
+   libraries nor gone-only; instances that are not `GONE`. Libraries and `GONE`
+   instances appear only as separately labelled counts. Ratios show numerator
+   and denominator, and an empty denominator reads as "no eligible records".
+3. **Source freshness is relative to schedule.** An ImporterSource is *stale*
+   when two consecutive scheduled run times of its bound config have passed
+   since its last `COMPLETED` run. A Source whose config has no active schedule
+   (manual or paused) shows its age and is never called stale. A config that
+   has never completed a run is *never imported*, and a Source without a config
+   keeps its `UNMONITORED` state. A failed run does not refresh a Source.
+   Freshness is derived on read and never changes health.
+4. **Attention worklist.** Attention has one row per affected item, with its
+   failure count, latest time and owner where one exists. The dashboard shows a
+   preview with the true total. A paginated worklist read and page (ADR-130
+   envelope, filterable by kind) use the same derivation.
+5. **Attention is filtered by role on the server.** Items about records a role
+   cannot read, and their contribution to totals, are omitted for that role.
+   `CREDENTIAL_EXPIRING` and `OFFLINE_AGENT` are therefore ADMIN-only. Importers
+   affected by an offline agent still show as failed or stale to everyone.
+6. **Navigation groups.** Overview, Catalog, Ownership, Imports, Administration.
+   Ownership replaces Organization. Imports replaces Sources and gains Targets
+   and Credentials, which stay ADMIN-only. Sessions moves to the user menu.
+   URLs, labels of individual pages and permissions do not change.
+7. **Importer metadata.** `ImporterManifest` declares one `category`, a
+   `maturity` (`LIVE` or `SCAFFOLD`) and capability tags. The picker and the
+   generated importer docs read them. A new config for a `SCAFFOLD` importer is
+   rejected by the server unless an ADMIN setting allows it; existing configs
+   keep working. AWS, Azure, Kubernetes and MCP Server are scaffolds today.
+   Importer category is separate from Component category and provider.
+8. **Charts.** A shared chart frame carries title, scope, unit, window and an
+   equivalent table or text. Counts and ratios use HTML and CSS. One lazy-loaded
+   library, chosen in the monitoring spec, draws stored URL Check history. Health
+   and coverage have no trend charts, because no history is kept for them.
+9. **Structural loading limits.** Tests fail when a page downloads a full
+   collection to count or join it, requests data for a tab that is not open,
+   sends one request per row, or reads an unbounded graph. Numeric size and time
+   budgets are set only after the dashboard spec records a baseline.
+
+## Consequences
+
+- Dashboard totals can drop on upgrade; the changeset must say why.
+- The error code, setting key and exact capability-tag values are ratified by
+  the spec that introduces them, as amendments to the ADRs owning those lists.
+- `docs/ux.md` changes in the spec that ships each part.
+- Freshness needs previous-run-time evaluation of a cron expression, which the
+  scheduler does not provide today.
+
+## Amendments to earlier ADRs
+
+- **ADR-056** — Amendment 3: manifest `category`, `maturity` and capability tags.
+- **ADR-103** — navigation groups, dashboard hierarchy, chart frame, loading limits.
+- **ADR-116** — `OFFLINE_AGENT` and `CREDENTIAL_EXPIRING` are visible to ADMIN only.
+- **ADR-119** — derived Source freshness alongside the unchanged lifecycle.
+
+## Rationale
+
+People act on the dashboard only if a number and the list behind it agree.
+Judging staleness against the schedule keeps a weekly import from looking
+broken and an hourly one from looking fine after a day of silence.
+
+## Alternatives considered
+
+- **Keep totals and relabel them** — rejected: totals and lists still disagree.
+- **One fixed staleness threshold** — rejected: wrong for weekly and manual imports.
+- **Show anonymous admin items to other roles** — rejected: it reveals that the
+  admin-only record exists.
+- **Lead with curation or personal ownership** — rejected as the default; gaps
+  stay second, and ownership needs a user-to-team link that does not exist.
+- **Numeric budgets now** — rejected: none has been measured.

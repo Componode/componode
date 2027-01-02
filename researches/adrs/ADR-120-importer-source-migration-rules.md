@@ -151,3 +151,8 @@ numeric id for adopt-on-report.
 Identity key: cluster ID (fallback chain per ADR-138). `externalId` is `{clusterId}::{project}:{kind}/{name}`; cluster-scoped objects omit the project segment.
 
 **Amended by ADR-138**: see Amendment 3.
+
+---
+
+**Amended by ADR-145**: the suggestion engine reads `sourceDetails.topics` from
+effective-active Source memberships. See [ADR-145](./ADR-145-imported-tags-for-product-suggestions.md).

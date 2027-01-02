@@ -1,15 +1,15 @@
 # Importer Tags and Product Suggestions Research
 
 > **Research tracking**
-> - **Status:** `awaiting-grilling`
-> - **Grilling:** `pending`
-> - **Decisions:** none
+> - **Status:** `awaiting-spec`
+> - **Grilling:** `complete`
+> - **Decisions:** [ADR-145](./adrs/ADR-145-imported-tags-for-product-suggestions.md)
 > - **Implementation:** none
 > - **Refreshed by:** [imported-tags review](./importer_tags_review_research.md)
 > - **Superseded by:** none
-> - **Next action:** `grill`
+> - **Next action:** `create-spec`
 > - **Last reviewed:** 2027-01-02
-> - **Resolution:** Shared importer-tag and Product-suggestion design remains a proposal; no ADR, spec, or implementation exists.
+> - **Resolution:** Grilled 2027-01-02. ADR-145 wins where it differs: tags live in `sourceDetails.topics` (T1), `part-of` and plain `product:` are hints (T6), and unmatched pending rows are deleted (T5).
 
 **Purpose:** Give every importer one way to hand over tags, and teach the
 suggestion engine a few tag formats so it proposes better

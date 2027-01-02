@@ -84,3 +84,20 @@ Import Agent.
 ---
 
 **Amended by ADR-122 Amendment 2 / ADR-138 Amendment 9**: `ImporterManifest` gains optional `targetKind` (`DOCKER`|`OPENSHIFT`, default `DOCKER`) and `targetRefOptional` (default `false`); an optional `targetRefKey` may be absent on the Hub and is never required on an Agent (spec 104).
+
+## Amendment 3 — Importer category, maturity, and capability tags (2027-01-02, ADR-142)
+
+`ImporterManifest` declares one `category`, a `maturity` (`LIVE` or `SCAFFOLD`)
+and capability tags, read by the importer picker and the generated importer
+docs. The server rejects a new config for a `SCAFFOLD` importer unless an ADMIN
+setting allows it; existing configs keep working. The metadata does not change
+execution or the `Importer` interface. See [ADR-142](./ADR-142-dashboard-evidence-and-navigation.md).
+
+---
+
+**Amended by ADR-142**: see Amendment 3.
+
+---
+
+**Amended by ADR-145**: `sourceDetails.topics` is the documented convention for
+imported tags. See [ADR-145](./ADR-145-imported-tags-for-product-suggestions.md).
