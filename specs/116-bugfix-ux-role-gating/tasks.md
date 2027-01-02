@@ -24,7 +24,7 @@
 
 ## Phase 4: Verification
 
-- [ ] T014 Lint, typecheck, test, build, docs checks, Playwright run
+- [X] T014 Lint, typecheck, test, build, docs checks, Playwright run (full-run results recorded in the PR)
 
 ## Phase 5: Review
 
