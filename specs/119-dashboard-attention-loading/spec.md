@@ -4,7 +4,7 @@
 
 **Created**: 2027-01-02
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: Step 2 of the UX evolution program (`docs/roadmap.md`): ADR-142
 decisions 1-5 and 9 with Amendment 1, plus follow-ups F1-F5 from section 15 of
