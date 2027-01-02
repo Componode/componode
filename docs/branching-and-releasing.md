@@ -96,8 +96,9 @@ classifies pull-request paths as `inert` (research/specification/agent-control
 surfaces), `docs` (documentation surfaces), or `full` (anything unmatched or
 uncertain). Non-pull-request validation is always `full`/not-applicable. The
 classifier is extracted from the base branch so a pull request cannot redefine
-its own result; when the base-branch classifier is unavailable, bootstrap
-evidence is constant `full` with `base-unavailable` provenance. Aggregate
+its own result; when the base-branch classifier cannot be extracted or exits
+before producing usable classification evidence, bootstrap evidence is constant
+`full` with `base-unavailable` provenance. Aggregate
 `check` and `e2e` jobs copy the prediction into `change-skipping-evidence-*`
 artifacts after normal fail-closed evaluation. Change classification skips no
 validation work; every lane that ran before this feature still runs under the

@@ -385,6 +385,11 @@ support them.
   while local tests prove the new classifier behavior.
 - Report-only evidence can be correlated by run, pull request, and revision
   identifiers even when different workflows emit separate evidence artifacts.
+- The aggregate evidence writer executes inside the pull-request workflow
+  context and is not tamper-proof evidence against a pull request that also
+  modifies the workflow or writer. The base-branch execution boundary applies
+  to classifier logic because the classifier cannot judge itself; evidence
+  remains maintainer-reviewed observational data, not independent attestation.
 - The existing dependency-audit classifier from spec 111 remains a separate,
   narrower supply-chain decision and is not replaced by this feature.
 - GitHub artifact retention is sufficient for near-term report-only review;

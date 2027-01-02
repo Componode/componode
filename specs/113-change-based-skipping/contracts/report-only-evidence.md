@@ -65,6 +65,17 @@ Rules:
 - output write failure exits nonzero
 - the writer appends a concise human summary when `GITHUB_STEP_SUMMARY` is set
 
+### Trust boundary
+
+The evidence writer executes in the aggregate job's pull-request workflow
+context. Unlike the classifier, it is not a base-branch trust boundary and is
+not tamper-proof against a pull request that also modifies the workflow or
+writer. The base-branch requirement is specific to classifier logic because
+the classifier cannot judge itself. Evidence artifacts are maintainer-reviewed
+observational inputs to the future enforcement decision, not independent
+attestation; any workflow or evidence-writer modification is a full-validation
+change requiring explicit review.
+
 ### Check scope lanes
 
 `check` evidence collects:

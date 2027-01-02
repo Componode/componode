@@ -178,8 +178,10 @@ In pull-request workflow runs:
 2. extract `scripts/ci/classify-change.mjs` from `origin/<base-ref>` using
    `git show`
 3. execute that temporary `.mjs` copy
-4. if extraction fails, execute `scripts/ci/write-change-classification-bootstrap.mjs`,
-   which emits only constant full evidence with
+4. if extraction fails or the extracted classifier exits nonzero before producing
+   usable classification evidence, execute
+   `scripts/ci/write-change-classification-bootstrap.mjs`, which emits only
+   constant full evidence with
    `classifier_source: base-unavailable` and `reason: base-classifier-unavailable`
 
 The workflow must not execute the pull request's copy as the classifier in

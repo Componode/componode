@@ -121,13 +121,22 @@ Recorded before implementation on 2027-01-02 from `.github/workflows/ci.yml`,
   retains `--no-renames` diff construction. After these corrections,
   `pnpm test:ci-scripts` passed **135/135** and the validator passed
   **371/371 checks**.
+- Review hardening red-first proof: copying only
+  `write-change-classification-bootstrap.mjs` into a temporary directory failed
+  with `ERR_MODULE_NOT_FOUND` before the bootstrap was made self-contained;
+  afterwards the same test passed and a contract regression test proved the
+  bootstrap's full lane decisions exactly equal `buildLaneDecisions("full")`.
+- Review hardening validator proof: a new structural check for extracted
+  classifier execution failure was red before `.github/workflows/ci.yml` routed
+  nonzero classifier execution into the same constant bootstrap fallback. The
+  validator also gained the symmetric `ci.yml` `push.paths` prohibition.
 
 ## Final validation evidence
 
 Final full validation after the last code/docs/test edit:
 
-- `pnpm test:ci-scripts`: **135/135 passed**.
-- `node scripts/ci/validate-ci-speed-config.mjs`: **371/371 checks passed**.
+- `pnpm test:ci-scripts`: **137/137 passed**.
+- `node scripts/ci/validate-ci-speed-config.mjs`: **373/373 checks passed**.
 - `node scripts/ci/validate-quick-wins-config.mjs`: **68 checks passed, 0
   failed**.
 - `node scripts/ci/validate-release-safety-config.mjs`: passed.
@@ -180,6 +189,11 @@ sequence above passed end to end.
 - **Post-merge steady-state evidence:** real `base-branch` classifier
   execution and accumulated comparisons remain pending until this
   implementation exists on the target branch and subsequent PRs run.
+- **Evidence-writer trust boundary:** the aggregate evidence writer runs in
+  the pull-request workflow context and is not independent tamper-proof
+  attestation against workflow or writer modification. The base-branch trust
+  boundary applies to classifier logic because the classifier cannot judge
+  itself; accumulated evidence remains maintainer-reviewed observational data.
 - **Runner-minute and wall-clock effects:** unmeasured and unrealized in this
   spec because enforcement is inactive. Change classification skips no
   validation work; every lane that ran before this feature still runs under

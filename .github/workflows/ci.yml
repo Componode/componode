@@ -95,19 +95,24 @@ jobs:
           export CHANGE_HEAD_REF="${HEAD_REF:-}"
           export CHANGE_BASE_SHA="${BASE_SHA:-}"
           export CHANGE_HEAD_SHA="${HEAD_SHA:-}"
+          write_bootstrap_evidence() {
+            node scripts/ci/write-change-classification-bootstrap.mjs \
+              --event-name "$EVENT_NAME" \
+              --output "$output"
+          }
           if [ "$EVENT_NAME" = "pull_request" ]; then
             classifier="$(mktemp --suffix=.mjs)"
             if git fetch origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" 2>/dev/null &&
               git show "origin/${BASE_REF}:scripts/ci/classify-change.mjs" > "$classifier" 2>/dev/null; then
-              CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier" \
+              if ! CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier" \
                 --event-name "$EVENT_NAME" \
                 --base-sha "$BASE_SHA" \
                 --head-sha "$HEAD_SHA" \
-                --output "$output"
+                --output "$output"; then
+                write_bootstrap_evidence
+              fi
             else
-              node scripts/ci/write-change-classification-bootstrap.mjs \
-                --event-name "$EVENT_NAME" \
-                --output "$output"
+              write_bootstrap_evidence
             fi
           else
             node scripts/ci/classify-change.mjs \

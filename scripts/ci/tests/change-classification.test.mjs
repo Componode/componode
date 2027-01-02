@@ -13,6 +13,7 @@ import {
   createClassificationDocument,
   parseCliArgs,
 } from "../classify-change.mjs";
+import { createBootstrapClassificationDocument } from "../write-change-classification-bootstrap.mjs";
 
 const REQUIRED_DOCUMENT_FIELDS = [
   "schema_version",
@@ -447,6 +448,34 @@ test("bootstrap writer emits constant full unavailable evidence without reading 
   assert.equal(document.overall_class, "full");
   assert.equal(document.reason, "base-classifier-unavailable");
   assert.equal(document.enforcement_mode, "report-only");
+  assert.deepEqual(document.files, []);
+  assert.equal(document.lane_decisions.length, 19);
+});
+
+test("bootstrap full lane decisions exactly match the classifier full contract", () => {
+  const document = createBootstrapClassificationDocument({ eventName: "pull_request", env: {} });
+  assert.deepEqual(document.lane_decisions, buildLaneDecisions("full"));
+});
+
+test("bootstrap writer executes as a self-contained script without the classifier module", () => {
+  const directory = tempDir();
+  const scriptPath = path.join(directory, "write-change-classification-bootstrap.mjs");
+  const output = path.join(directory, "bootstrap.json");
+  fs.copyFileSync("scripts/ci/write-change-classification-bootstrap.mjs", scriptPath);
+
+  execFileSync(process.execPath, [
+    scriptPath,
+    "--event-name",
+    "pull_request",
+    "--output",
+    output,
+  ], { cwd: directory, encoding: "utf8" });
+
+  const document = JSON.parse(fs.readFileSync(output, "utf8"));
+  assert.equal(document.classifier_source, "base-unavailable");
+  assert.equal(document.diff_status, "unavailable");
+  assert.equal(document.overall_class, "full");
+  assert.equal(document.reason, "base-classifier-unavailable");
   assert.deepEqual(document.files, []);
   assert.equal(document.lane_decisions.length, 19);
 });

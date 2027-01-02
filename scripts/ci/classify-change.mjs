@@ -153,7 +153,7 @@ function parsePrNumber(value) {
   return Number.isInteger(number) && number > 0 ? number : null;
 }
 
-function aggregateForDocument({ eventName, changedFiles, diffStatus, reason }) {
+function resolveOverallClassification({ eventName, changedFiles, diffStatus, reason }) {
   if (eventName !== "pull_request") {
     return {
       overallClass: "full",
@@ -190,7 +190,7 @@ export function createClassificationDocument({
   const effectiveDiffStatus = isPullRequest
     ? diffStatus ?? (Array.isArray(changedFiles) ? "ok" : "unavailable")
     : "not-applicable";
-  const aggregate = aggregateForDocument({
+  const aggregate = resolveOverallClassification({
     eventName,
     changedFiles,
     diffStatus: effectiveDiffStatus,

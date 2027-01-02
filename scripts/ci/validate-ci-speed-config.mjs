@@ -152,6 +152,10 @@ function validateReportOnlyClassification(workflow) {
 
   const on = workflow?.on ?? {};
   check(
+    !on.push?.paths,
+    "CI push trigger has no workflow-level paths filter for report-only change classification",
+  );
+  check(
     !on.pull_request?.paths,
     "CI pull_request trigger has no workflow-level paths filter for report-only change classification",
   );
@@ -179,6 +183,10 @@ function validateReportOnlyClassification(workflow) {
     check(
       runText.includes("scripts/ci/write-change-classification-bootstrap.mjs"),
       "ci-config falls back to the constant bootstrap writer when the base classifier is unavailable",
+    );
+    check(
+      runText.includes('if ! CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier"'),
+      "ci-config treats extracted classifier execution failure as unavailable evidence instead of failing the job",
     );
     check(
       !runText.includes("Base-branch change classifier is unavailable"),

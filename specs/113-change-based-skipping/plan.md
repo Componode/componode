@@ -226,8 +226,8 @@ detector:
 2. extract `scripts/ci/classify-change.mjs` from that base ref into a temp
    `.mjs` file
 3. execute the extracted copy against the pull-request diff
-4. if extraction fails, run the separate constant bootstrap writer, which
-   emits `classifier_source: base-unavailable`,
+4. if extraction fails or classifier execution exits nonzero, run the separate
+   constant bootstrap writer, which emits `classifier_source: base-unavailable`,
    `diff_status: unavailable`, `overall_class: full`, and
    `reason: base-classifier-unavailable`
 
@@ -264,6 +264,15 @@ step would have remained under docs enforcement.
 
 Evidence artifacts never claim time saved. They exist to support the future
 30-PR review required by ADR-141.
+
+The evidence writer has a narrower trust boundary than the classifier. The
+base-branch execution requirement applies to classifier logic because the
+classifier cannot judge itself. Aggregate evidence writing runs in the same
+pull-request-controlled workflow context as the rest of the workflow, so it is
+not independent attestation against a pull request that also modifies the
+workflow or writer. Evidence remains useful for maintainer-reviewed
+observation; workflow or evidence-writer diffs are full-validation changes and
+require explicit scrutiny during the observation period.
 
 ### Report-only topology design
 

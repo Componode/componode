@@ -233,3 +233,11 @@ Task: "Update .github/ci/README.md"
 - [X] T035 Add structural validator checks in `scripts/ci/validate-ci-speed-config.mjs` that `scripts/ci/classify-change.mjs`, `scripts/ci/write-change-classification-bootstrap.mjs`, and `scripts/ci/write-change-skipping-evidence.mjs` exist and that the classifier source statically retains `--no-renames` diff construction per plan: validator and test design (partial)
 - [X] T036 Require the complete schema-version-1 lane matrix in `scripts/ci/write-change-skipping-evidence.mjs` classification input validation so incomplete artifacts are explicitly invalid per data-model/report-only-evidence contract (partial)
 
+
+## Phase 10: Review
+
+- [X] T037 [code-review: spec + standards] Make `scripts/ci/write-change-classification-bootstrap.mjs` fully self-contained so the constant bootstrap artifact does not import or depend on the pull request's `scripts/ci/classify-change.mjs`; preserve the existing artifact schema, lane matrix, identity fields, summary behavior, and CLI contract
+- [X] T038 [code-review: spec + standards] Treat extracted base-classifier execution failure the same as extraction failure in `.github/workflows/ci.yml`: overwrite any partial output with constant full/`base-classifier-unavailable` bootstrap evidence instead of failing `ci-config`, and extend structural validation for that fallback path
+- [X] T039 [code-review: spec] Resolve the evidence-writer trust finding by explicitly documenting the evidence-writer trust boundary in the spec/plan/contracts and operator evidence: the base-branch execution requirement applies to the classifier because the classifier cannot judge itself, while the aggregate evidence writer runs in the already pull-request-controlled workflow context and is not represented as tamper-proof evidence against workflow modification
+- [X] T040 [code-review: spec] Add the symmetric `on.push.paths` prohibition for `ci.yml` to `scripts/ci/validate-ci-speed-config.mjs` alongside the existing `pull_request.paths` guard
+- [X] T041 [code-review: standards] Rename `aggregateForDocument` in `scripts/ci/classify-change.mjs` to a name that accurately describes resolving the overall classification, and update call sites/tests without changing behavior
