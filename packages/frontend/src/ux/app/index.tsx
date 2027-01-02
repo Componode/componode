@@ -27,7 +27,9 @@ export function UxIndexPage() {
   const summary = useDashboardSummary();
   // Enabled-importer count needs the full set — fetch-all sweep (spec 068).
   const configs = useAllImporterConfigs();
-  const activity = useActivityFeed({ pageSize: 5 });
+  // The audit feed is ADMIN-only (`audit:feed`) — others never ask (spec 116).
+  const isAdmin = session.data?.role === "ADMIN";
+  const activity = useActivityFeed({ pageSize: 5 }, { enabled: isAdmin });
 
   const firstName = session.data?.displayName?.split(" ")[0] ?? session.data?.username ?? null;
 
@@ -84,10 +86,13 @@ export function UxIndexPage() {
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="flex flex-col gap-6 lg:col-span-2">
               <AttentionList items={summary.data.attention.map(mapAttentionItem)} />
-              {activity.isPending ? (
+              {!isAdmin ? null : activity.isPending ? (
                 <Skeleton className="h-64 rounded-xl" />
               ) : (
-                <RecentActivity events={(activity.data?.items ?? []).map(mapActivityItem)} />
+                <RecentActivity
+                  events={(activity.data?.items ?? []).map(mapActivityItem)}
+                  onRetry={activity.error ? () => void activity.refetch() : undefined}
+                />
               )}
             </div>
             <div className="flex flex-col gap-6">

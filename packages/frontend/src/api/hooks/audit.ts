@@ -100,9 +100,13 @@ export function activityFeedParams(state: ListQueryState): ActivityFeedQuery {
   };
 }
 
-export function useActivityFeed(query: ActivityFeedQuery = {}) {
+export function useActivityFeed(
+  query: ActivityFeedQuery = {},
+  { enabled = true }: { enabled?: boolean } = {},
+) {
   return useQuery<AuditFeedResult>({
     queryKey: ["audit", "activity", query],
+    enabled,
     queryFn: async () =>
       toFeedResult(
         await api<Paginated<ActivityFeedItem>>(

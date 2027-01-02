@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
+import type { AuthenticatedRequest } from "../plugins/session.js";
 import { getDashboardSummary } from "../services/dashboard-service.js";
 
 /**
@@ -10,8 +11,11 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
   app.get(
     "/dashboard/summary",
     { preHandler: [app.verifySession] },
-    async (_req, reply: FastifyReply) => {
-      const summary = await getDashboardSummary();
+    async (req: AuthenticatedRequest, reply: FastifyReply) => {
+      // ADR-142 d5: credential and agent items are ADMIN-only data.
+      const summary = await getDashboardSummary({
+        includeAdminItems: req.user?.role === "ADMIN",
+      });
       return reply.status(200).send(summary);
     },
   );

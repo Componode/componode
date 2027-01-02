@@ -41,11 +41,13 @@ changed since your last visit and what needs a decision:
   [OpenShift](./importers/openshift.md#optional-route-tls-certificates)); their
   trust shows as "not assessed", and a Route that stops declaring a certificate
   is reported as "Certificate no longer declared".
+  Expiring credentials and offline Import Agents are listed, and counted as
+  importer issues, for ADMIN only.
 - **Instance health** — RUNNING/STOPPED/ERROR/GONE counts as reported by
   the latest import of each source.
-- **Recent activity** and **catalog completeness** — the audit tail plus
-  how many active products have an owner, a description, and wired
-  dependencies.
+- **Recent activity** (ADMIN only) — the audit tail.
+- **Catalog completeness** — how many active products have an owner, a
+  description, and wired dependencies.
 
 ![The dashboard: catalog totals, attention worklist, instance health, and completeness](./assets/dashboard.png)
 
@@ -106,7 +108,7 @@ importer reports can be overridden per instance with the pencil on the
 Instances table: the override survives later import runs (the reported
 value keeps refreshing underneath and shows as provenance in the edit
 dialog), and **Reset to reported** returns the instance to following the
-importer. URL checks
+importer. Product health uses the overridden environment too. URL checks
 themselves are declared on a Web/API ImporterConfig and materialize on
 import runs; the card is read-only and links to the owning configuration.
 
@@ -198,7 +200,8 @@ one.
 
 **Importers** (`/importers`) — one config per source you want to pull from:
 importer type + credential + scope fields. Runs execute in the background
-with phases, errors, and a result summary. See the
+with phases, errors, and a result summary. Every role can browse the list;
+credential names are shown to ADMIN only. See the
 [importers overview](./importers/) for what each one discovers.
 
 ![Importer configs with run history sparklines, schedules, and Run now actions](./assets/importers.png)

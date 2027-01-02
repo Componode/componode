@@ -170,6 +170,9 @@ export async function listSuggestions(
 
   const filtered = () => {
     let q = base();
+    if (query.productId) {
+      q = q.where("edge_suggestions.productId", "=", query.productId);
+    }
     if (query.status === "PENDING") {
       // Read-side lifecycle filtering: RETIRED endpoints are hidden, not
       // deleted — retiring is reversible (research.md D4).

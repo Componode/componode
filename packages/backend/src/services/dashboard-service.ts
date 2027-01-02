@@ -106,7 +106,11 @@ function expiryDistance(expiresAt: string): string {
  * (spec 004 / contracts/api.md). Side-effect-free GET (ADR-094);
  * Kysely parameterized only (ADR-084).
  */
-export async function getDashboardSummary(): Promise<DashboardSummary> {
+export async function getDashboardSummary({
+  includeAdminItems,
+}: {
+  includeAdminItems: boolean;
+}): Promise<DashboardSummary> {
   const [productRows, componentRows, instanceRows] = await Promise.all([
     db
       .selectFrom("digital_products")
@@ -212,7 +216,9 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
   // Spec 027 US5: an OFFLINE agent that still owns bound configs is an
   // operator action item — its next runs sit queued until it reconnects.
-  const offlineAgents = await db
+  // ADR-142 d5: not even read for non-admins, so neither the rows nor their
+  // names can take a place in the capped queue.
+  const offlineAgents = !includeAdminItems ? [] : await db
     .selectFrom("import_agents")
     .select(["id", "name", "lastSeenAt"])
     .select((eb) =>
@@ -232,7 +238,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
 
   // Spec 040 / G24: ACTIVE credentials already past expiresAt or inside
   // the 30-day warning window — the only otherwise-silent failure mode.
-  const expiringCredentials = await db
+  const expiringCredentials = !includeAdminItems ? [] : await db
     .selectFrom("credentials")
     .select(["id", "label", "expiresAt"])
     .where("status", "=", "ACTIVE")
@@ -402,7 +408,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
         ),
       )
       .executeTakeFirst(),
-    db
+    !includeAdminItems ? undefined : db
       .selectFrom("import_agents")
       .select((eb) => eb.fn.countAll<number>().as("n"))
       .where("status", "=", "OFFLINE")

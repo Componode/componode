@@ -909,6 +909,12 @@ file tracks shipped and upcoming work — update it when a spec completes.
   process. Regression coverage forces the database-write ordering
   deterministically and proves both active phase visibility and terminal-row
   integrity.
+- `116-bugfix-ux-role-gating` — first step of the UX evolution program
+  (ADR-142, ADR-144): VIEWER and EDITOR can browse Importers; the dashboard
+  sends the audit read only for ADMIN and shows a failed read as an error;
+  credential and Import Agent attention items are ADMIN-only; a product page
+  lists all of its own suggestions (`GET /suggestions?productId=`); product
+  health groups instances by effective environment.
 
 ## Next — post-v1.1
 
@@ -923,11 +929,9 @@ Next steps, in order (full gap entries in
    [ADR-143](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-143-shared-map-and-potential-exposure.md),
    [ADR-144](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-144-health-explanation-and-fleet-monitoring.md),
    [ADR-145](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-145-imported-tags-for-product-suggestions.md).
-   1. Bugfix: role-gated reads on the Importers page and dashboard,
-      role-filtered attention, product-scoped suggestions, and the effective
-      environment in product health.
-   2. Dashboard populations, Source freshness, attention worklist, and bounded
-      loading.
+   1. Role-gating bugfix — shipped (see the list above).
+   2. **Next**: dashboard populations, Source freshness, attention worklist,
+      and bounded loading.
    3. Navigation groups and importer metadata.
    4. Shared map with the Dependencies lens.
    5. Health explanation and stored status writer.

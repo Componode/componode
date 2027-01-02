@@ -45,6 +45,7 @@ vi.mock("@/api/hooks/suggestions", async (importOriginal) => ({
   // Keep the real sort keys + list-params adapter — the page reads them;
   // only the query hooks are stubbed.
   ...(await importOriginal<typeof import("@/api/hooks/suggestions")>()),
+  useProductSuggestions: vi.fn(),
   useSuggestions: vi.fn(),
   useAcceptSuggestion: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
   useDismissSuggestion: vi.fn(() => ({ mutate: vi.fn(), isPending: false })),
@@ -56,7 +57,7 @@ vi.mock("@/ux/components/products/product-map", () => ({ ProductMap: () => null 
 
 import { useProduct, useProducts } from "@/api/hooks/products";
 import { useAllComponents, useComponentDetail, useComponents } from "@/api/hooks/components";
-import { useSuggestions } from "@/api/hooks/suggestions";
+import { useProductSuggestions, useSuggestions } from "@/api/hooks/suggestions";
 
 const wrap = (el: React.ReactElement, entry = "/ux") =>
   render(
@@ -82,6 +83,7 @@ beforeEach(() => {
   vi.mocked(useProducts).mockReturnValue({ data: { data: [], edges: [], pagination: EMPTY_PAGE }, isPending: false, error: null } as never);
   vi.mocked(useAllComponents).mockReturnValue({ data: [], isPending: false, error: null } as never);
   vi.mocked(useComponents).mockReturnValue({ data: { data: [], pagination: EMPTY_PAGE }, isPending: false, error: null } as never);
+  vi.mocked(useProductSuggestions).mockReturnValue({ data: [], isPending: false, error: null } as never);
   vi.mocked(useSuggestions).mockReturnValue({ data: { items: [] }, isPending: false, error: null } as never);
 });
 

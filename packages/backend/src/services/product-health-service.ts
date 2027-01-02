@@ -70,7 +70,7 @@ export async function computeHealthForProducts(
       .execute(),
     db
       .selectFrom("component_instances")
-      .select(["componentId", "environment", "status"])
+      .select(["componentId", "environment", "environmentOverride", "status"])
       .where("componentId", "in", idList)
       .execute(),
   ]);
@@ -91,7 +91,8 @@ export async function computeHealthForProducts(
       instances: [...sources].flatMap((cid) =>
         (instancesByComponent.get(cid) ?? []).map((i) => ({
           componentId: i.componentId,
-          environment: i.environment as Environment,
+          // ADR-144 d1: the effective environment, as everywhere else.
+          environment: (i.environmentOverride ?? i.environment) as Environment,
           status: i.status as InstanceStatus,
         })),
       ),

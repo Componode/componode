@@ -4881,6 +4881,11 @@ paths:
     get:
       tags: [Dashboard]
       summary: Dashboard summary aggregates (health & attention view)
+      description: |
+        Any authenticated role. `CREDENTIAL_EXPIRING` and `OFFLINE_AGENT`
+        attention items are returned to ADMIN only; for other roles they are
+        omitted before the 20-item cut and do not count toward
+        `importerIssues` (ADR-142).
       responses:
         "200":
           description: Dashboard summary
@@ -5527,6 +5532,13 @@ paths:
             Optional filter applying to `kind=dependency` only: scope rows
             to one library (child component) so per-group expansion fetches
             stay bounded.
+        - in: query
+          name: productId
+          schema: { type: string, format: uuid }
+          description: >-
+            Optional filter applying to `kind=edge` only: scope rows, totals
+            and pagination to one product (spec 116). Rejected with
+            `VALIDATION_FAILED` when combined with `kind=dependency`.
         - in: query
           name: page
           schema: { type: integer, minimum: 1, default: 1 }
