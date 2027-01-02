@@ -510,10 +510,10 @@ describe("catalog coverage & hygiene (spec 023)", () => {
     it("overdue sunsets appear after all operational items with entity links", async () => {
       const res = await app.inject({
         method: "GET",
-        url: "/api/v1/dashboard/summary",
+        url: "/api/v1/dashboard/attention?pageSize=100",
         ...authed(),
       });
-      const attention = res.json().attention as Array<{
+      const attention = res.json().data as Array<{
         kind: string;
         href: string;
         at: string;

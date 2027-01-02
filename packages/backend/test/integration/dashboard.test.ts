@@ -293,24 +293,23 @@ describe("dashboard summary", () => {
   it("lists failed runs and ERROR/GONE instances in attention with deep links", async () => {
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/dashboard/summary",
+      url: "/api/v1/dashboard/attention?pageSize=100",
       cookies: { [SESSION_COOKIE_NAME]: adminSession },
     });
     const body = res.json();
-    const kinds = body.attention.map((a: any) => a.kind);
+    const kinds = body.data.map((a: any) => a.kind);
     expect(kinds).toContain("FAILED_RUN");
     expect(kinds).toContain("INSTANCE_ERROR");
-    expect(kinds).toContain("INSTANCE_GONE");
     expect(kinds[0]).toBe("FAILED_RUN"); // failed runs first
-    const failedRun = body.attention.find((a: any) => a.kind === "FAILED_RUN");
+    const failedRun = body.data.find((a: any) => a.kind === "FAILED_RUN");
     expect(failedRun.label).toContain("github");
     expect(failedRun.href).toMatch(/^\/importers\/.+\/runs\//);
     // Component links must be slug-keyed — the frontend route resolves slugs,
     // not ids (038 FR-001).
-    const instError = body.attention.find((a: any) => a.kind === "INSTANCE_ERROR");
+    // One component, both problems: one row.
+    const instError = body.data.find((a: any) => a.kind === "INSTANCE_ERROR");
     expect(instError.href).toMatch(/^\/components\/comp-/);
-    const instGone = body.attention.find((a: any) => a.kind === "INSTANCE_GONE");
-    expect(instGone.href).toMatch(/^\/components\/comp-/);
+    expect(instError.kinds).toContain("INSTANCE_GONE");
   });
 
   it("returns trailing-7-day deltas scoped to each headline population (spec 040)", async () => {
@@ -332,24 +331,24 @@ describe("dashboard summary", () => {
   it("attention rows carry detail lines and CREDENTIAL_EXPIRING ranks below OFFLINE_AGENT (spec 040)", async () => {
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/dashboard/summary",
+      url: "/api/v1/dashboard/attention?pageSize=100",
       cookies: { [SESSION_COOKIE_NAME]: adminSession },
     });
     const body = res.json();
-    const kinds = body.attention.map((a: any) => a.kind);
+    const kinds = body.data.map((a: any) => a.kind);
 
     // Every row exposes the field; kinds with context fill it.
-    for (const item of body.attention) {
+    for (const item of body.data) {
       expect(item).toHaveProperty("detail");
     }
-    const failedRun = body.attention.find((a: any) => a.kind === "FAILED_RUN");
+    const failedRun = body.data.find((a: any) => a.kind === "FAILED_RUN");
     expect(failedRun.detail).toContain("boom");
-    const offlineAgent = body.attention.find((a: any) => a.kind === "OFFLINE_AGENT");
+    const offlineAgent = body.data.find((a: any) => a.kind === "OFFLINE_AGENT");
     expect(offlineAgent).toBeTruthy();
     expect(offlineAgent.detail).toContain("heartbeat_timeout");
 
     // Expiring + expired credentials surface; far-future and null do not.
-    const expiring = body.attention.filter((a: any) => a.kind === "CREDENTIAL_EXPIRING");
+    const expiring = body.data.filter((a: any) => a.kind === "CREDENTIAL_EXPIRING");
     expect(expiring).toHaveLength(2);
     const labels = expiring.map((a: any) => a.label);
     expect(labels).toContain("expiring-token");
@@ -371,7 +370,7 @@ describe("dashboard summary", () => {
     expect(body.importerIssues).toBe(2);
   });
 
-  async function summaryAs(role: "EDITOR" | "VIEWER") {
+  async function attentionAs(role: "EDITOR" | "VIEWER") {
     const id = await createPersonInDb(testDb.db, {
       username: `dash-${role.toLowerCase()}-${uuidv7().slice(-8)}`,
       passwordHash: await hashPassword("RolePassword123!"),
@@ -380,7 +379,7 @@ describe("dashboard summary", () => {
     const token = (await createSessionInDb(testDb.db, id)).token;
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/dashboard/summary",
+      url: "/api/v1/dashboard/attention?pageSize=100",
       cookies: { [SESSION_COOKIE_NAME]: token },
     });
     expect(res.statusCode).toBe(200);
@@ -390,8 +389,8 @@ describe("dashboard summary", () => {
   it.each(["EDITOR", "VIEWER"] as const)(
     "omits credential and agent items, names and counts for %s (ADR-142 d5)",
     async (role) => {
-      const body = await summaryAs(role);
-      const kinds = body.attention.map((a: any) => a.kind);
+      const body = await attentionAs(role);
+      const kinds = body.data.map((a: any) => a.kind);
       expect(kinds).not.toContain("CREDENTIAL_EXPIRING");
       expect(kinds).not.toContain("OFFLINE_AGENT");
       expect(kinds).toContain("FAILED_RUN");
@@ -404,63 +403,14 @@ describe("dashboard summary", () => {
     },
   );
 
-  it("removes admin-only items before the 20-item cut for non-admins", async () => {
-    // 20 bound offline agents rank above the overdue sunset: for ADMIN they
-    // fill the queue; a VIEWER must still see the sunset item.
-    const agentIds = Array.from({ length: 20 }, () => uuidv7());
-    const configIds = agentIds.map(() => uuidv7());
-    await testDb.db
-      .insertInto("import_agents")
-      .values(
-        agentIds.map((id, n) => ({ id, name: `cut-agent-${n}`, status: "OFFLINE" })) as any,
-      )
-      .execute();
-    await testDb.db
-      .insertInto("importer_configs")
-      .values(
-        agentIds.map((agentId, n) => ({
-          id: configIds[n],
-          importerName: "kubernetes",
-          label: `cut-config-${n}`,
-          scope: {},
-          secretRefs: null,
-          schedule: null,
-          enabled: false,
-          agentId,
-          createdBy: null,
-          updatedBy: null,
-          createdAt: now(),
-          updatedAt: now(),
-        })) as any,
-      )
-      .execute();
-    const sunsetId = uuidv7();
-    await testDb.db
-      .insertInto("digital_products")
-      .values({
-        id: sunsetId,
-        name: "Overdue Thing",
-        slug: "overdue-thing",
-        type: "BUSINESS_CAPABILITY",
-        lifecycle: "ACTIVE",
-        sunsetAt: new Date(Date.now() - 86_400_000).toISOString(),
-        description: null,
-        lobOwnerId: null,
-        teamOwnerId: null,
-        createdBy: null,
-        updatedBy: null,
-        createdAt: now(),
-        updatedAt: now(),
-      } as any)
-      .execute();
-    try {
-      const body = await summaryAs("VIEWER");
-      expect(body.attention.map((a: any) => a.label)).toContain("Overdue Thing");
-    } finally {
-      await testDb.db.deleteFrom("digital_products").where("id", "=", sunsetId).execute();
-      await testDb.db.deleteFrom("importer_configs").where("id", "in", configIds).execute();
-      await testDb.db.deleteFrom("import_agents").where("id", "in", agentIds).execute();
-    }
+  it("no longer carries attention or importerIssues on the summary (spec 119)", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/v1/dashboard/summary",
+      cookies: { [SESSION_COOKIE_NAME]: adminSession },
+    });
+    expect(res.json()).not.toHaveProperty("attention");
+    expect(res.json()).not.toHaveProperty("importerIssues");
   });
 
   it("returns lastRuns per importer config with run counters", async () => {
@@ -522,15 +472,15 @@ describe("dashboard summary", () => {
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/dashboard/summary",
+      url: "/api/v1/dashboard/attention?pageSize=100",
       cookies: { [SESSION_COOKIE_NAME]: adminSession },
     });
     const body = res.json();
-    const failedRuns = body.attention.filter((a: any) => a.kind === "FAILED_RUN");
+    const failedRuns = body.data.filter((a: any) => a.kind === "FAILED_RUN");
     expect(failedRuns.every((a: any) => !a.label.includes("recovered-scan"))).toBe(true);
     // And its failed run no longer counts toward the importer-issue badge.
     expect(body.importerIssues).toBe(
-      body.attention.filter((a: any) => a.kind === "FAILED_RUN" || a.kind === "OFFLINE_AGENT").length,
+      body.data.filter((a: any) => a.kind === "FAILED_RUN" || a.kind === "OFFLINE_AGENT").length,
     );
   });
 });

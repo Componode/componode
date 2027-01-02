@@ -328,11 +328,11 @@ describe("agent run/config surfaces", () => {
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/dashboard/summary",
+      url: "/api/v1/dashboard/attention?pageSize=100",
       ...authed(),
     });
     expect(res.statusCode).toBe(200);
-    const items = res.json().attention as Array<Record<string, unknown>>;
+    const items = res.json().data as Array<Record<string, unknown>>;
     const item = items.find((i) => i.kind === "OFFLINE_AGENT");
     expect(item).toBeDefined();
     expect(item!.label).toBe("edge-offline-bound");
@@ -349,10 +349,10 @@ describe("agent run/config surfaces", () => {
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/dashboard/summary",
+      url: "/api/v1/dashboard/attention?pageSize=100",
       ...authed(),
     });
-    const items = res.json().attention as Array<Record<string, unknown>>;
+    const items = res.json().data as Array<Record<string, unknown>>;
     expect(items.filter((i) => i.kind === "OFFLINE_AGENT")).toHaveLength(0);
   });
 });

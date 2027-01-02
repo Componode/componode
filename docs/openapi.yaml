@@ -4880,12 +4880,10 @@ paths:
   /dashboard/summary:
     get:
       tags: [Dashboard]
-      summary: Dashboard summary aggregates (health & attention view)
+      summary: Dashboard summary aggregates
       description: |
-        Any authenticated role. `CREDENTIAL_EXPIRING` and `OFFLINE_AGENT`
-        attention items are returned to ADMIN only; for other roles they are
-        omitted before the 20-item cut and do not count toward
-        `importerIssues` (ADR-142).
+        Any authenticated role. Attention items are read from
+        `/dashboard/attention` (spec 119).
       responses:
         "200":
           description: Dashboard summary
@@ -4905,22 +4903,76 @@ paths:
                       products: { type: integer }
                       components: { type: integer }
                       instances: { type: integer }
-                  importerIssues:
-                    type: integer
-                    description: >-
-                      Spec 040: number of importer-related attention items
-                      (FAILED_RUN, OFFLINE_AGENT) in the full queue — the
-                      `attention` array is capped, so this count is computed
-                      before truncation.
                   lastImportAt:
                     { type: string, format: date-time, nullable: true }
-                  attention:
-                    type: array
-                    items: { $ref: "#/components/schemas/AttentionItem" }
                   lastRuns:
                     type: array
                     items: { type: object }
                   coverage: { $ref: "#/components/schemas/CatalogCoverage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /dashboard/attention:
+    get:
+      tags: [Dashboard]
+      summary: Attention worklist, one row per affected item (spec 119)
+      description: |
+        Any authenticated role. Derived on read. `CREDENTIAL_EXPIRING` and
+        `OFFLINE_AGENT` items are ADMIN only; for other roles they are left
+        out before paging, totals and `importerIssues`, and a `FAILED_RUN`
+        detail is a general failure reason (ADR-142).
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [severity, latest, name], default: severity }
+          description: >-
+            `severity` with `order=asc` is worst first. For `latest`,
+            `order=desc` is newest first.
+        - name: order
+          in: query
+          schema: { type: string, enum: [asc, desc], default: asc }
+        - name: search
+          in: query
+          schema: { type: string, maxLength: 100 }
+          description: Case-insensitive label fragment.
+        - name: kind
+          in: query
+          schema: { type: string }
+          description: >-
+            Comma-separated attention kinds; an item matches when any of its
+            `kinds` is listed.
+      responses:
+        "200":
+          description: One page of attention items
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination, importerIssues]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/AttentionItem" }
+                  pagination:
+                    type: object
+                    required: [page, pageSize, total, pageCount, hasNext]
+                    properties:
+                      page: { type: integer }
+                      pageSize: { type: integer }
+                      total: { type: integer }
+                      pageCount: { type: integer }
+                      hasNext: { type: boolean }
+                  importerIssues:
+                    type: integer
+                    description: >-
+                      Failing importers, stale sources and offline agents over
+                      all visible items, independent of `kind` and `search`.
+        "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   # ----------------------------------------------------------------- Search
@@ -6532,44 +6584,62 @@ components:
         updatedAt: { type: string, format: date-time }
     AttentionItem:
       type: object
+      required: [key, kind, kinds, label, detail, href, at, failureCount, owner, affectedProducts]
       properties:
+        key: { type: string, description: "`<itemType>:<id>`; one item per key" }
         kind:
           type: string
+          description: >-
+            Highest-ranked of `kinds`; `detail`, `at`, `href` and
+            `failureCount` describe it.
           enum:
             - FAILED_RUN
+            - PRODUCT_ERROR
             - INSTANCE_ERROR
             - INSTANCE_GONE
-            - PRODUCT_ERROR
+            - STALE_SOURCE
             - OFFLINE_AGENT
             - CREDENTIAL_EXPIRING
             - CERTIFICATE_CHANGED
             - SUNSET_OVERDUE_PRODUCT
             - SUNSET_OVERDUE_COMPONENT
-          description: >-
-            `CERTIFICATE_CHANGED` (spec 096, ADR-137) surfaces a tracked
-            endpoint whose TLS certificate changed and has not been
-            acknowledged (`changedAt` newer than `acknowledgedAt`); it
-            ranks above the sunset kinds and clears on
-            `POST /components/{id}/certificate/acknowledge`.
-            `OFFLINE_AGENT` (spec 027) surfaces an offline Import Agent that
-            still owns bound configs. `CREDENTIAL_EXPIRING` (spec 040,
-            ADR-116 Amendment 4) surfaces an ACTIVE credential whose
-            `expiresAt` is past or inside the 30-day warning window —
-            ranked below the operational failure kinds and above the
-            sunset kinds. Sunset kinds (spec 023) surface overdue
-            `sunsetAt` on non-RETIRED entities; they rank last.
+        kinds:
+          type: array
+          items: { type: string }
         label: { type: string }
         detail:
           type: string
           nullable: true
           description: >-
-            Spec 040: server-composed one-line context (e.g. last-heartbeat
-            + disconnect reason, run error summary, expiry distance);
-            null when the kind has nothing to add beyond the label. For
-            non-ADMIN callers a `FAILED_RUN` detail is a general reason
-            derived from the run's error type
+            Server-composed one-line context. For non-ADMIN callers a
+            `FAILED_RUN` detail is a general reason derived from the run's
+            error type
         href: { type: string }
-        at: { type: string, format: date-time }
+        at: { type: string, format: date-time, nullable: true }
+        failureCount:
+          type: integer
+          nullable: true
+          description: Only for kinds that count failures
+        owner:
+          type: object
+          nullable: true
+          description: Owning Team, else Line of Business
+          properties:
+            type: { type: string, enum: [TEAM, LOB] }
+            name: { type: string }
+        affectedProducts:
+          type: object
+          nullable: true
+          description: Component items only; first 3 dependent non-retired products by name
+          properties:
+            total: { type: integer }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  name: { type: string }
+                  slug: { type: string }
     CatalogCoverage:
       type: object
       description: >-

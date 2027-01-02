@@ -119,8 +119,8 @@ describe("OpenShift Route certificate tracking through the import run (spec 100,
   const notAssessed = (over: Partial<CertificateSummary> = {}) =>
     cert({ trusted: null, authorizationError: "NOT_ASSESSED", ...over });
   const attention = async () => {
-    const res = await app.inject({ method: "GET", url: "/api/v1/dashboard/summary", cookies: { [SESSION_COOKIE_NAME]: adminSession } });
-    return (JSON.parse(res.payload).attention as any[]).filter((a) => a.kind === "CERTIFICATE_CHANGED");
+    const res = await app.inject({ method: "GET", url: "/api/v1/dashboard/attention?pageSize=100", cookies: { [SESSION_COOKIE_NAME]: adminSession } });
+    return (JSON.parse(res.payload).data as any[]).filter((a) => a.kind === "CERTIFICATE_CHANGED");
   };
 
   it("a Route that never declared a certificate creates no Component and is not an error", async () => {

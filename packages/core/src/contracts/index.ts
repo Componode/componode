@@ -26,3 +26,7 @@ export type {
 } from "./bom-entry.js";
 export type { SecretResolver, ImporterContext, Importer } from "./importer.js";
 export type { BootstrapReport, BootstrapSkippedItem } from "./bootstrap.js";
+
+export type { AttentionItem, AttentionList } from "./attention.js";
+export type { SourceFreshness } from "./source-freshness.js";
+export type { DashboardInventory, DashboardGaps } from "./dashboard.js";

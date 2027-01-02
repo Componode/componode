@@ -52,12 +52,12 @@ const READS: Array<{
   full: (body: any) => void;
 }> = [
   {
-    name: "dashboard summary",
-    url: "/api/v1/dashboard/summary",
+    name: "dashboard attention",
+    url: "/api/v1/dashboard/attention",
     redacted: (b) =>
-      expect(b.attention.find((a: any) => a.kind === "FAILED_RUN").detail).toBe("Credential problem"),
+      expect(b.data.find((a: any) => a.kind === "FAILED_RUN").detail).toBe("Credential problem"),
     full: (b) =>
-      expect(b.attention.find((a: any) => a.kind === "FAILED_RUN").detail).toBe(
+      expect(b.data.find((a: any) => a.kind === "FAILED_RUN").detail).toBe(
         `CREDENTIAL_REVOKED: ${QUOTING_MESSAGE}`,
       ),
   },
