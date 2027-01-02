@@ -2,7 +2,7 @@
 "componode": patch
 ---
 
-Role-gated reads and catalog read fixes (spec `116-bugfix-ux-role-gating`):
+Role-gated reads and catalog read fixes (spec `117-bugfix-ux-role-gating`):
 
 - **Product health can change after upgrading** for instances with a manual
   environment override: health now groups them by the overridden environment,

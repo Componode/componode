@@ -68,7 +68,7 @@ export function UxImportersPage() {
   const requireOpenshiftTarget = policy.data?.policy.requireOpenshiftTarget ?? false;
   useClampPage(list, configs.data?.pagination);
   const summary = useDashboardSummary();
-  // Credential labels are ADMIN-only data; other roles never ask (spec 116).
+  // Credential labels are ADMIN-only data; other roles never ask (spec 117).
   const credentials = useCredentials({ enabled: isAdmin });
 
   if (configs.isPending || (isAdmin && credentials.isPending)) {

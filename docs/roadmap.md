@@ -922,7 +922,7 @@ file tracks shipped and upcoming work — update it when a spec completes.
   process. Regression coverage forces the database-write ordering
   deterministically and proves both active phase visibility and terminal-row
   integrity.
-- `116-bugfix-ux-role-gating` — first step of the UX evolution program
+- `117-bugfix-ux-role-gating` — first step of the UX evolution program
   (ADR-142, ADR-144): VIEWER and EDITOR can browse Importers; the dashboard
   sends the audit read only for ADMIN and shows a failed read as an error;
   credential and Import Agent attention items are ADMIN-only; a product page

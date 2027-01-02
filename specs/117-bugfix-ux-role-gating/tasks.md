@@ -20,7 +20,7 @@
 
 - [X] T011 Playwright spec per role in `playwright/tests/journeys/ux-role-gating.spec.ts`
 - [X] T012 [P] `docs/openapi.yaml`, regenerated `docs/api.md`, `docs/using-the-catalog.md`
-- [X] T013 [P] `.changeset/ux-role-gating.md`, `docs/roadmap.md`, `specs/116-bugfix-ux-role-gating/spec.md` status
+- [X] T013 [P] `.changeset/ux-role-gating.md`, `docs/roadmap.md`, `specs/117-bugfix-ux-role-gating/spec.md` status
 
 ## Phase 4: Verification
 

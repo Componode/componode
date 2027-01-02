@@ -5537,7 +5537,7 @@ paths:
           schema: { type: string, format: uuid }
           description: >-
             Optional filter applying to `kind=edge` only: scope rows, totals
-            and pagination to one product (spec 116). Rejected with
+            and pagination to one product (spec 117). Rejected with
             `VALIDATION_FAILED` when combined with `kind=dependency`.
         - in: query
           name: page

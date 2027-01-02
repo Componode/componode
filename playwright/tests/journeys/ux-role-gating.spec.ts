@@ -11,8 +11,8 @@ function recordReads(page: Page): string[] {
   return paths;
 }
 
-/** Spec 116: role-gated reads, product-scoped suggestions, effective-environment health. */
-test.describe('UX role gating (spec 116)', () => {
+/** Spec 117: role-gated reads, product-scoped suggestions, effective-environment health. */
+test.describe('UX role gating (spec 117)', () => {
   for (const role of ['ADMIN', 'EDITOR', 'VIEWER'] as Role[]) {
     test(`${role}: Importers and dashboard send only permitted reads`, async ({ page, request }) => {
       const run = uid();

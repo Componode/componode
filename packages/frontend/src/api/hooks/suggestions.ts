@@ -119,7 +119,7 @@ export function useSuggestions(
 }
 
 /**
- * Every pending edge suggestion of one product (spec 116). Filtered by the
+ * Every pending edge suggestion of one product (spec 117). Filtered by the
  * server and swept page by page, so none is lost behind the global queue.
  */
 export function useProductSuggestions(productId: string | undefined) {

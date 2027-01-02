@@ -27,7 +27,7 @@ export function UxIndexPage() {
   const summary = useDashboardSummary();
   // Enabled-importer count needs the full set — fetch-all sweep (spec 068).
   const configs = useAllImporterConfigs();
-  // The audit feed is ADMIN-only (`audit:feed`) — others never ask (spec 116).
+  // The audit feed is ADMIN-only (`audit:feed`) — others never ask (spec 117).
   const isAdmin = session.data?.role === "ADMIN";
   const activity = useActivityFeed({ pageSize: 5 }, { enabled: isAdmin });
 

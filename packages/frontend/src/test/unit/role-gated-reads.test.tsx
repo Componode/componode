@@ -8,7 +8,7 @@ import { UxIndexPage } from "@/ux/app/index";
 import { UxProductDetailPage } from "@/ux/app/products/$slug";
 
 /**
- * Spec 116: which reads each role actually sends. Only the HTTP client is
+ * Spec 117: which reads each role actually sends. Only the HTTP client is
  * faked, so the real hooks decide what is requested.
  */
 
@@ -150,7 +150,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("importer list (spec 116)", () => {
+describe("importer list (spec 117)", () => {
   it.each(["VIEWER", "EDITOR"])("renders for %s without a credentials read", async (role) => {
     state.role = role;
     wrap(<UxImportersPage />);
@@ -174,7 +174,7 @@ describe("importer list (spec 116)", () => {
   });
 });
 
-describe("dashboard activity (spec 116)", () => {
+describe("dashboard activity (spec 117)", () => {
   it.each(["VIEWER", "EDITOR"])("sends no activity read and shows no card for %s", async (role) => {
     state.role = role;
     wrap(<UxIndexPage />);
@@ -200,7 +200,7 @@ describe("dashboard activity (spec 116)", () => {
   });
 });
 
-describe("product suggestions (spec 116)", () => {
+describe("product suggestions (spec 117)", () => {
   it("asks for this product's suggestions and loads every page", async () => {
     wrap(<UxProductDetailPage />, "/products/x", "/products/:slug");
     expect(await screen.findByText("suggestions: s1,s2")).toBeTruthy();
