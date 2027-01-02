@@ -929,6 +929,11 @@ file tracks shipped and upcoming work — update it when a spec completes.
   lists all of its own suggestions (`GET /suggestions?productId=`); product
   health groups instances by effective environment.
 
+- `116-agent-host-profiles` - adds per-host profiles (Devin, Claude Code,
+  Codex) and subagent definitions to `speckit-auto`, so each tool delegates
+  implementation, review and ship stages to its own worker or reviewer on its
+  own model while the neutral pipeline stays the single source of truth.
+
 ## Next — post-v1.1
 
 The shipped list above is the canonical inventory. The next initiative comes
