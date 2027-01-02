@@ -258,3 +258,7 @@ Task: "Update .github/ci/README.md"
 
 - [X] T048 [code-review: spec] Enforce the contract's "no usable classification output" fallback in `.github/workflows/ci.yml`: after the extracted base classifier exits zero, verify the output is non-empty AND parseable JSON before accepting it; malformed output must trigger the same constant full/`base-classifier-unavailable` bootstrap evidence as a nonzero exit. Extend structural validation red-first
 - [X] T049 [code-review: spec] Close the validator oracle gap in `scripts/ci/validate-ci-speed-config.mjs`: add a check that the non-pull-request event path directly invokes `node scripts/ci/classify-change.mjs` in `.github/workflows/ci.yml`, so deleting that else-branch cannot pass validation while FR-009 behavior silently disappears; demonstrate the check goes red against a workflow copy missing the invocation
+
+## Phase 14: Review Round 5
+
+- [X] T050 [code-review: standards] Remove the redundant double argv parse in `scripts/ci/classify-change.mjs` by extracting a shared args-based internal used by both `classifyChange` and `runClassificationCli`, and collapse the two identical `envValue ?? "local"` branches in `scripts/ci/write-change-skipping-evidence.mjs`; behavior-preserving refactor — existing suites must stay green without modification

@@ -290,8 +290,7 @@ function changedFilesForPullRequest(baseSha, headSha) {
   return output.split(/\r?\n/).filter((line) => line.length > 0);
 }
 
-export function classifyChange(argv = process.argv.slice(2), env = process.env) {
-  const args = parseCliArgs(argv);
+function classifyChangeFromArgs(args, env) {
   let changedFiles = null;
   let diffStatus = "not-applicable";
   if (args.eventName === "pull_request") {
@@ -313,9 +312,13 @@ export function classifyChange(argv = process.argv.slice(2), env = process.env) 
   });
 }
 
+export function classifyChange(argv = process.argv.slice(2), env = process.env) {
+  return classifyChangeFromArgs(parseCliArgs(argv), env);
+}
+
 export function runClassificationCli(argv = process.argv.slice(2), env = process.env) {
   const args = parseCliArgs(argv);
-  const document = classifyChange(argv, env);
+  const document = classifyChangeFromArgs(args, env);
   if (args.output) {
     writeJsonDocument(document, args.output);
   } else {

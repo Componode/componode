@@ -159,8 +159,7 @@ function identityValue(classification, field, envValue) {
     return classification[field];
   }
   if (field === "pr_number") return parsePrNumber(envValue);
-  if (field === "event_name") return envValue ?? "local";
-  if (["workflow", "run_id", "run_attempt", "repository"].includes(field)) return envValue ?? "local";
+  if (field === "event_name" || ["workflow", "run_id", "run_attempt", "repository"].includes(field)) return envValue ?? "local";
   return stringOrNull(envValue);
 }
 
