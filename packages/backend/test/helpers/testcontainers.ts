@@ -4,6 +4,7 @@ import { Kysely, PostgresDialect, sql } from "kysely";
 import { inject } from "vitest";
 import type { DB } from "../../src/db/types.js";
 import { runAllMigrations } from "./migrations.js";
+import { drainImportRunQueueIfAvailable } from "./import-run-drain.js";
 import {
   MAINTENANCE_DATABASE_NAME,
   TEMPLATE_DATABASE_NAME,
@@ -165,6 +166,8 @@ async function startSharedTestDb(context: SharedTestDbContext): Promise<TestDb> 
       }
     };
 
+    await attempt(() => drainImportRunQueueIfAvailable());
+
     await attempt(() => db.destroy());
 
     // Close app-level connections before dropping the clone. The application
@@ -213,6 +216,7 @@ async function startLegacyTestDb(): Promise<TestDb> {
   await runAllMigrations(db as unknown as Kysely<unknown>);
 
   const performCleanup = async () => {
+    await drainImportRunQueueIfAvailable();
     await db.destroy();
     await closeApplicationResources();
     await container.stop();
