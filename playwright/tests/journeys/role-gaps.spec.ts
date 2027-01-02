@@ -96,6 +96,8 @@ test.describe('Importer role gaps (spec 118)', () => {
         `/api/v1/importer-configs/${failedConfig}/runs/${failedRun}`,
         `/api/v1/importer-configs/${pendingConfig}/runs/${pendingRun}`,
         `/api/v1/importer-configs/${pendingConfig}`,
+        `/api/v1/importer-configs?search=${run}`,
+        '/api/v1/dashboard/attention?pageSize=100',
       ]) {
         const res = await api('GET', path);
         expect(res.status).toBe(200);
@@ -111,10 +113,7 @@ test.describe('Importer role gaps (spec 118)', () => {
       const count = (n: boolean) => (n ? 1 : 0);
 
       // List
-      // The pending run reaches the cards through the summary read, after the list.
-      const summary = page.waitForResponse((r) => r.url().includes('/api/v1/dashboard/summary'));
       await page.goto('/importers?sort=createdAt&order=desc');
-      await summary;
       await page.waitForLoadState('networkidle');
       const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: failedLabel }) });
       await expect(card).toBeVisible({ timeout: 15_000 });
@@ -159,6 +158,7 @@ test.describe('Importer role gaps (spec 118)', () => {
         await expect(page.getByText("You don't have access to this page")).toHaveCount(count(!isAdmin));
       }
 
+      // The detail and form pages read credentials for ADMIN only.
       expect(reads.includes('/api/v1/credentials')).toBe(isAdmin);
       expect(reads.includes('/api/v1/users')).toBe(isAdmin);
     });

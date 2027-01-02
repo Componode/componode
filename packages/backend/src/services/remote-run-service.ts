@@ -25,6 +25,7 @@ import { toJsonb } from "../db/json.js";
 import { envInt } from "../utils/env.js";
 import { getManifest } from "./importer-registry.js";
 import { metrics } from "../plugins/metrics.js";
+import { safeErrorType } from "./role-redaction.js";
 import { logger as appLogger } from "../plugins/logging.js";
 import { traceDbQuery } from "../plugins/tracing.js";
 import {
@@ -774,7 +775,8 @@ export class RemoteRunService implements RemoteRunHandler {
     );
     metrics.importRunErrorsTotal.inc({
       importer: entry.job.importerName,
-      errorType: payload.errorType,
+      // /metrics is unauthenticated: never label with agent-supplied free text.
+      errorType: safeErrorType(payload.errorType),
     });
     return true;
   }

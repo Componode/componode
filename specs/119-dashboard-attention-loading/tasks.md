@@ -41,11 +41,11 @@ Paths are under `packages/` unless stated.
 
 ## Phase 7: Polish
 
-- [ ] T018 Playwright in `playwright/tests/journeys/`: dashboard and attention per role (VIEWER, EDITOR, ADMIN), numbers match linked lists, panel failure isolation (route interception), freshness filters, request bounds on dashboard / importer list / product detail; update every existing spec that reads `attention`, `lastRuns` or `coverage` from the old summary
+- [X] T018 Playwright in `playwright/tests/journeys/`: dashboard and attention per role (VIEWER, EDITOR, ADMIN), numbers match linked lists, panel failure isolation (route interception), freshness filters, request bounds on dashboard / importer list / product detail; update every existing spec that reads `attention`, `lastRuns` or `coverage` from the old summary
 - [X] T019 `docs/openapi.yaml` for all contracts/api.md changes, run `docs:api`; update `docs/using-the-catalog.md`, `docs/credentials-and-access.md` if role behaviour is described there, `docs/ux.md`, `docs/roadmap.md` (ship step 2, revise Next)
 - [X] T020 ADR-142 Amendment 2 (attention kinds incl. `STALE_SOURCE`, two endpoints, freshness states and filters, run error type list), ADR-119 amendment for the Source read `freshness`; back-pointers on every amended ADR and `researches/architecture-decisions.md`; check ADR-137 wording on the dashboard attention contract
 - [X] T021 `.changeset/` naming `"componode"` (minor): dashboard totals can drop after upgrade and why; summary read shape changed
-- [ ] T022 Record after-figures (build chunk sizes, dashboard request count and JSON bytes) in `quickstart.md`
+- [X] T022 Record after-figures (build chunk sizes, dashboard request count and JSON bytes) in `quickstart.md`
 
 ## Dependencies
 

@@ -478,7 +478,7 @@ Left unfixed by specs 117 ([PR 422](https://github.com/Componode/componode/pull/
 
 | # | Finding | Take it in |
 | --- | --- | --- |
-| F1 | An agent-supplied `errorType` is free text, up to 100 characters, returned to every role, so it can carry an admin-only name | Fixed in spec 119: confirmed by test; non-ADMIN reads return only recognised types. The unauthenticated `/metrics` `errorType` label still carries the raw value; take it with F10 |
+| F1 | An agent-supplied `errorType` is free text, up to 100 characters, returned to every role, so it can carry an admin-only name | Fixed in spec 119: confirmed by test; non-ADMIN reads return only recognised types, and the unauthenticated `/metrics` `errorType` label carries the same recognised value |
 | F2 | Run errors can still be sorted by the `errorMessage` that non-ADMIN users cannot see | Fixed in spec 119: confirmed by test; non-ADMIN sorting and filtering use the shown values |
 | F3 | The frontend checks `FORBIDDEN` in `app.tsx`, but the API returns `AUTH_FORBIDDEN`, so a 403 shows a generic toast | Fixed in spec 119: confirmed by test |
 | F4 | `tls-certificate-import.test.ts` (US4) reads the dependency edge right after `COMPLETED`, before it is written; it failed once | Fixed in spec 119: confirmed by delaying the edge pass; the test drains the run queue |

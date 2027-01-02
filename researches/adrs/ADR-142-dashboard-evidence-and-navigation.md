@@ -154,7 +154,9 @@ decisions leave open are enumerated contracts.
   an Import Agent supplies `errorType` as free text. This refines Amendment 1:
   non-ADMIN reads return an unlisted value as `RUNTIME_ERROR`, and their
   `errorType` filter and `errorType` / `errorMessage` sorts act on the returned
-  values. Stored rows and ADMIN reads are unchanged.
+  values. Stored rows and ADMIN reads are unchanged. The `errorType` label of
+  `import_run_errors_total` on the unauthenticated `/metrics` uses the same
+  replaced value.
 
 **Rationale**: separate reads let each panel fail on its own. A closed type
 list cannot carry a name, and filtering or sorting on a hidden value would

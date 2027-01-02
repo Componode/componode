@@ -60,7 +60,7 @@ import {
   syncManagedCheck,
 } from "./url-check-service.js";
 import { resolveHubTargetProfile } from "./hub-target-service.js";
-import { failureReason } from "./role-redaction.js";
+import { failureReason, safeErrorType } from "./role-redaction.js";
 import {
   deleteAbsentBomEntries,
   processBomEntries,
@@ -1617,7 +1617,10 @@ async function worker(runId: string): Promise<void> {
     });
 
     if (importerName) {
-      metrics.importRunErrorsTotal.inc({ importer: importerName, errorType });
+      metrics.importRunErrorsTotal.inc({
+        importer: importerName,
+        errorType: safeErrorType(errorType),
+      });
     }
   } finally {
     runningControllers.delete(runId);

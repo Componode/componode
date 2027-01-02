@@ -12,6 +12,7 @@ const { RemoteRunService } = await import(
 );
 import type { RemoteJobContext } from "../../src/services/remote-run-service.js";
 const { agentTargetNeed } = await import("../../src/services/remote-run-service.js");
+const { metrics } = await import("../../src/plugins/metrics.js");
 
 function makeJob(runId: string, agentId: string): RemoteJobContext {
   return {
@@ -302,6 +303,28 @@ describe("RemoteRunService dispatch mechanics", () => {
     await svc.onRunComplete("agent-1", "run-1", { result: "COMPLETED" });
     const failed = store.updates.filter((u) => u.patch.status === "FAILED");
     expect(failed).toHaveLength(0);
+  });
+
+  // The errorType is agent-supplied free text and /metrics is unauthenticated.
+  it("labels the error metric with a recognised errorType only", async () => {
+    const inc = vi.spyOn(metrics.importRunErrorsTotal, "inc");
+    const store = fakeStore({ "run-1": makeJob("run-1", "agent-1") });
+    const svc = new RemoteRunService(sessions, { store });
+    sessions.connected.add("agent-1");
+    await svc.enqueue("run-1");
+    await svc.onJobAck("agent-1", "run-1", { accepted: true });
+
+    for (const errorType of ["secret-agent-name", "VALIDATION_FAILED"]) {
+      await svc.onRunError("agent-1", "run-1", { errorType, errorMessage: "x" });
+    }
+
+    expect(inc.mock.calls.map(([labels]) => (labels as { errorType: string }).errorType)).toEqual([
+      "RUNTIME_ERROR",
+      "VALIDATION_FAILED",
+    ]);
+    // The stored row keeps what the agent sent; ADMIN reads it unchanged.
+    expect(store.insertRunError).toHaveBeenCalledWith("run-1", null, "secret-agent-name", "x");
+    inc.mockRestore();
   });
 
   it("runs the auto-group pass before staging suggestions on COMPLETED (ADR-129)", async () => {

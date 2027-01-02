@@ -33,23 +33,21 @@ test.describe('UX role gating (spec 117)', () => {
       expect(config.status, JSON.stringify(config.body)).toBe(201);
 
       const api = await apiLogin(request, BASE, role);
-      const summary = await api('GET', '/api/v1/dashboard/summary');
-      expect(summary.status).toBe(200);
-      const leaked = JSON.stringify(summary.body.attention);
-      if (role === 'ADMIN') {
-        // The queue is capped; higher-ranked items may fill it in a full run.
-        if (summary.body.attention.length < 20) expect(leaked).toContain('CREDENTIAL_EXPIRING');
-      } else {
-        expect(leaked).not.toContain('CREDENTIAL_EXPIRING');
-        expect(leaked).not.toContain('OFFLINE_AGENT');
-        expect(leaked).not.toContain(`pw-expiring-${run}`);
+      // Searched by label, so other specs' items cannot push the row off a page.
+      const expiring = await api('GET', `/api/v1/dashboard/attention?search=pw-expiring-${run}`);
+      expect(expiring.status).toBe(200);
+      expect(expiring.body.pagination.total).toBe(role === 'ADMIN' ? 1 : 0);
+      if (role !== 'ADMIN') {
+        const adminOnly = await api('GET', '/api/v1/dashboard/attention?kind=CREDENTIAL_EXPIRING,OFFLINE_AGENT');
+        expect(adminOnly.body.pagination.total).toBe(0);
       }
 
       await loginPage(page, role);
       const reads = recordReads(page);
       await page.goto('/importers?sort=createdAt&order=desc');
       await expect(page.getByRole('link', { name: `pw-gate-${run}` })).toBeVisible({ timeout: 15_000 });
-      expect(reads.includes('/api/v1/credentials')).toBe(role === 'ADMIN');
+      // Credential labels come with the list row (spec 119).
+      expect(reads.includes('/api/v1/credentials')).toBe(false);
 
       reads.length = 0;
       await page.goto('/');
