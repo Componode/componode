@@ -38,6 +38,14 @@ contract test; see spec.md FR-006 and evidence.md for the mutation-testing ratio
 - [x] T017 [code-review: spec+standards] Implement the US2 independent teardown test the spec requires: gate-parked worker + `TestDb.cleanup()` initiated while parked, assert cleanup pending, release gate, assert completion with no error noise — the gate seam makes the structural-coverage escape hatch inapplicable
 - [x] T018 [code-review: standards] Smell batch in the test file: merge makeImporter/makeGatedImporter via optional gate, extract shared component-row factory, parameterize the config/trigger helper instead of the inline copy, rename countProbeSuggestions honestly (or filter by probe), extract the padding count constant and drop the unused parameter; annotate T001/T002 drift in this file
 
+## Phase 6: Review round 2
+
+- [x] T019 [code-review: spec+standards] Fix the cleanup-test assertion hole: capture cleanup rejection in a `cleanupError` variable and assert it is undefined after settlement — currently both fulfill and reject paths only set the settled flag, so a failed cleanup passes invisibly, violating SC-003's no-error-noise requirement
+- [x] T020 [code-review: spec] Document the `vi.resetModules` limitation honestly in the import-run-drain helper comment, spec edge cases, and evidence.md: once modules reset, the old service instance's queue is orphaned and unreachable, so the funnel protection requires the discipline that tests never reset modules while workers are in flight (no current suite does); correct the "provably exact" overclaim
+- [x] T021 [code-review: spec] Document the scheduler-cron residual in spec edge cases: cron-fired runs can enqueue after the point-in-time drain but before truncate/drop completes; accepted residual because pausing the scheduler violates FR-002 and exposure is minute-scale
+- [x] T022 [code-review: standards] Extract the shared probe config-create/trigger flow into drain-fixtures.ts so both drain suites use it instead of the inline duplicate
+- [x] T023 [code-review: spec+standards] Correct stale artifacts: evidence.md must record the actual round-1 lane result (134/134 files, 1039/1039 tests — the 133/1038 numbers predate the cleanup test); plan.md regression design must reflect three tests across two files with real teardown coverage; replace the volatile "21 test files" count with caller-neutral wording in spec/evidence
+
 ## Dependencies
 
 - T001/T002 independent of each other, both before T003/T004

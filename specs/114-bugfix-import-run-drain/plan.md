@@ -41,7 +41,7 @@ test/helpers/testcontainers.ts — both cleanup paths
 
 ### Why funnels, not test files
 
-`truncateImportTables` (21 files) and `TestDb.cleanup()` (all files) are the
+`truncateImportTables` (every funnel caller) and `TestDb.cleanup()` (all files) are the
 only two places tests take database-destroying actions. Fixing the funnels
 fixes every current and future test file with zero per-file edits (SC-004).
 
@@ -59,8 +59,9 @@ Test helpers already import `src` services in test code throughout the suite.
 
 ## Regression coverage design
 
-Two focused integration tests in one new file
-`packages/backend/test/integration/import-run-drain.test.ts`:
+Three focused integration tests across two files
+(`packages/backend/test/integration/import-run-drain.test.ts` and
+`import-run-drain-cleanup.test.ts`):
 
 1. **Drain materializes post-completion artifacts** (US3/FR-005): run a
    local import through the `importer-registry` mock seam (sbom-file shape
@@ -79,10 +80,13 @@ Two focused integration tests in one new file
    intermittently observable (two mutation runs stayed green). Red evidence:
    mutation runs fail in ~800 ms on both discriminators.
 
-Teardown coverage (US2/FR-004) is structural: the cleanup paths are shared,
-so the race-free pattern plus code inspection of the funnel wiring covers it;
-a dedicated test starts a run late and verifies cleanup completes without
-error noise where practical.
+Teardown coverage (US2/FR-004) was initially planned as structural, but
+review round 1 noted the gate seam makes a real test practical — so the
+final coverage is three tests across two files: the dedicated
+`import-run-drain-cleanup.test.ts` parks a worker at the gate, initiates
+`TestDb.cleanup()`, proves it cannot settle, releases the gate, and asserts
+error-free completion. It lives in its own file because the test
+deliberately consumes the clone database.
 
 ## Validation plan
 

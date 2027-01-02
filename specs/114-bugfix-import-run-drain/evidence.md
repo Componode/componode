@@ -9,8 +9,8 @@ p-queue task. Three consequences followed:
 
 1. Polling tests that wait for `COMPLETED` race the worker even when written
    perfectly — the worker keeps writing after the status flip.
-2. `truncateImportTables` (the shared `beforeEach` funnel for 21 integration
-   test files) could fire `TRUNCATE ... ACCESS EXCLUSIVE` against a live
+2. `truncateImportTables` (the shared `beforeEach` funnel for the
+   integration suite) could fire `TRUNCATE ... ACCESS EXCLUSIVE` against a live
    worker. The lock-ordering lottery decides between a harmless wait, an FK
    violation inside a pass, or the `deadlock detected` victim seen in CI.
 3. File teardown had the same shape: workers outlived connection teardown,
@@ -102,15 +102,17 @@ in `import-run-drain-cleanup.test.ts` because it deliberately consumes the
 clone database. Gate entry is now directly observed via the `onParked` flag
 rather than inferred from the RUNNING status (review finding S3), and the
 unsound `DATABASE_URL` guard was replaced by try/catch-import semantics —
-provably exact because workers can only exist if the service module
-evaluated, in which case the import resolves from cache regardless of later
-env manipulation (review finding S2). Shared probe machinery lives in
+exact for any single module instance graph because workers can only exist
+if the service module evaluated, in which case the import resolves from
+cache regardless of later env manipulation (review finding S2). The
+`vi.resetModules()` orphaning limitation is documented in the spec edge
+cases and the helper comment as an accepted, disciplined residual. Shared probe machinery lives in
 `test/helpers/drain-fixtures.ts`.
 
 ## Full-lane validation (T008 / SC-002)
 
-Full backend integration lane with the fix: **133/133 files, 1038/1038 tests
-passed**, zero `deadlock detected` occurrences, zero unhandled rejections.
+Full backend integration lane with the fix: **134/134 files, 1039/1039 tests
+passed** (re-run after round-1 changes added the cleanup suite), zero `deadlock detected` occurrences, zero unhandled rejections.
 Four `driver has already been destroyed` log lines remain — all from
 `AgentSessionService.reconcileOrphans`, a session-reconciliation **interval
 timer** unrelated to import-run workers. They are failure-isolated

@@ -140,6 +140,40 @@ export async function seedProbeTarget(db: TestDb["db"], tag: string): Promise<vo
   });
 }
 
+// Shared create-config-and-trigger flow for the probe importer shape. The
+// caller wires the module mock itself because vi.mock registration is
+// per-file; this helper is the HTTP duplication both drain suites share.
+export async function triggerProbeRun(
+  app: { inject: (opts: unknown) => Promise<{ statusCode: number; json: () => any }> },
+  auth: { cookies: Record<string, string>; headers: Record<string, string> },
+  tag: string,
+): Promise<string> {
+  const createRes = await app.inject({
+    method: "POST",
+    url: "/api/v1/importer-configs",
+    ...auth,
+    payload: {
+      importerName: "sbom-file",
+      label: `drain-${tag}`,
+      scope: { sbomUrl: "https://sbom.example.com/doc.json", componentSlug: `drain-target-${tag}` },
+      secretRefs: [],
+    },
+  });
+  if (createRes.statusCode !== 201) {
+    throw new Error(`config creation failed: ${createRes.statusCode}`);
+  }
+  const configId = createRes.json().config.id;
+  const trigger = await app.inject({
+    method: "POST",
+    url: `/api/v1/importer-configs/${configId}/trigger`,
+    ...auth,
+  });
+  if (trigger.statusCode !== 202) {
+    throw new Error(`trigger failed: ${trigger.statusCode}`);
+  }
+  return trigger.json().runId;
+}
+
 // Counts every staged BOM suggestion row. Honest scope: the suites truncate
 // before each scenario, so an unfiltered count is equivalent to a per-probe
 // count while staying immune to tagging mistakes.

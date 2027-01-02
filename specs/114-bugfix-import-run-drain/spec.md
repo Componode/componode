@@ -48,8 +48,8 @@ the root cause with a tight-polling reproduction harness:
 A backend integration test that starts an import run, waits for its terminal
 status, and then truncates import tables in `beforeEach` must never deadlock,
 never cause post-completion pass failures from truncated-away rows, and never
-lose post-completion artifacts to truncation. Today every one of the 21 test
-files using `truncateImportTables` carries this race with no way to avoid it.
+lose post-completion artifacts to truncation. Today every test
+file using the `truncateImportTables` funnel carries this race with no way to avoid it.
 
 **Why this priority**: This is the CI flake itself — green-main reliability
 is a stated initiative goal, and the flake blocks unrelated PRs.
@@ -144,9 +144,21 @@ sleeps.
   requires new machinery (no passive queue state exists to observe), which
   would violate FR-002 — it is filed as follow-up issue #414 rather than
   silently expanding this bugfix.
-- **A run started *during* drain**: not possible in the test funnel
-  interleavings this spec covers (no concurrent test code runs during
+- **A run started *during* drain**: not possible from test code in the
+  funnel interleavings this spec covers (no concurrent test code runs during
   `beforeEach`/cleanup); the drain is a point-in-time quiesce, not a pause.
+  One accepted residual: cron-scheduled runs (`scheduler-service`) are
+  application code, not test code — a cron firing after the drain resolves
+  but before truncate/drop completes can enqueue a fresh worker and recreate
+  the overlap. Accepted because pausing the scheduler violates FR-002 and
+  exposure is minute-scale against millisecond-scale truncate windows.
+- **Module resets** (`vi.resetModules()`): resetting while workers are in
+  flight orphans the original service instance — its queue becomes
+  unreachable and the drain finds a fresh empty one. The funnel contract
+  therefore requires one discipline: never reset modules while import
+  workers are in flight. No current suite does; closing the hole would
+  require production-side registry machinery disproportionate to this
+  bugfix.
 - **Stuck/hung worker**: drain inherits the worker's lifetime; test hook
   timeouts bound the wait and surface the real hang instead of a flake.
 - **Failure-path noise**: when a worker's own catch-path bookkeeping throws
@@ -166,8 +178,8 @@ sleeps.
   is a passive wait on existing queue state — no pause, no cancellation, no
   new lifecycle, no shutdown hooks.
 - **FR-003**: `truncateImportTables` in `packages/backend/test/helpers/api.ts`
-  MUST await the drain before issuing `TRUNCATE`, so all 21 funnel test files
-  are fixed without per-file edits.
+  MUST await the drain before issuing `TRUNCATE`, so every funnel test file
+  is fixed without per-file edits.
 - **FR-004**: The shared `TestDb.cleanup()` path in
   `packages/backend/test/helpers/testcontainers.ts` MUST await the drain
   before dropping/destroying the database, covering both the template-clone

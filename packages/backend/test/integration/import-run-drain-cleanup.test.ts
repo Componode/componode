@@ -13,6 +13,7 @@ import {
   seedProbeLibrary,
   seedPaddingLibraries,
   seedProbeTarget,
+  triggerProbeRun,
 } from "../helpers/drain-fixtures.js";
 
 // Spec 114 (issue #410), user story 2 — database teardown must never race an
@@ -96,24 +97,7 @@ describe("import run drain at database teardown (spec 114 / issue #410)", () => 
     (getImporter as ReturnType<typeof vi.fn>).mockResolvedValue(
       makeProbeImporter(probeAssets("cleanup"), { gate, onParked: () => { parked = true; } }),
     );
-    const createRes = await app.inject({
-      method: "POST",
-      url: "/api/v1/importer-configs",
-      ...authed(),
-      payload: {
-        importerName: "sbom-file",
-        label: "drain-cleanup",
-        scope: { sbomUrl: "https://sbom.example.com/doc.json", componentSlug: "drain-target-cleanup" },
-        secretRefs: [],
-      },
-    });
-    expect(createRes.statusCode).toBe(201);
-    const trigger = await app.inject({
-      method: "POST",
-      url: `/api/v1/importer-configs/${createRes.json().config.id}/trigger`,
-      ...authed(),
-    });
-    expect(trigger.statusCode).toBe(202);
+    await triggerProbeRun(app, authed(), "cleanup");
 
     // Exact proof the worker is parked lock-free at the gate.
     for (let poll = 0; poll < 500 && !parked; poll += 1) {
@@ -122,12 +106,14 @@ describe("import run drain at database teardown (spec 114 / issue #410)", () => 
     expect(parked).toBe(true);
 
     let cleanupSettled = false;
+    let cleanupError: unknown;
     const cleanupPromise = testDb.cleanup().then(
       () => {
         cleanupSettled = true;
       },
-      () => {
+      (error: unknown) => {
         cleanupSettled = true;
+        cleanupError = error;
       },
     );
 
@@ -146,6 +132,9 @@ describe("import run drain at database teardown (spec 114 / issue #410)", () => 
     }
     await cleanupPromise;
     expect(cleanupSettled).toBe(true);
+    // SC-003: teardown completes without error noise — a rejected cleanup
+    // must fail the test, not pass invisibly as a settled promise.
+    expect(cleanupError).toBeUndefined();
 
     // Nothing further can be asserted against the dropped clone — the
     // contract is the ordering itself, and vitest surfaces any unhandled

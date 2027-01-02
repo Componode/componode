@@ -14,6 +14,7 @@ import {
   seedPaddingLibraries,
   seedProbeTarget,
   countAllBomSuggestions,
+  triggerProbeRun,
 } from "../helpers/drain-fixtures.js";
 
 // Spec 114 (issue #410) — import workers keep writing after the terminal
@@ -98,27 +99,7 @@ describe("import run drain (spec 114 / issue #410)", () => {
 
   async function createConfigAndTrigger(tag: string, importer = makeProbeImporter(probeAssets(tag))): Promise<string> {
     (getImporter as ReturnType<typeof vi.fn>).mockResolvedValue(importer);
-    const createRes = await app.inject({
-      method: "POST",
-      url: "/api/v1/importer-configs",
-      ...authed(),
-      payload: {
-        importerName: "sbom-file",
-        label: `drain-${tag}`,
-        scope: { sbomUrl: "https://sbom.example.com/doc.json", componentSlug: `drain-target-${tag}` },
-        secretRefs: [],
-      },
-    });
-    expect(createRes.statusCode).toBe(201);
-    const configId = createRes.json().config.id;
-
-    const trigger = await app.inject({
-      method: "POST",
-      url: `/api/v1/importer-configs/${configId}/trigger`,
-      ...authed(),
-    });
-    expect(trigger.statusCode).toBe(202);
-    return trigger.json().runId;
+    return triggerProbeRun(app, authed(), tag);
   }
 
   async function waitForTerminal(runId: string): Promise<void> {
