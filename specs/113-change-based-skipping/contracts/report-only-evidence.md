@@ -29,7 +29,8 @@ It additionally:
 3. runs classification for every event, with non-PR events represented as
    full/not-applicable report-only evidence
 4. writes `change-classification/classification.json`
-5. uploads it as `change-classification`
+5. uploads it as `change-classification` with `if: always()` so cancellation after
+   classification does not silently omit already-produced durable evidence
 6. appends the human summary to `GITHUB_STEP_SUMMARY`
 
 Classification must not appear in any validation job/step `if` expression.
@@ -64,6 +65,10 @@ Rules:
 - malformed CLI invocation exits nonzero
 - output write failure exits nonzero
 - the writer appends a concise human summary when `GITHUB_STEP_SUMMARY` is set
+- aggregate workflow invocation supplies `CHANGE_PR_NUMBER`, `CHANGE_BASE_REF`,
+  `CHANGE_HEAD_REF`, `CHANGE_BASE_SHA`, and `CHANGE_HEAD_SHA` so missing or
+  invalid classification still produces evidence with pull-request/revision
+  fallback identity
 
 ### Trust boundary
 

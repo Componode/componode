@@ -12,6 +12,7 @@ import {
 import {
   compareOutcome,
   createEvidenceDocument,
+  loadClassification,
   parseEvidenceCliArgs,
   rollUpJobLane,
 } from "../write-change-skipping-evidence.mjs";
@@ -435,3 +436,42 @@ test("classification input with an incomplete lane matrix is invalid evidence in
   assert.equal(document.overall_class, null);
   assert.ok(document.outcomes.every((outcome) => outcome.comparison === "not-collected"));
 });
+
+test("classification input with invalid typed identity fields is invalid evidence input", () => {
+  const directory = tempDir();
+  const invalidCases = [
+    ["event_name", 42],
+    ["workflow", null],
+    ["run_id", 777],
+    ["run_attempt", 2],
+    ["repository", null],
+    ["pr_number", "113"],
+    ["pr_number", 0],
+    ["base_ref", 42],
+    ["head_ref", ""],
+    ["base_sha", 123],
+    ["base_sha", "abc"],
+    ["head_sha", "z".repeat(40)],
+    ["generated_at", "not-a-date"],
+  ];
+
+  for (const [field, value] of invalidCases) {
+    const classification = classificationFor(["specs/example.md"]);
+    classification[field] = value;
+    const classificationPath = writeJson(
+      path.join(directory, `${field}-invalid.json`),
+      classification,
+    );
+    assert.equal(loadClassification(classificationPath).status, "invalid", `${field}=${String(value)}`);
+  }
+});
+
+test("classification input rejects partial as a granular lane decision", () => {
+  const directory = tempDir();
+  const classification = classificationFor(["docs/guide.md"]);
+  classification.lane_decisions.find((decision) => decision.scope === "validation").decision = "partial";
+  const classificationPath = writeJson(path.join(directory, "partial-granular.json"), classification);
+
+  assert.equal(loadClassification(classificationPath).status, "invalid");
+});
+

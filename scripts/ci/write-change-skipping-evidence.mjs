@@ -29,7 +29,7 @@ const SCOPES = {
 const VALID_CLASSES = new Set(["inert", "docs", "full"]);
 const VALID_CLASSIFIER_SOURCES = new Set(["base-branch", "base-unavailable", "not-pull-request"]);
 const VALID_DIFF_STATUSES = new Set(["ok", "unavailable", "not-applicable"]);
-const VALID_PREDICTIONS = new Set(["run", "skip", "partial", "always-run", "independent"]);
+const VALID_GRANULAR_PREDICTIONS = new Set(["run", "skip", "always-run", "independent"]);
 const VALID_DECISION_SCOPES = new Set(["validation", "control", "independent"]);
 const REQUIRED_CLASSIFICATION_LANES = new Set([
   "ci-config",
@@ -164,6 +164,30 @@ function identityValue(classification, field, envValue) {
   return stringOrNull(envValue);
 }
 
+function nonEmptyString(value) {
+  return typeof value === "string" && value.length > 0;
+}
+
+function nullableNonEmptyString(value) {
+  return value === null || nonEmptyString(value);
+}
+
+function validNullablePrNumber(value) {
+  return value === null || (Number.isInteger(value) && value > 0);
+}
+
+function validNullableSha(value) {
+  return value === null || (typeof value === "string" && /^[0-9a-f]{40}$/i.test(value));
+}
+
+function validIsoTimestamp(value) {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
+
 function validateClassificationShape(value) {
   return Boolean(
     value &&
@@ -171,6 +195,17 @@ function validateClassificationShape(value) {
       value.schema_version === 1 &&
       value.kind === "change-classification" &&
       value.enforcement_mode === "report-only" &&
+      nonEmptyString(value.event_name) &&
+      nonEmptyString(value.workflow) &&
+      nonEmptyString(value.run_id) &&
+      nonEmptyString(value.run_attempt) &&
+      nonEmptyString(value.repository) &&
+      validNullablePrNumber(value.pr_number) &&
+      nullableNonEmptyString(value.base_ref) &&
+      nullableNonEmptyString(value.head_ref) &&
+      validNullableSha(value.base_sha) &&
+      validNullableSha(value.head_sha) &&
+      validIsoTimestamp(value.generated_at) &&
       VALID_CLASSES.has(value.overall_class) &&
       VALID_CLASSIFIER_SOURCES.has(value.classifier_source) &&
       VALID_DIFF_STATUSES.has(value.diff_status) &&
@@ -195,7 +230,7 @@ function validateClassificationShape(value) {
           decision &&
           typeof decision.lane === "string" &&
           decision.lane.length > 0 &&
-          VALID_PREDICTIONS.has(decision.decision) &&
+          VALID_GRANULAR_PREDICTIONS.has(decision.decision) &&
           VALID_DECISION_SCOPES.has(decision.scope) &&
           Object.prototype.hasOwnProperty.call(decision, "job_lane") &&
           (decision.job_lane === null || typeof decision.job_lane === "string") &&

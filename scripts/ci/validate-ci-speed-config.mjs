@@ -40,6 +40,7 @@ function stepTexts(job) {
     uses: String(step?.uses ?? ""),
     if: String(step?.if ?? ""),
     with: step?.with ?? {},
+    env: step?.env ?? {},
   }));
 }
 
@@ -212,6 +213,7 @@ function validateReportOnlyClassification(workflow) {
         "change-classification upload path contains the classification JSON payload",
       );
       check(upload.with?.["if-no-files-found"] === "error", "missing change-classification artifact files fail the job");
+      check(conditionIsAlways(upload.if), "change-classification upload runs with if: always() so cancellation does not silently omit evidence");
     }
   }
 
@@ -301,6 +303,20 @@ function validateAggregateChangeEvidence(jobs, jobId, scope, outcomeLanes) {
     for (const lane of outcomeLanes) {
       const needle = `--outcome ${lane}="\${{ needs.${lane}.result }}"`;
       check(run.includes(needle), `aggregate ${jobId} evidence writer receives explicit needs.${lane}.result`);
+    }
+    const env = write.env ?? {};
+    const expectedEnv = {
+      CHANGE_PR_NUMBER: "github.event.pull_request.number",
+      CHANGE_BASE_REF: "github.event.pull_request.base.ref",
+      CHANGE_HEAD_REF: "github.event.pull_request.head.ref",
+      CHANGE_BASE_SHA: "github.event.pull_request.base.sha",
+      CHANGE_HEAD_SHA: "github.event.pull_request.head.sha",
+    };
+    for (const [key, expression] of Object.entries(expectedEnv)) {
+      check(
+        String(env[key] ?? "").includes(expression),
+        `aggregate ${jobId} evidence writer receives ${key} fallback identity`,
+      );
     }
   }
 

@@ -130,13 +130,22 @@ Recorded before implementation on 2027-01-02 from `.github/workflows/ci.yml`,
   classifier execution failure was red before `.github/workflows/ci.yml` routed
   nonzero classifier execution into the same constant bootstrap fallback. The
   validator also gained the symmetric `ci.yml` `push.paths` prohibition.
+- Second review hardening: structural evidence-identity checks were red before
+  both aggregate evidence steps received `CHANGE_PR_NUMBER`, base/head refs,
+  and base/head SHAs. The classification artifact upload now uses
+  `if: always()` so cancellation after classification does not silently omit
+  durable evidence. Evidence-input validation was also strengthened with
+  red-first invalid-type fixtures: typed identity fields, nullable 40-hex
+  SHAs, ISO timestamps, and granular lane decisions are checked, and `partial`
+  is rejected inside granular classification input because it exists only as a
+  job-rollup value.
 
 ## Final validation evidence
 
 Final full validation after the last code/docs/test edit:
 
-- `pnpm test:ci-scripts`: **137/137 passed**.
-- `node scripts/ci/validate-ci-speed-config.mjs`: **373/373 checks passed**.
+- `pnpm test:ci-scripts`: **139/139 passed**.
+- `node scripts/ci/validate-ci-speed-config.mjs`: **384/384 checks passed**.
 - `node scripts/ci/validate-quick-wins-config.mjs`: **68 checks passed, 0
   failed**.
 - `node scripts/ci/validate-release-safety-config.mjs`: passed.

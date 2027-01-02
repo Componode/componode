@@ -68,7 +68,7 @@ always-present/independent control lane.
 | Field | Type | Rule |
 |---|---|---|
 | `lane` | string | Stable capability/control identifier |
-| `decision` | enum | `run`, `skip`, `partial`, `always-run`, or `independent` |
+| `decision` | enum | `run`, `skip`, `always-run`, or `independent`; `partial` is not valid here because it is a job-rollup result, not a granular capability decision |
 | `scope` | enum | `validation`, `control`, or `independent` |
 | `job_lane` | string/null | Existing job lane used for evidence rollup when applicable |
 | `reason` | string | Short stable explanation |
@@ -77,8 +77,6 @@ Decision meanings:
 
 - `run`: future enforcement would run the capability.
 - `skip`: future enforcement would skip the capability.
-- `partial`: the existing job contains both run and skip capabilities, so a
-  job-level outcome cannot attribute failures internally.
 - `always-run`: control/required-reporting presence is never skipped by change
   classification.
 - `independent`: another ratified policy owns the decision; currently this is
@@ -96,6 +94,10 @@ One comparison row in aggregate evidence.
 | `outcome_source` | enum | `aggregate-needs`, `external-required-check`, `not-collected`, or `classification-missing` |
 | `comparison` | enum | `safe`, `unsafe`, `indeterminate`, `not-applicable`, or `not-collected` |
 | `reason` | string | Stable machine-readable explanation |
+
+`partial` is valid only in this rolled-up evidence field: the existing job contains
+both run and skip capabilities, so a job-level outcome cannot attribute failures
+internally.
 
 Comparison rules:
 
