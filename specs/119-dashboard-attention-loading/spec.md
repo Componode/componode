@@ -134,7 +134,8 @@ full-collection sweep, a read for an unopened tab, or a per-row read.
   instances that are not `GONE` on active non-library components. Trailing
   7-day deltas use the same populations.
 - **FR-004**: Libraries and `GONE` instances MUST appear only as separately
-  labelled counts, each linking to a list that shows that population.
+  labelled counts. A count links to a list only when a list of the same records
+  exists; there is no instance list, so instance figures are not links.
 - **FR-005**: Every count link MUST open a list whose default (or linked
   filter) total equals the count.
 - **FR-006**: Every ratio MUST show numerator and denominator; an empty
