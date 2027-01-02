@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { uuidv7 } from "uuidv7";
+import { drainImportRunQueueIfAvailable } from "./import-run-drain.js";
 
 /**
  * Shared helpers for Fastify app.inject()-based integration tests.
@@ -121,13 +122,7 @@ export async function truncateImportTables(db: import("kysely").Kysely<unknown>)
   // ACCESS EXCLUSIVE truncation against an in-flight worker is the deadlock
   // source this helper exists in front of. Draining first makes the race
   // impossible rather than merely unlikely.
-  // Guarded like the cleanup path: suites that never boot the app have no
-  // workers to drain, and loading the service without DATABASE_URL would
-  // throw at module scope.
-  if (process.env.DATABASE_URL) {
-    const { drainImportRunQueue } = await import("../../src/services/import-run-service.js");
-    await drainImportRunQueue();
-  }
+  await drainImportRunQueueIfAvailable();
   await sql`
     TRUNCATE TABLE
       source_instance_memberships,

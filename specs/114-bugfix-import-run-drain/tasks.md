@@ -2,6 +2,11 @@
 
 ## Phase 1: Red-first regression coverage
 
+<!-- Design-drift annotation (T012/review round 1): T001/T002's original mechanism —
+web-url mock fetch and repeated literal terminal-edge race iterations — was replaced
+during implementation by the sbom-file registry seam and the deterministic gate-parked
+contract test; see spec.md FR-006 and evidence.md for the mutation-testing rationale. -->
+
 - [x] T001 [US3] Create `packages/backend/test/integration/import-run-drain.test.ts` with the drain-semantics test: real web-url import (mocked fetch mirroring `importers-other.test.ts` setup), poll terminal status, call `drainImportRunQueue` imported from `../../src/services/import-run-service.js`, then assert post-completion artifacts (edge suggestions or BOM/edge-pass effects as applicable to the import shape) are fully materialized with no further waiting. Run red — the export does not exist
 - [x] T002 [US1] Add the race-free truncation test to the same file: repeated iterations of terminal-observed → immediate `truncateImportTables` with enough components per run (e.g. 30+) to widen the post-completion pass window; assert no deadlock error and capture/assert zero pass-failure noise. Run red — truncate does not drain yet
 
@@ -24,6 +29,14 @@
 
 - [x] T012 Amend spec.md (FR-006, SC-001, US1 independent test) and plan.md regression design to document the deterministic gate-parked contract test in place of the literal terminal-edge race test, with the mutation-testing rationale (the literal pattern cannot discriminate because TRUNCATE blocks on worker row locks in both worlds)
 - [x] T013 Add the symmetric `DATABASE_URL` guard to the drain call in `truncateImportTables` so db-only callers without an app boot cannot hit a module-load throw; re-run the focused suite green
+
+## Phase 5: Review round 1
+
+- [x] T014 [code-review: spec] Correct the remote-writer overclaim: hub-side remote finalization writes post-terminal in-process through the fire-and-forget frame queue (remote-run-service.ts:850-872, agent-session-service.ts:389-397). Narrow the drain doc comment in import-run-service.ts, the spec edge-case rationale, and evidence.md to local-queue scope; file a follow-up GitHub issue for the remote-finalizer race instead of expanding this spec (extending the drain there requires new machinery, violating FR-002)
+- [x] T015 [code-review: spec+standards] Replace the unsound DATABASE_URL guard with try/catch dynamic import semantics (if the module cannot evaluate no workers can exist; if cached it drains regardless of later env manipulation) and extract the shared guarded-drain helper used by both funnels, removing the exact duplication
+- [x] T016 [code-review: spec] Make gate entry directly observable in the truncation contract test (flag set inside the generator before `await gate`, polled by the test instead of relying on RUNNING alone) and amend spec FR-006/SC-001 wording to describe the bounded-window design honestly
+- [x] T017 [code-review: spec+standards] Implement the US2 independent teardown test the spec requires: gate-parked worker + `TestDb.cleanup()` initiated while parked, assert cleanup pending, release gate, assert completion with no error noise — the gate seam makes the structural-coverage escape hatch inapplicable
+- [x] T018 [code-review: standards] Smell batch in the test file: merge makeImporter/makeGatedImporter via optional gate, extract shared component-row factory, parameterize the config/trigger helper instead of the inline copy, rename countProbeSuggestions honestly (or filter by probe), extract the padding count constant and drop the unused parameter; annotate T001/T002 drift in this file
 
 ## Dependencies
 

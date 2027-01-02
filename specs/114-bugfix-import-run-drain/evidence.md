@@ -85,6 +85,28 @@ that cleanup now drains the same queue the truncation funnel drains, so no
 worker can outlive either funnel; the stability-loop noise count is the
 empirical confirmation.
 
+## Review round 1 validation
+
+Mutation evidence for both contract tests against the final shared-helper
+wiring (`drainImportRunQueueIfAvailable` neutered):
+
+- truncation contract test: **red** (`expected true to be false` — truncation
+  settled during the park);
+- cleanup contract test: **red** (same assertion — its first red proof, now
+  possible because the gate seam made the teardown test practical);
+- drain semantics test: still green — correct, because it exercises the
+  drain export directly rather than the funnel wiring.
+
+Fixed world: all three tests green across both files. The cleanup test lives
+in `import-run-drain-cleanup.test.ts` because it deliberately consumes the
+clone database. Gate entry is now directly observed via the `onParked` flag
+rather than inferred from the RUNNING status (review finding S3), and the
+unsound `DATABASE_URL` guard was replaced by try/catch-import semantics —
+provably exact because workers can only exist if the service module
+evaluated, in which case the import resolves from cache regardless of later
+env manipulation (review finding S2). Shared probe machinery lives in
+`test/helpers/drain-fixtures.ts`.
+
 ## Full-lane validation (T008 / SC-002)
 
 Full backend integration lane with the fix: **133/133 files, 1038/1038 tests
@@ -93,8 +115,11 @@ Four `driver has already been destroyed` log lines remain — all from
 `AgentSessionService.reconcileOrphans`, a session-reconciliation **interval
 timer** unrelated to import-run workers. They are failure-isolated
 (level-40 logs, not unhandled rejections), pre-existing on `main`, and outside
-this spec's scope (import runs are the only fire-and-forget queue writers;
-the session timer is a different mechanism worth a separate follow-up).
+this spec's scope. Review round 1 additionally surfaced that hub-side remote
+run finalization writes post-terminal in-process through the per-session
+fire-and-forget frame queue — the same race class for tests exercising
+remote runs, not coverable by this spec's passive-seam design. Both residual
+writers are tracked in follow-up issue #414.
 
 ## Production-behavior constraint (T009)
 

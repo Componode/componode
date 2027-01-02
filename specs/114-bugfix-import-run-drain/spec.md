@@ -23,9 +23,13 @@ the root cause with a tight-polling reproduction harness:
    inside the same queue task. Tests polling for a terminal status (e.g.
    `waitForRun`) race the worker even when perfectly written, because the
    worker keeps writing after the status flips.
-2. Import runs are the **only fire-and-forget database writers** in the
-   process; every other suggestion-pass caller awaits synchronously
-   in-request. The module-level p-queue is the single quiesce point.
+2. Import runs are the **only fire-and-forget database writers through a
+   single shared queue** in the process; every other suggestion-pass caller
+   awaits synchronously in-request. (Two narrower fire-and-forget writers
+   exist outside that queue — the agent-session sweep timer and hub-side
+   remote frame processing — but neither is implicated in the issue-#410
+   deadlock, and neither offers a passive queue seam to drain.) The
+   module-level p-queue is the single quiesce point for local workers.
 3. `TRUNCATE ... RESTART IDENTITY CASCADE` requires `ACCESS EXCLUSIVE` locks;
    a worker transaction touching the same tables in a different order creates
    a lock-ordering cycle. PostgreSQL kills one side — flaky by timing.
@@ -130,9 +134,16 @@ sleeps.
 - **Multiple concurrent runs** (`IMPORTER_MAX_CONCURRENCY`): drain waits for
   all of them, not just the most recent.
 - **Runs dispatched to agents** (remote dispatcher path): these do not use
-  the local queue or the local database; the drain covers local workers only,
-  which is correct because remote workers never write to the test database
-  in-process.
+  the local queue, so the drain does not cover them. Note this is a genuine
+  residual gap, not a non-issue: hub-side remote finalization writes
+  post-terminal in-process (observed-topology/suggestion/BOM/declared-edge
+  passes after the `COMPLETED` finalize in `remote-run-service.ts`), driven
+  by the fire-and-forget per-session frame queue in
+  `agent-session-service.ts`. A test that exercises remote runs end-to-end
+  and then truncates or tears down carries the same race class. Covering it
+  requires new machinery (no passive queue state exists to observe), which
+  would violate FR-002 — it is filed as follow-up issue #414 rather than
+  silently expanding this bugfix.
 - **A run started *during* drain**: not possible in the test funnel
   interleavings this spec covers (no concurrent test code runs during
   `beforeEach`/cleanup); the drain is a point-in-time quiesce, not a pause.
@@ -168,11 +179,17 @@ sleeps.
   race-free: truncation initiated while any part of a run's worker is still
   inside the queue must not execute its `TRUNCATE` until the worker has fully
   finished, and no post-completion write may land after the truncate. The
-  canonical implementation is a deterministic gate-parked importer rather
-  than the literal terminal-edge race, because the literal pattern cannot
-  discriminate the broken world: `TRUNCATE` blocks on worker row locks either
-  way, so a missing drain is only intermittently observable by timing
-  (proven by mutation testing — see `evidence.md`).
+  canonical implementation is a gate-parked importer whose park is directly
+  observed (a flag set inside the generator, not merely the RUNNING status),
+  rather than the literal terminal-edge race, because the literal pattern
+  cannot discriminate the broken world: `TRUNCATE` blocks on worker row locks
+  either way, so a missing drain is only intermittently observable by timing
+  (proven by mutation testing — see `evidence.md`). Determinism note: the
+  fixed world is strictly deterministic (the parked worker holds the queue
+  indefinitely, so a drained truncate can never resolve); the broken-world
+  red signal is bounded by a generous wall-clock window (two seconds against
+  tens-of-milliseconds empty-table truncation) — absolute timing-freedom is
+  impossible for this contract shape without controlling truncate internals.
 - **FR-007**: No production runtime behavior may change: importer execution,
   run bookkeeping, pass ordering, cancellation, metrics, and the remote
   dispatch path all remain exactly as they are. The only `src/` change is the

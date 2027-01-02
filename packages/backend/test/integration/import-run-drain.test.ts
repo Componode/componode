@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
-import type { DiscoveredAsset, Importer, ImporterContext } from "@componode/core";
 import { startTestDb, type TestDb } from "../helpers/testcontainers.js";
 import {
   loginAs,
@@ -8,7 +7,14 @@ import {
   csrfHeader,
   truncateImportTables,
 } from "../helpers/api.js";
-import { uuidv7 } from "uuidv7";
+import {
+  makeProbeImporter,
+  probeAssets,
+  seedProbeLibrary,
+  seedPaddingLibraries,
+  seedProbeTarget,
+  countAllBomSuggestions,
+} from "../helpers/drain-fixtures.js";
 
 // Spec 114 (issue #410) — import workers keep writing after the terminal
 // status write (post-completion passes run inside the worker). These tests
@@ -17,11 +23,12 @@ import { uuidv7 } from "uuidv7";
 // 1. after terminal status + drainImportRunQueue(), post-completion artifacts
 //    are fully materialized — the drain waits for the WHOLE worker;
 // 2. truncateImportTables cannot overlap a live worker: a gate-parked
-//    importer holds the worker inside the queue lock-free, so an undrained
+//    importer holds the worker inside the queue lock-free (proven by the
+//    onParked flag, not merely the RUNNING status), so an undrained
 //    truncate deterministically commits during the park and every worker
-//    write lands after it (the deterministic form of the issue-#410 race —
-//    a literal terminal-edge race cannot discriminate because TRUNCATE
-//    blocks on worker row locks in both worlds).
+//    write lands after it — the deterministic form of the issue-#410 race.
+//    A literal terminal-edge race cannot discriminate because TRUNCATE
+//    blocks on worker row locks in both worlds.
 
 vi.mock("../../src/services/importer-registry.js", async () => {
   const actual = await vi.importActual(
@@ -40,104 +47,6 @@ let drainImportRunQueue: (typeof ImportRunServiceT)["drainImportRunQueue"];
 
 const ADMIN_USERNAME = "admin";
 const ADMIN_PASSWORD = "AdminPassword123!";
-const PROBE_PURL_IDENTITY = "pkg:npm/drain-probe";
-
-function now() {
-  return new Date().toISOString();
-}
-
-function makeImporter(assets: DiscoveredAsset[]): Importer {
-  return {
-    name: "sbom-file",
-    version: "1.0.0",
-    async *run(
-      _config: Record<string, unknown>,
-      _secrets: Record<string, string>,
-      context: ImporterContext,
-    ) {
-      await context.reportSourceIdentity({ externalIdentity: "sbom-file:drain-test" });
-      for (const asset of assets) yield asset;
-    },
-  };
-}
-
-function makeGatedImporter(assets: DiscoveredAsset[], gate: Promise<void>): Importer {
-  return {
-    name: "sbom-file",
-    version: "1.0.0",
-    async *run(
-      _config: Record<string, unknown>,
-      _secrets: Record<string, string>,
-      context: ImporterContext,
-    ) {
-      // Park before ANY write: no ingestion transaction exists yet, so the
-      // parked worker holds no table locks. That makes the broken-world
-      // outcome deterministic — an undrained TRUNCATE completes during the
-      // park instead of blocking on worker locks, and every worker write
-      // lands afterwards in the freshly truncated tables.
-      await gate;
-      await context.reportSourceIdentity({ externalIdentity: "sbom-file:drain-test" });
-      for (const asset of assets) yield asset;
-    },
-  };
-}
-
-function probeAssets(tag: string): DiscoveredAsset[] {
-  return [
-    {
-      category: "REPOSITORY",
-      provider: "GITHUB",
-      resourceType: "sbom:document",
-      name: `drain-target-${tag}`,
-      externalId: `octo/drain-target-${tag}`,
-      slug: `drain-target-${tag}`,
-      instances: [],
-      bomEntries: [
-        {
-          purl: `${PROBE_PURL_IDENTITY}@1.0.0`,
-          name: "drain-probe",
-          evidenceSource: "SBOM_DOCUMENT",
-        },
-        // Padding entries exactly match the seeded library components, so the
-        // post-completion match pass produces a large, unambiguous batch of
-        // suggestion rows — in the broken world (no drain) they all land after
-        // the truncation and make the red signal strong instead of marginal.
-        ...Array.from({ length: 150 }, (_, i) => ({
-          purl: `pkg:npm/drain-pad-${tag}-${i}@1.0.0`,
-          name: `drain-pad-${tag}-${i}`,
-          evidenceSource: "SBOM_DOCUMENT" as const,
-        })),
-      ],
-    } as DiscoveredAsset,
-  ];
-}
-
-async function insertComponent(
-  db: TestDb["db"],
-  fields: { name: string; slug: string; category: string; externalId: string },
-): Promise<string> {
-  const id = uuidv7();
-  await db.insertInto("components").values({
-    id,
-    name: fields.name,
-    slug: fields.slug,
-    category: fields.category,
-    provider: "GITHUB",
-    resourceType: "test",
-    lifecycle: "ACTIVE",
-    teamOwnerId: null,
-    externalId: fields.externalId,
-    details: null,
-    sunsetAt: null,
-    lastSeenAt: null,
-    lastSeenInRunId: null,
-    createdBy: null,
-    updatedBy: null,
-    createdAt: now(),
-    updatedAt: now(),
-  } as never).execute();
-  return id;
-}
 
 describe("import run drain (spec 114 / issue #410)", () => {
   let testDb: TestDb;
@@ -181,54 +90,14 @@ describe("import run drain (spec 114 / issue #410)", () => {
     }
   });
 
-  async function seedLibraryComponent(): Promise<string> {
-    const id = uuidv7();
-    await insertComponent(testDb.db, {
-      name: "drain-probe-lib",
-      slug: `drain-probe-lib-${id.slice(-8)}`,
-      category: "LIBRARY",
-      externalId: PROBE_PURL_IDENTITY,
-    });
-    return id;
+  async function seedAll(tag: string): Promise<void> {
+    await seedProbeLibrary(testDb.db);
+    await seedPaddingLibraries(testDb.db, tag);
+    await seedProbeTarget(testDb.db, tag);
   }
 
-  async function seedPaddingLibraries(tag: string, count = 150): Promise<void> {
-    const rows = Array.from({ length: count }, (_, i) => {
-      const id = uuidv7();
-      return {
-        id,
-        name: `drain-pad-${tag}-${i}`,
-        slug: `drain-pad-${tag}-${i}`,
-        category: "LIBRARY",
-        provider: "GITHUB",
-        resourceType: "test",
-        lifecycle: "ACTIVE",
-        teamOwnerId: null,
-        externalId: `pkg:npm/drain-pad-${tag}-${i}`,
-        details: null,
-        sunsetAt: null,
-        lastSeenAt: null,
-        lastSeenInRunId: null,
-        createdBy: null,
-        updatedBy: null,
-        createdAt: now(),
-        updatedAt: now(),
-      };
-    });
-    await testDb.db.insertInto("components").values(rows as never).execute();
-  }
-
-  async function seedTargetComponent(tag: string): Promise<void> {
-    await insertComponent(testDb.db, {
-      name: `drain-target-${tag}`,
-      slug: `drain-target-${tag}`,
-      category: "REPOSITORY",
-      externalId: `octo/drain-target-${tag}`,
-    });
-  }
-
-  async function createConfigAndTrigger(tag: string): Promise<string> {
-    (getImporter as ReturnType<typeof vi.fn>).mockResolvedValue(makeImporter(probeAssets(tag)));
+  async function createConfigAndTrigger(tag: string, importer = makeProbeImporter(probeAssets(tag))): Promise<string> {
+    (getImporter as ReturnType<typeof vi.fn>).mockResolvedValue(importer);
     const createRes = await app.inject({
       method: "POST",
       url: "/api/v1/importer-configs",
@@ -275,20 +144,10 @@ describe("import run drain (spec 114 / issue #410)", () => {
     throw new Error("run never reached terminal state");
   }
 
-  async function countProbeSuggestions(): Promise<number> {
-    const rows = await testDb.db
-      .selectFrom("bom_component_suggestions")
-      .selectAll()
-      .execute();
-    return rows.length;
-  }
-
   it("materializes post-completion artifacts by the time the drain resolves", async () => {
     await truncateImportTables(testDb.db);
     await testDb.db.deleteFrom("bom_entries").execute();
-    await seedLibraryComponent();
-    await seedPaddingLibraries("semantics");
-    await seedTargetComponent("semantics");
+    await seedAll("semantics");
 
     const runId = await createConfigAndTrigger("semantics");
     await waitForTerminal(runId);
@@ -299,7 +158,7 @@ describe("import run drain (spec 114 / issue #410)", () => {
     // with no further polling or sleeping.
     await drainImportRunQueue();
 
-    expect(await countProbeSuggestions()).toBeGreaterThanOrEqual(1);
+    expect(await countAllBomSuggestions(testDb.db)).toBeGreaterThanOrEqual(1);
   }, 120_000);
 
   it("truncation waits for an in-flight worker instead of overlapping it", async () => {
@@ -307,54 +166,29 @@ describe("import run drain (spec 114 / issue #410)", () => {
     // race is inherently probabilistic, so this test pins the underlying
     // contract instead — while ANY part of the worker is still inside the
     // queue, truncateImportTables must not run its TRUNCATE. With the drain
-    // wiring removed this goes red immediately and reliably, because the
-    // worker is parked mid-run by the gate and truncation returns at once.
+    // wiring removed this goes red quickly and reliably, because the parked
+    // worker holds no locks and truncation commits during the park.
     await truncateImportTables(testDb.db);
     await testDb.db.deleteFrom("bom_entries").execute();
-    await seedLibraryComponent();
-    await seedPaddingLibraries("gated");
-    await seedTargetComponent("gated");
+    await seedAll("gated");
 
     let releaseGate!: () => void;
     const gate = new Promise<void>((resolve) => {
       releaseGate = resolve;
     });
-    (getImporter as ReturnType<typeof vi.fn>).mockResolvedValue(
-      makeGatedImporter(probeAssets("gated"), gate),
+    let parked = false;
+    await createConfigAndTrigger(
+      "gated",
+      makeProbeImporter(probeAssets("gated"), { gate, onParked: () => { parked = true; } }),
     );
-    const createRes = await app.inject({
-      method: "POST",
-      url: "/api/v1/importer-configs",
-      ...authed(),
-      payload: {
-        importerName: "sbom-file",
-        label: "drain-gated",
-        scope: { sbomUrl: "https://sbom.example.com/doc.json", componentSlug: "drain-target-gated" },
-        secretRefs: [],
-      },
-    });
-    expect(createRes.statusCode).toBe(201);
-    const trigger = await app.inject({
-      method: "POST",
-      url: `/api/v1/importer-configs/${createRes.json().config.id}/trigger`,
-      ...authed(),
-    });
-    expect(trigger.statusCode).toBe(202);
 
-    // Wait until the worker is provably inside the queue: the run has
-    // started. The parked worker has written nothing yet and holds no
-    // ingestion locks — that is what makes the discrimination deterministic.
-    let workerInFlight = false;
-    for (let poll = 0; poll < 500 && !workerInFlight; poll += 1) {
-      const row = await testDb.db
-        .selectFrom("import_runs")
-        .select("status")
-        .where("id", "=", trigger.json().runId)
-        .executeTakeFirst();
-      workerInFlight = row?.status === "RUNNING";
-      if (!workerInFlight) await new Promise((r) => setTimeout(r, 10));
+    // Wait for the exact observable proof that the worker is parked at the
+    // gate — the RUNNING status alone would only prove pre-importer pre-work
+    // started, not that the lock-free park was reached.
+    for (let poll = 0; poll < 500 && !parked; poll += 1) {
+      await new Promise((r) => setTimeout(r, 10));
     }
-    expect(workerInFlight).toBe(true);
+    expect(parked).toBe(true);
 
     let truncateResolved = false;
     const truncation = truncateImportTables(testDb.db).then(() => {
@@ -365,13 +199,14 @@ describe("import run drain (spec 114 / issue #410)", () => {
     // the gate. With the drain wired the worker is parked indefinitely, so
     // resolution is impossible regardless of machine speed. With the drain
     // missing, the parked worker holds no locks and the TRUNCATE commits
-    // during this window — the wait-for-resolution-first ordering is what
-    // makes the broken-world outcome deterministic rather than a race.
-    let resolvedBeforeGateRelease = false;
+    // during this window — empty-table truncation takes tens of
+    // milliseconds, so two seconds is a wide margin, not a race. The
+    // wait-for-resolution-first ordering is what makes the broken-world
+    // outcome deterministic rather than a race.
     for (let waited = 0; waited < 2000 && !truncateResolved; waited += 25) {
       await new Promise((r) => setTimeout(r, 25));
     }
-    resolvedBeforeGateRelease = truncateResolved;
+    const resolvedBeforeGateRelease = truncateResolved;
 
     // The gate must open even when the assertion above is about to fail —
     // otherwise the parked worker outlives the test and litters teardown.
@@ -389,6 +224,6 @@ describe("import run drain (spec 114 / issue #410)", () => {
     // committed during the park and every worker write lands afterwards —
     // rows exist and this assertion goes red.
     await drainImportRunQueue();
-    expect(await countProbeSuggestions()).toBe(0);
+    expect(await countAllBomSuggestions(testDb.db)).toBe(0);
   }, 120_000);
 });
