@@ -28,7 +28,7 @@ There is no instance list. Instance totals, the status distribution and the
 
 ## D5. Route splitting
 `React.lazy` + `Suspense` in `routes.tsx`, inside the shell, so navigation
-stays on screen. Auth pages stay eager. A failed chunk load reaches the
+stays on screen. Auth pages and the settings frame stay eager. A failed chunk load reaches the
 existing error boundary, whose retry reloads.
 
 ## D6. Run error types for non-ADMIN (F1, F2)

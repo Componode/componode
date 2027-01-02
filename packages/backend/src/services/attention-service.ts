@@ -63,7 +63,9 @@ class Items {
   toList(): AttentionItem[] {
     return [...this.drafts].map(([key, { problems, ...item }]) => {
       const ranked = problems.sort((a, b) => rank(a.kind) - rank(b.kind));
-      return { key, ...item, ...ranked[0]!, kinds: ranked.map((p) => p.kind) };
+      // The row is as recent as its newest reason (FR-010).
+      const at = ranked.map((p) => p.at).filter((v) => v !== null).sort().at(-1) ?? null;
+      return { key, ...item, ...ranked[0]!, at, kinds: ranked.map((p) => p.kind) };
     });
   }
 }

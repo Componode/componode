@@ -39,17 +39,29 @@ export function handleGlobalError(error: unknown) {
   toast.error("Something went wrong. Please try again.");
 }
 
-const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: handleGlobalError }),
-  mutationCache: new MutationCache({ onError: handleGlobalError }),
-  defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      retry: 1,
-      refetchOnWindowFocus: false,
+export function createQueryClient() {
+  const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: handleGlobalError }),
+    mutationCache: new MutationCache({
+      onError: handleGlobalError,
+      // Dashboard figures derive from almost every entity (spec 119), so any
+      // write may move them. Not awaited: the mutation is already done.
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ["dashboard"] });
+      },
+    }),
+    defaultOptions: {
+      queries: {
+        staleTime: 60_000,
+        retry: 1,
+        refetchOnWindowFocus: false,
+      },
     },
-  },
-});
+  });
+  return client;
+}
+
+const queryClient = createQueryClient();
 
 const router = createBrowserRouter(routes);
 

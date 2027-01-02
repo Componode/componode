@@ -200,6 +200,8 @@ export function useTriggerImportRun() {
       }),
     onSuccess: (_, configId) => {
       qc.invalidateQueries({ queryKey: ["importer-configs", configId, "runs"] });
+      // The list rows show the last run.
+      qc.invalidateQueries({ queryKey: ["importer-configs", "list"] });
     },
   });
 }

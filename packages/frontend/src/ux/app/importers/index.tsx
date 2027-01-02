@@ -10,6 +10,7 @@ import {
 } from "@/api/hooks/importers";
 import { importerProvider, mapImporterConfig } from "@/api/mappers/operations";
 import { SOURCE_FRESHNESS_STATES } from "@componode/core";
+import { RefreshFailed } from "@/ux/components/dashboard/panel";
 import { ImporterCard } from "@/ux/components/importers/importer-card";
 import { useImporterPolicy } from "@/api/hooks/settings";
 import { isNonCompliantOpenshift } from "@/ux/lib/importer-policy";
@@ -85,7 +86,8 @@ export function UxImportersPage() {
       </PageContainer>
     );
   }
-  if (configs.error) {
+  // A failed refresh keeps the loaded rows (spec 119).
+  if (configs.error && !configs.data) {
     return (
       <PageContainer>
         <ErrorState description={errorMessage(configs.error)} onRetry={() => void configs.refetch()} />
@@ -132,6 +134,9 @@ export function UxImportersPage() {
           </div>
         }
       />
+      {configs.error ? (
+        <RefreshFailed title="Importers" onRetry={() => void configs.refetch()} />
+      ) : null}
       <ListToolbar
         query={query}
         onQueryChange={setQuery}

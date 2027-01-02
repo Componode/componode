@@ -127,6 +127,8 @@ full-collection sweep, a read for an unopened tab, or a per-row read.
 
 - **FR-001**: All roles MUST get the same dashboard layout: attention first,
   catalog gaps second, inventory totals last. Actions depend on permission.
+  Recent activity is outside this common layout: it stays an ADMIN-only panel
+  (spec 117).
 - **FR-002**: Attention, catalog gaps, inventory and recent activity MUST load
   and fail independently, each with loading, error, no-access and empty states.
 - **FR-003**: Product counts MUST use non-retired products; component counts
@@ -175,7 +177,8 @@ full-collection sweep, a read for an unopened tab, or a per-row read.
   NOT download a full collection to count or join it, request data for a tab
   that is not open, send one request per row, or read an unbounded graph.
   Pickers opened by the user are exempt (ADR-130 decision 6).
-- **FR-016**: Page code MUST be split by route.
+- **FR-016**: Page code MUST be split by route. Auth pages and the settings
+  frame stay in the initial bundle (research D5).
 - **FR-017**: Automated tests MUST fail on a violation of FR-015 or FR-016.
 - **FR-018**: The spec artifacts and PR MUST record a dashboard transfer-size
   and request-count baseline. No numeric budget gate is added.

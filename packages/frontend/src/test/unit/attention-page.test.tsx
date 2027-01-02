@@ -10,6 +10,9 @@ import { SEGMENT_LABELS } from "@/ux/lib/nav";
 
 const state = {
   requests: [] as string[],
+  role: "ADMIN",
+  /** A page the server never answers, to hold the clamp in flight. */
+  hang: null as null | string,
   fail: null as null | { code: string; message: string },
   total: 60,
 };
@@ -17,7 +20,9 @@ const state = {
 vi.mock("@/api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/client")>()),
   api: vi.fn(async (path: string) => {
+    if (path === "/auth/session") return { user: { id: "u1", role: state.role } };
     state.requests.push(path);
+    if (state.hang && path.includes(state.hang)) await new Promise(() => {});
     if (state.fail) throw state.fail;
     const q = new URLSearchParams(path.split("?")[1]);
     const page = Number(q.get("page") ?? 1);
@@ -72,6 +77,8 @@ beforeEach(() => {
   state.requests = [];
   state.fail = null;
   state.total = 60;
+  state.role = "ADMIN";
+  state.hang = null;
 });
 afterEach(cleanup);
 
@@ -122,6 +129,34 @@ describe("attention page (spec 119)", () => {
     renderAt("/attention?page=9");
     await waitFor(() => expect(search).toBe("?page=3"));
     expect(await screen.findByText("org-scan")).toBeTruthy();
+  });
+
+  it("never says nothing needs attention while a page past the end is clamped", async () => {
+    state.hang = "page=3";
+    renderAt("/attention?page=9");
+    await waitFor(() => expect(search).toBe("?page=3"));
+    expect(screen.queryByText("Nothing needs attention")).toBeNull();
+  });
+
+  const kindOptions = async () => {
+    await screen.findByText("org-scan");
+    fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+    return (await screen.findAllByRole("option")).map((o) => o.textContent);
+  };
+
+  it("offers agent and credential kinds to ADMIN", async () => {
+    renderAt("/attention");
+    await waitFor(async () => expect(await kindOptions()).toContain("Agent offline"));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toContain("Credential expiring");
+  });
+
+  it.each(["EDITOR", "VIEWER"])("offers no admin-only kind to %s", async (role) => {
+    state.role = role;
+    renderAt("/attention");
+    const options = await kindOptions();
+    expect(options).toContain("Importer issues");
+    expect(options).not.toContain("Agent offline");
+    expect(options).not.toContain("Credential expiring");
   });
 
   it("says nothing needs attention when the list is empty", async () => {

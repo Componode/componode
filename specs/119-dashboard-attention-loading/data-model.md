@@ -27,8 +27,10 @@ its `configId` (never `UNMONITORED`). Last completed = max `completedAt`.
   `INSTANCE_ERROR`, `INSTANCE_GONE`, `STALE_SOURCE`, `OFFLINE_AGENT`,
   `CREDENTIAL_EXPIRING`, `CERTIFICATE_CHANGED`, `SUNSET_OVERDUE_PRODUCT`,
   `SUNSET_OVERDUE_COMPONENT`.
-- `kind` is the highest-ranked of `kinds`; `detail`, `at`, `href`,
-  `failureCount` describe `kind`.
+- `kind` is the highest-ranked of `kinds`; `detail`, `href`, `failureCount`
+  describe `kind`. `at` is the newest time across the item's reasons (FR-010).
+- Libraries are left out of counts (FR-003), not of attention: a library with
+  failing instances still raises a row.
 - `owner`: `{ type: "TEAM" | "LOB", name } | null` (team first).
 - `affectedProducts`: component items only, else `null`:
   `{ total, items: [{ name, slug }] }` (first 3 by name; non-retired products

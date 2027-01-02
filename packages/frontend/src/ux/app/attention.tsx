@@ -1,5 +1,6 @@
 import { ATTENTION_KINDS } from "@componode/core";
 import { CircleCheckIcon, SearchXIcon } from "lucide-react";
+import { useSession } from "@/api/hooks/auth";
 import {
   ATTENTION_SORT_KEYS,
   attentionListParams,
@@ -30,6 +31,9 @@ const isKindCsv = (value: string) =>
 const ATTENTION_FILTERS: { [K in AttentionFilterKey]: ListFilterConfig } = {
   kind: { default: "all", isValid: isKindCsv },
 };
+
+/** Kinds the server only ever returns to ADMIN (FR-001, FR-013). */
+const ADMIN_ONLY_KINDS: readonly string[] = ["OFFLINE_AGENT", "CREDENTIAL_EXPIRING"];
 
 const KIND_OPTIONS = [
   { value: IMPORTER_ISSUES, label: "Importer issues" },
@@ -62,14 +66,18 @@ export function UxAttentionPage() {
   const [query, setQuery] = useListSearch(list);
   const attention = useAttention(attentionListParams(list));
   useClampPage(list, attention.data?.pagination);
+  const isAdmin = useSession().data?.role === "ADMIN";
 
   const pagination = attention.data?.pagination;
   const kind = list.filters.kind;
   // A hand-written kind list still needs a labelled option.
+  const offered = isAdmin
+    ? KIND_OPTIONS
+    : KIND_OPTIONS.filter((o) => !ADMIN_ONLY_KINDS.includes(o.value));
   const options =
-    kind === "all" || KIND_OPTIONS.some((o) => o.value === kind)
-      ? KIND_OPTIONS
-      : [{ value: kind, label: "Selected kinds" }, ...KIND_OPTIONS];
+    kind === "all" || offered.some((o) => o.value === kind)
+      ? offered
+      : [{ value: kind, label: "Selected kinds" }, ...offered];
   const filtered = list.search !== "" || kind !== "all";
 
   return (
@@ -108,7 +116,14 @@ export function UxAttentionPage() {
           </Card>
         }
       >
-        {(data) => (
+        {(data) =>
+          // Past the end, the clamp is about to move: an empty page is not
+          // an empty worklist.
+          data.data.length === 0 && data.pagination.total > 0 ? (
+            <Card className="py-0">
+              <TableSkeleton rows={8} columns={3} />
+            </Card>
+          ) : (
           <div className="flex flex-col gap-4">
             <Card className="py-0">
               {data.data.length > 0 ? (
@@ -130,7 +145,8 @@ export function UxAttentionPage() {
               />
             )}
           </div>
-        )}
+          )
+        }
       </Panel>
     </PageContainer>
   );

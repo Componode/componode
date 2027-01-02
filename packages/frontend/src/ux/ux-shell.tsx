@@ -1,5 +1,4 @@
-﻿import { useState } from "react";
-import { Suspense } from "react";
+﻿import { Suspense, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { ErrorBoundary } from "@/ux/components/app/error-boundary";
 import { PageFallback } from "@/ux/components/app/page-fallback";

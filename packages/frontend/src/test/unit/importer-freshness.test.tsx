@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, cleanup, screen, waitFor } from "@testing-library/react";
+import { render, cleanup, screen, waitFor, fireEvent } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TooltipProvider } from "@/ux/components/ui/tooltip";
@@ -11,7 +11,7 @@ import { mapImporterSource } from "@/api/mappers/operations";
 
 /** Spec 119 US3: freshness badges, filters and dashboard links. */
 
-const state = { requests: [] as string[] };
+const state = { requests: [] as string[], failConfigs: false };
 const HOURS_AGO = () => new Date(Date.now() - 3 * 3_600_000).toISOString();
 
 const pageOf = (data: unknown[]) => ({
@@ -41,6 +41,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
       return { user: { id: "u1", username: "u", displayName: "U", role: "VIEWER" } };
     }
     if (route === "/importer-configs") {
+      if (state.failConfigs) throw { code: "INTERNAL_ERROR", message: "boom" };
       return pageOf([
         config("a", "old-scan", { state: "STALE", lastCompletedRunAt: HOURS_AGO() }),
         config("b", "retired-scan", null),
@@ -55,13 +56,14 @@ vi.mock("@/api/client", async (importOriginal) => ({
 
 function wrap(el: React.ReactElement, at = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
         <TooltipProvider>{el}</TooltipProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return client;
 }
 
 const cardOf = (label: string) =>
@@ -69,6 +71,7 @@ const cardOf = (label: string) =>
 
 beforeEach(() => {
   state.requests = [];
+  state.failConfigs = false;
 });
 afterEach(cleanup);
 
@@ -78,6 +81,18 @@ describe("freshness (spec 119 US3)", () => {
     await screen.findByRole("link", { name: "old-scan" });
     expect(cardOf("old-scan")).toMatch(/Stale.*3 hr\. ago/);
     expect(cardOf("retired-scan")).not.toMatch(/Stale|Fresh|Never imported/);
+  });
+
+  it("keeps the loaded importer rows when a refresh fails, and offers retry", async () => {
+    const client = wrap(<UxImportersPage />);
+    await screen.findByRole("link", { name: "old-scan" });
+    state.failConfigs = true;
+    await client.refetchQueries({ queryKey: ["importer-configs"] });
+    expect(await screen.findByText(/could not be refreshed/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "old-scan" })).toBeTruthy();
+    state.failConfigs = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByText(/could not be refreshed/)).toBeNull());
   });
 
   it("sends the importer list freshness filter from the URL", async () => {

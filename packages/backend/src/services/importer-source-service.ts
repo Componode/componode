@@ -3,6 +3,7 @@ import type { Kysely, Selectable, Transaction } from "kysely";
 import type {
   ImporterSourceListItem,
   ImporterSourceListQuery,
+  ImporterSourceStatus,
   Paginated,
   SourceIdentityInput,
 } from "@componode/core";
@@ -28,7 +29,7 @@ const IMPORTER_SOURCE_SORT_COLUMNS: Record<ImporterSourceSortKey, OrderTarget> =
 };
 import { writeEntityChange, type Actor } from "./audit-service.js";
 import { runAutoGroupPass } from "./source-group-service.js";
-import { freshnessBySource } from "./freshness-service.js";
+import { deriveFreshness, freshnessBySource } from "./freshness-service.js";
 
 type DbOrTrx = Kysely<DB> | Transaction<DB>;
 
@@ -451,7 +452,12 @@ export async function getSource(id: string) {
       "importer_sources.boundConfigId",
     )
     .selectAll("importer_sources")
-    .select(["importer_configs.label as boundConfigLabel"])
+    .select([
+      "importer_configs.id as configId",
+      "importer_configs.label as boundConfigLabel",
+      "importer_configs.schedule",
+      "importer_configs.enabled",
+    ])
     .select((eb) =>
       eb
         .selectFrom("component_groups")
@@ -484,14 +490,23 @@ export async function getSource(id: string) {
     .where("active", "=", true)
     .executeTakeFirst();
 
-  const { boundConfigLabel, ...row } = r;
+  const { boundConfigLabel, configId, schedule, enabled, ...row } = r;
   return {
     ...row,
     boundConfig: r.boundConfigId
       ? { id: r.boundConfigId, label: boundConfigLabel! }
       : null,
     lastCompletedRunAt: lastRun?.lastCompletedRunAt ?? null,
-    freshness: (await freshnessBySource()).get(id) ?? null,
+    freshness: deriveFreshness(
+      {
+        sourceStatus: r.status as ImporterSourceStatus,
+        config: configId ? { schedule, enabled: enabled! } : null,
+        lastCompletedRunAt: lastRun?.lastCompletedRunAt
+          ? new Date(lastRun.lastCompletedRunAt).toISOString()
+          : null,
+      },
+      new Date(),
+    ),
     activeComponentMemberships: Number(compCount?.n ?? 0),
     activeInstanceMemberships: Number(instCount?.n ?? 0),
   };

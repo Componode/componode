@@ -11,6 +11,20 @@ interface PanelQuery<T> {
   refetch: () => unknown
 }
 
+/** Shown above data that a failed background refresh left in place. */
+export function RefreshFailed({ title, onRetry }: { title: string; onRetry: () => void }) {
+  return (
+    <Alert>
+      <AlertDescription className="flex items-center justify-between gap-3">
+        {title} could not be refreshed. Showing the last result.
+        <Button variant="outline" size="sm" onClick={onRetry}>
+          Retry
+        </Button>
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 /**
  * One independently loaded region: its own loading, error and no-access
  * states (spec 119 FR-002). A failed refresh keeps the last result.
@@ -30,16 +44,7 @@ export function Panel<T>({
   if (query.data !== undefined) {
     return (
       <div className="flex flex-col gap-2">
-        {query.error ? (
-          <Alert>
-            <AlertDescription className="flex items-center justify-between gap-3">
-              {title} could not be refreshed. Showing the last result.
-              <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-                Retry
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : null}
+        {query.error ? <RefreshFailed title={title} onRetry={() => void query.refetch()} /> : null}
         {children(query.data)}
       </div>
     )

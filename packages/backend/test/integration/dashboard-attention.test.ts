@@ -364,4 +364,26 @@ describe("dashboard attention (spec 119)", () => {
       expect((await list("?kind=OFFLINE_AGENT", role)).pagination.total).toBe(0);
     },
   );
+
+  // The two cases below add rows, so they run after the counting tests.
+  it("dates a merged row by the newest of its reasons", async () => {
+    const id = uuidv7();
+    const sunsetAt = ago(HOUR);
+    await component(id, "late-sunset", { sunsetAt });
+    await instance(id, "ERROR", ago(3 * DAY));
+    const [row] = await byKey(`component:${id}`);
+    expect(row).toMatchObject({ kind: "INSTANCE_ERROR", failureCount: 1, at: sunsetAt });
+  });
+
+  it.each(["asc", "desc"])("keeps rows without a time last when sort=latest is %s", async (order) => {
+    const id = uuidv7();
+    await insert("import_agents", {
+      id, name: `never-seen-${order}`, status: "OFFLINE", lastSeenAt: null,
+    });
+    await config(uuidv7(), `bound-${order}`, { agentId: id, enabled: false });
+    const { data } = await list(`?sort=latest&order=${order}&pageSize=100`);
+    const timeless = data.map((i: any) => i.at === null);
+    expect(timeless).toContain(true);
+    expect(timeless).toEqual([...timeless].sort((a, b) => Number(a) - Number(b)));
+  });
 });

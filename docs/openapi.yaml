@@ -3452,7 +3452,8 @@ paths:
         "200":
           description: >-
             Standardized list envelope (spec 068 / ADR-130): `data` holds
-            the page of runs (each row carries the joined `agentName`);
+            the page of runs (each row carries the joined `agentName`, ADMIN only: null for
+            other roles);
             `pagination` reports `{page,pageSize,total,pageCount,hasNext}`.
           content:
             application/json:
@@ -6669,8 +6670,8 @@ components:
         kind:
           type: string
           description: >-
-            Highest-ranked of `kinds`; `detail`, `at`, `href` and
-            `failureCount` describe it.
+            Highest-ranked of `kinds`; `detail`, `href` and `failureCount`
+            describe it.
           enum:
             - FAILED_RUN
             - PRODUCT_ERROR
@@ -6694,7 +6695,11 @@ components:
             `FAILED_RUN` detail is a general reason derived from the run's
             error type
         href: { type: string }
-        at: { type: string, format: date-time, nullable: true }
+        at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Newest time across the item's reasons
         failureCount:
           type: integer
           nullable: true

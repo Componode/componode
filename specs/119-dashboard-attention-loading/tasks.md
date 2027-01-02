@@ -50,3 +50,19 @@ Paths are under `packages/` unless stated.
 ## Dependencies
 
 Phase 1 → Phases 2-5 in order (shared files); Phase 6 independent; Phase 7 last.
+
+## Phase 8: Convergence
+
+- [X] T023 Keep the importer list's loaded rows when a background refetch fails, in `packages/frontend/src/ux/app/importers/index.tsx` per edge case "failed background refresh" (partial)
+- [X] T024 Never show "nothing needs attention" for a page past the end while it is being clamped, in `packages/frontend/src/ux/app/attention.tsx` per edge case "page past the end" (partial)
+- [X] T025 Offer `OFFLINE_AGENT` and `CREDENTIAL_EXPIRING` kind filter options to ADMIN only, in `packages/frontend/src/ux/app/attention.tsx` per FR-001 (partial)
+- [X] T026 Say in FR-016 of `specs/119-dashboard-attention-loading/spec.md` that auth pages and the settings frame stay eager, per research D5 (contradicts)
+
+## Phase 9: Review
+
+- [X] T027 Dashboard, sidebar and importer list refresh after mutations: invalidate `["dashboard"]` on every successful mutation (`packages/frontend/src/app.tsx`), and the importer-config list after "Run now" (`api/hooks/importers.ts`) (code-review: spec)
+- [X] T028 `sort=latest` keeps rows without a time last in both orders, in `packages/backend/src/services/attention-service.ts` (code-review: spec)
+- [X] T029 A merged row's `at` is the newest time across its reasons (FR-010), in `attention-service.ts`; update `data-model.md`, and say there that a library with failing instances still raises a row (code-review: spec)
+- [X] T030 `getSource` derives freshness for one Source without scanning all Sources, in `packages/backend/src/services/importer-source-service.ts` / `freshness-service.ts` (code-review: standards)
+- [X] T031 Note in `docs/openapi.yaml` that `agentName` on run rows is ADMIN only; merge the duplicate imports in `ux-shell.tsx` and `api/types.ts` (code-review: standards)
+- [X] T032 State in `spec.md` that recent activity stays an ADMIN-only panel (spec 117), so FR-001's common layout covers attention, gaps and inventory (code-review: spec)

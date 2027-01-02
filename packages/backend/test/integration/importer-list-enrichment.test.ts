@@ -190,6 +190,11 @@ describe("importer and catalog list enrichments (spec 119)", () => {
     it("is on source list and detail, and filterable", async () => {
       expect((await row("/importer-sources", ids.staleSource)).freshness.state).toBe("STALE");
       expect((await row("/importer-sources", ids.retiredSource)).freshness).toBeNull();
+      // The detail read derives one Source on its own; it must agree with the list.
+      for (const id of [ids.staleSource, ids.retiredSource, ids.unboundSource]) {
+        const detail = (await json(`/importer-sources/${id}`)).source.freshness;
+        expect(detail).toEqual((await row("/importer-sources", id)).freshness);
+      }
       expect((await json(`/importer-sources/${ids.unboundSource}`)).source.freshness.state).toBe(
         "UNMONITORED",
       );

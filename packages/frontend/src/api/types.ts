@@ -1,9 +1,11 @@
-import type { ImporterConfigLastRun, ImporterConfigRunDay, SourceFreshness } from "@componode/core";
-import type { DashboardInventory } from "@componode/core";
 /** Shared API contract types for the Componode frontend. */
 
 import type {
+  DashboardInventory,
   DepSource,
+  ImporterConfigLastRun,
+  ImporterConfigRunDay,
+  SourceFreshness,
   ProductHealth,
   ProductHealthStatus,
   ProductGroupEdge,
