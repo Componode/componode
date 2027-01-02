@@ -72,3 +72,17 @@ state fail-closed to running it; pushes, schedules, and dispatches still
 audit. This is only the audit batching/quick-win work — report-only or
 enforced change-based test skipping remains deferred to the later ADR-141
 spec.
+
+**Implementation note (spec 113-change-based-skipping):** the first
+report-only evidence pipeline is implemented. Pull-request classification uses
+the base branch's classifier when available and constant
+`full`/`base-unavailable` bootstrap evidence when it is not; non-pull-request
+events are `full`/not-applicable. Aggregate `check` and `e2e` write
+schema-versioned evidence artifacts after fail-closed evaluation. This
+implementation does **not** enforce inert/docs skipping, broaden beyond the
+initial classes, alter required check names/rulesets, mutate matrices, or
+accept skipped validation as success. Enforcement and broader classes remain
+deferred until the required 30-PR evidence review and a separate ratified
+change. Because the introducing pull request necessarily used bootstrap
+evidence, steady-state base-branch classification evidence starts only after
+the classifier exists on `main`.

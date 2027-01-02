@@ -86,6 +86,10 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm build
   `pnpm-lock.yaml` committed, `pnpm audit --prod --audit-level=high` clean.
 - API changes must update `docs/openapi.yaml` and regenerate `docs/api.md`
   (`pnpm --filter @componode/backend docs:api`) — a contract test enforces it.
+- CI change-classification and change-skipping summaries are informational
+  evidence only. They do not skip validation, reduce required checks, or
+  replace the local quality gates above; treat surprising classifications as a
+  CI bug report rather than permission to bypass validation.
 
 ## The spec-kit workflow
 

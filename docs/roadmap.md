@@ -889,6 +889,17 @@ file tracks shipped and upcoming work — update it when a spec completes.
   (98.3%) with one-time initialization reported separately; CI latency and
   pass-rate effects remain unmeasured until observed. Full inventory, six
   shards, retry counts, and required-check contracts are unchanged.
+- `113-change-based-skipping` — implements the report-only phase of ADR-141:
+  pull-request paths are conservatively classified as inert, docs, or full by
+  the base branch's classifier when available, with constant
+  full/`base-unavailable` bootstrap evidence on the introducing branch and
+  fail-closed full evidence for unavailable, empty, malformed, or non-PR input.
+  Aggregate `check`/`e2e` jobs emit schema-versioned evidence artifacts after
+  normal fail-closed evaluation so future reviewers can distinguish safe,
+  unsafe, and indeterminate predictions. No validation is skipped, no lane
+  matrix or required check changes, CodeQL remains ungated, enforcement and
+  broader classes remain deferred, and runner-minute/wall-clock savings are
+  intentionally unrealized and unmeasured in this phase.
 
 ## Next — post-v1.1
 
@@ -931,19 +942,22 @@ canvas shipped in 038 under ADR-118) and custom importer-form widgets
 ### CI and release initiative
 
 Four specs were planned in this initiative. Release safety, the quick-wins
-batch, and the template-database spec have shipped; one item remains. The spec
-number is assigned when it is specified. Decisions:
+batch, template databases, and report-only change-based skipping have shipped.
+No further CI/release spec is currently specified; the next decision is whether
+post-merge evidence justifies a separate enforcement spec. Decisions:
 [ADR-140](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-140-release-publication-gates.md) (release gates),
 [ADR-141](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-141-change-aware-validation.md) (change-aware CI);
 measurements:
 [CI research](https://github.com/Componode/componode/blob/main/researches/ci-path-aware-and-speed_research.md).
 Its priority against the product queue above is not decided.
 
-1. **Change-based skipping** — report-only first, then enforced.
+1. **Change-based skipping enforcement review** — not yet a spec; review
+   report-only evidence after 30 relevant PRs before deciding whether to
+   specify enforcement.
 
-#### Guidance for agents specifying and implementing these specs
+#### Guidance for agents specifying and implementing future CI/release specs
 
-For the remaining initiative specs:
+For future initiative specs:
 
 - Read ADR-134, ADR-135, ADR-140, ADR-141 and the research before specifying.
   The ADRs win over the research where they differ.
@@ -960,10 +974,11 @@ For the remaining initiative specs:
   logic through scripts, state in the PR what remains unverified, and leave
   real runs to the maintainer.
 
-**1. Change-based skipping** (ADR-141)
+**1. Future change-based skipping enforcement** (ADR-141)
 
-- Ship report-only with the inert and docs classes. Enforcing is a separate
-  change, after 30 PRs in which nothing it would skip failed because of the PR.
+- Report-only inert/docs classification shipped in spec 113. Enforcement remains
+  a separate change, after 30 PRs in which nothing it would skip failed because
+  of the PR.
 - Run the classifier from the base branch, diff with `--no-renames`, and fetch
   enough history for the merge base. Unmatched paths run everything, as do
   pushes and schedules.

@@ -40,6 +40,7 @@ function stepTexts(job) {
     uses: String(step?.uses ?? ""),
     if: String(step?.if ?? ""),
     with: step?.with ?? {},
+    env: step?.env ?? {},
   }));
 }
 
@@ -115,7 +116,9 @@ function validateTimingJob(jobId, jobs, expectedLane) {
     check(write.run.includes("${{ job.status }}"), `${jobId} timing write records job.status`);
   }
 
-  const upload = steps.find((step) => step.uses.startsWith("actions/upload-artifact@"));
+  const upload = steps.find(
+    (step) => step.uses.startsWith("actions/upload-artifact@") && String(step.with?.name ?? "").startsWith("ci-timing"),
+  );
   check(Boolean(upload), `${jobId} uploads CI timing artifact`);
   if (upload) {
     check(
@@ -125,6 +128,226 @@ function validateTimingJob(jobId, jobs, expectedLane) {
     check(String(upload.with?.path ?? "").includes("ci-timing"), `${jobId} artifact path includes ci-timing`);
     check(upload.with?.["if-no-files-found"] === "error", `${jobId} missing timing artifact files fail the job`);
     check(upload.if.includes("!cancelled()"), `${jobId} timing upload runs after failure but not cancellation`);
+  }
+}
+
+function classificationSignal(text) {
+  return /change-classification|classify-change|overall_class|overall-class/.test(String(text ?? ""));
+}
+
+function validateReportOnlyClassification(workflow) {
+  for (const scriptPath of [
+    "scripts/ci/classify-change.mjs",
+    "scripts/ci/write-change-classification-bootstrap.mjs",
+    "scripts/ci/write-change-skipping-evidence.mjs",
+  ]) {
+    check(fs.existsSync(path.join(root, scriptPath)), `${scriptPath} exists`);
+  }
+  const classifierPath = path.join(root, "scripts/ci/classify-change.mjs");
+  if (fs.existsSync(classifierPath)) {
+    check(
+      fs.readFileSync(classifierPath, "utf8").includes('"--no-renames"'),
+      "classify-change.mjs retains --no-renames diff construction",
+    );
+  }
+
+  const on = workflow?.on ?? {};
+  check(
+    !on.push?.paths,
+    "CI push trigger has no workflow-level paths filter for report-only change classification",
+  );
+  check(
+    !on.pull_request?.paths,
+    "CI pull_request trigger has no workflow-level paths filter for report-only change classification",
+  );
+
+  const jobs = workflow?.jobs ?? {};
+  const ciConfig = jobs["ci-config"];
+  if (ciConfig) {
+    const runText = allRunText(ciConfig);
+    check(
+      runText.includes("scripts/ci/classify-change.mjs"),
+      "ci-config runs the report-only change classifier",
+    );
+    check(
+      runText.includes("change-classification/classification.json"),
+      "ci-config writes the change-classification JSON artifact payload",
+    );
+    check(
+      runText.includes('git show "origin/${BASE_REF}:scripts/ci/classify-change.mjs"'),
+      "ci-config executes the base-branch copy of the change classifier",
+    );
+    check(
+      runText.includes('CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier"'),
+      "ci-config labels successful classifier execution as base-branch sourced",
+    );
+    check(
+      runText.includes("scripts/ci/write-change-classification-bootstrap.mjs"),
+      "ci-config falls back to the constant bootstrap writer when the base classifier is unavailable",
+    );
+    check(
+      runText.includes('git show "origin/${BASE_REF}:scripts/ci/write-change-classification-bootstrap.mjs"'),
+      "ci-config extracts the base-branch bootstrap writer when available",
+    );
+    check(
+      runText.includes('writer="$bootstrap"'),
+      "ci-config prefers the extracted base-branch bootstrap writer over the checkout copy",
+    );
+    check(
+      runText.includes('JSON.parse(require("node:fs").readFileSync(process.argv[1]'),
+      "ci-config validates classifier output is parseable JSON before accepting it",
+    );
+    check(
+      runText.includes("node scripts/ci/classify-change.mjs"),
+      "ci-config directly invokes the checkout classifier for non-pull-request events",
+    );
+    check(
+      runText.includes('if ! CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier"'),
+      "ci-config treats extracted classifier execution failure as unavailable evidence instead of failing the job",
+    );
+    check(
+      !runText.includes("Base-branch change classifier is unavailable"),
+      "ci-config does not fail the job merely because first-implementation bootstrap evidence is required",
+    );
+    const outputKeys = Object.keys(ciConfig.outputs ?? {});
+    check(
+      !outputKeys.some((key) => key.includes("change") || key.includes("classification")),
+      "ci-config does not expose executable change-classification outputs",
+    );
+
+    const upload = stepTexts(ciConfig).find(
+      (step) => step.uses.startsWith("actions/upload-artifact@") && step.with?.name === "change-classification",
+    );
+    check(Boolean(upload), "ci-config uploads the change-classification artifact");
+    if (upload) {
+      check(
+        upload.uses === "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+        "change-classification upload uses the SHA-pinned actions/upload-artifact v7.0.2",
+      );
+      check(
+        String(upload.with?.path ?? "").includes("change-classification/classification.json"),
+        "change-classification upload path contains the classification JSON payload",
+      );
+      check(upload.with?.["if-no-files-found"] === "error", "missing change-classification artifact files fail the job");
+      check(conditionIsAlways(upload.if), "change-classification upload runs with if: always() so cancellation does not silently omit evidence");
+    }
+  }
+
+  for (const [jobId, job] of Object.entries(jobs)) {
+    check(
+      !classificationSignal(job?.if ?? ""),
+      `${jobId} job condition does not consume change classification`,
+    );
+    check(
+      !classificationSignal(JSON.stringify(job?.strategy?.matrix ?? "")),
+      `${jobId} matrix does not consume change classification`,
+    );
+    for (const step of stepTexts(job)) {
+      check(
+        !classificationSignal(step.if),
+        `${jobId}/${step.name || "unnamed"} step condition does not consume change classification`,
+      );
+    }
+  }
+}
+
+function conditionIsAlways(value) {
+  const normalized = String(value ?? "").trim();
+  return normalized === "always()" || normalized === "${{ always() }}";
+}
+
+function validateAggregateChangeEvidence(jobs, jobId, scope, outcomeLanes) {
+  const job = jobs?.[jobId];
+  check(Boolean(job), `aggregate ${jobId} exists for ${scope} change-skipping evidence`);
+  if (!job) return;
+
+  const steps = asArray(job.steps);
+  const evaluateIndex = steps.findIndex((step) => String(step?.run ?? "").includes("evaluate-check.mjs"));
+  const downloadIndex = steps.findIndex(
+    (step) => String(step?.uses ?? "").startsWith("actions/download-artifact@") && step?.with?.name === "change-classification",
+  );
+  const writeIndex = steps.findIndex((step) => String(step?.run ?? "").includes("write-change-skipping-evidence.mjs"));
+  const artifactName = `change-skipping-evidence-${scope}`;
+  const uploadIndex = steps.findIndex(
+    (step) => String(step?.uses ?? "").startsWith("actions/upload-artifact@") && step?.with?.name === artifactName,
+  );
+
+  check(evaluateIndex >= 0, `aggregate ${jobId} evaluates required results before evidence handling`);
+  check(downloadIndex >= 0, `aggregate ${jobId} downloads the change-classification artifact`);
+  check(writeIndex >= 0, `aggregate ${jobId} writes ${scope} change-skipping evidence`);
+  check(uploadIndex >= 0, `aggregate ${jobId} uploads ${artifactName}`);
+  if (evaluateIndex >= 0 && downloadIndex >= 0) {
+    check(evaluateIndex < downloadIndex, `aggregate ${jobId} preserves fail-closed evaluation before classification download`);
+  }
+  if (downloadIndex >= 0 && writeIndex >= 0) {
+    check(downloadIndex < writeIndex, `aggregate ${jobId} downloads classification before writing evidence`);
+  }
+  if (writeIndex >= 0 && uploadIndex >= 0) {
+    check(writeIndex < uploadIndex, `aggregate ${jobId} writes evidence before uploading it`);
+  }
+
+  if (downloadIndex >= 0) {
+    const download = steps[downloadIndex];
+    check(
+      download.uses === "actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131",
+      `aggregate ${jobId} classification download uses SHA-pinned actions/download-artifact v7.0.0`,
+    );
+    check(conditionIsAlways(download.if), `aggregate ${jobId} classification download runs with if: always()`);
+    check(
+      download["continue-on-error"] === true || String(download["continue-on-error"] ?? "") === "true",
+      `aggregate ${jobId} classification download failure does not suppress explicit missing-classification evidence`,
+    );
+    check(
+      String(download.with?.path ?? "").includes("change-classification-download"),
+      `aggregate ${jobId} downloads classification into a dedicated evidence input directory`,
+    );
+  }
+
+  if (writeIndex >= 0) {
+    const write = steps[writeIndex];
+    const run = String(write.run ?? "");
+    check(conditionIsAlways(write.if), `aggregate ${jobId} evidence write runs with if: always()`);
+    check(run.includes("--scope " + scope), `aggregate ${jobId} evidence writer receives --scope ${scope}`);
+    check(
+      run.includes("change-classification-download/classification.json"),
+      `aggregate ${jobId} evidence writer reads the downloaded classification JSON`,
+    );
+    check(
+      run.includes(`change-evidence/${scope}.json`),
+      `aggregate ${jobId} evidence writer writes change-evidence/${scope}.json`,
+    );
+    for (const lane of outcomeLanes) {
+      const needle = `--outcome ${lane}="\${{ needs.${lane}.result }}"`;
+      check(run.includes(needle), `aggregate ${jobId} evidence writer receives explicit needs.${lane}.result`);
+    }
+    const env = write.env ?? {};
+    const expectedEnv = {
+      CHANGE_PR_NUMBER: "github.event.pull_request.number",
+      CHANGE_BASE_REF: "github.event.pull_request.base.ref",
+      CHANGE_HEAD_REF: "github.event.pull_request.head.ref",
+      CHANGE_BASE_SHA: "github.event.pull_request.base.sha",
+      CHANGE_HEAD_SHA: "github.event.pull_request.head.sha",
+    };
+    for (const [key, expression] of Object.entries(expectedEnv)) {
+      check(
+        String(env[key] ?? "").includes(expression),
+        `aggregate ${jobId} evidence writer receives ${key} fallback identity`,
+      );
+    }
+  }
+
+  if (uploadIndex >= 0) {
+    const upload = steps[uploadIndex];
+    check(conditionIsAlways(upload.if), `aggregate ${jobId} evidence upload runs with if: always()`);
+    check(
+      upload.uses === "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+      `aggregate ${jobId} evidence upload uses SHA-pinned actions/upload-artifact v7.0.2`,
+    );
+    check(
+      String(upload.with?.path ?? "").includes(`change-evidence/${scope}.json`),
+      `aggregate ${jobId} evidence upload path contains change-evidence/${scope}.json`,
+    );
+    check(upload.with?.["if-no-files-found"] === "error", `aggregate ${jobId} missing evidence file fails the upload`);
   }
 }
 
@@ -185,6 +408,8 @@ function validateWorkflow(workflow) {
       "ci-config temporary classifier path preserves ESM .mjs semantics",
     );
   }
+
+  validateReportOnlyClassification(workflow);
 
 
   const versionGuard = jobs["release-version-guard"];
@@ -341,6 +566,19 @@ function validateWorkflow(workflow) {
     check(allRunText(e2e).includes("evaluate-check.mjs"), "aggregate e2e uses evaluate-check.mjs");
     check(!allRunText(e2e).includes("pnpm e2e"), "aggregate e2e does not execute browser tests directly");
   }
+
+  validateAggregateChangeEvidence(jobs, "check", "check", [
+    "ci-config",
+    "release-version-guard",
+    "static-build-docs",
+    "unit-tests",
+    "backend-integration",
+  ]);
+  validateAggregateChangeEvidence(jobs, "e2e", "e2e", [
+    "ci-config",
+    "e2e-desktop",
+    "e2e-browser-smoke",
+  ]);
 }
 
 function readShardConfig() {
@@ -479,6 +717,36 @@ function validateShardCoverage(count) {
   check(combined.size === backendInventory.length, "backend validation lanes exactly match the complete backend test inventory");
 }
 
+function validateCodeqlReportOnly(yaml) {
+  let workflow;
+  try {
+    workflow = yaml.parse(readText(".github/workflows/codeql.yml"));
+  } catch (error) {
+    fail(`.github/workflows/codeql.yml parses as YAML (${error.message})`);
+    return;
+  }
+
+  const on = workflow?.on ?? {};
+  check(!on.push?.paths, "CodeQL push trigger has no workflow-level paths filter");
+  check(!on.pull_request?.paths, "CodeQL pull_request trigger has no workflow-level paths filter");
+  const languages = workflow?.jobs?.analyze?.strategy?.matrix?.language;
+  check(
+    JSON.stringify(languages) === JSON.stringify(["javascript-typescript", "actions"]),
+    "CodeQL matrix remains javascript-typescript plus actions",
+  );
+  check(
+    classificationSignal(JSON.stringify(workflow)) === false,
+    "CodeQL workflow contains no change-classification consumption",
+  );
+  check(!workflow?.jobs?.analyze?.if, "CodeQL analyze job is not conditionally skipped");
+  for (const step of stepTexts(workflow?.jobs?.analyze)) {
+    check(!step.if, `CodeQL/${step.name || "unnamed"} step is not conditionally gated in report-only mode`);
+  }
+  const usesText = stepTexts(workflow?.jobs?.analyze).map((step) => step.uses).join("\n");
+  check(usesText.includes("github/codeql-action/init@"), "CodeQL initialize step remains present");
+  check(usesText.includes("github/codeql-action/analyze@"), "CodeQL analysis step remains present");
+}
+
 function validateRetryCounts() {
   const playwrightConfig = readText("playwright/playwright.config.ts");
   check(/retries:\s*1/.test(playwrightConfig), "Playwright retry count remains unchanged at 1");
@@ -494,6 +762,9 @@ if (yaml) {
   }
 }
 
+if (yaml) {
+  validateCodeqlReportOnly(yaml);
+}
 validateRetryCounts();
 const count = readShardConfig();
 validateMatrixGenerator(count);
