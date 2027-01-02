@@ -4,7 +4,7 @@
 
 **Created**: 2027-01-02
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Bugfix issue 410: flaky deadlock and teardown noise because import-run workers keep writing after terminal status"
 

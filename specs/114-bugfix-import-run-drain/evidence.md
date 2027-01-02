@@ -145,3 +145,27 @@ production shutdown semantics are unchanged.
 - **Per-file waits** — guaranteed regression the next time someone writes a
   test file without them; the two shared helpers are the only funnels, so
   wiring them covers every present and future caller.
+
+## Post-rebase validation (main @ ed215b06 — spec 115 shipped mid-review)
+
+Spec 115 (`import-phase-crash`, PR #416) shipped while this branch was in
+review and touched the same production file (`import-run-service.ts`: a
+try/catch around the phase-telemetry write deep inside `worker()`,
+textually disjoint from the additive drain export at the top). The branch
+was rebased onto `ed215b06` with zero manual conflict resolution — both
+service changes and both roadmap entries (114 before 115, additive per
+the roadmap conflict rule) merged cleanly. Interaction audit: spec 115
+added no helper changes (its only test-tree change is its own
+`import-run-phase-race.test.ts`), does not restructure the worker's
+post-completion passes, and its telemetry containment is orthogonal to
+the drain quiesce seam.
+
+Post-rebase verification: focused suites `import-run-drain.test.ts` +
+`import-run-drain-cleanup.test.ts` + spec-115's `import-run-phase-race.test.ts`
+run together: **3/3 files, 6/6 tests passed**. Full integration lane on the
+rebased tip: **135/135 files, 1042/1042 tests passed** (lane now includes spec-115's
+phase-race suite), zero `deadlock detected` occurrences, zero unhandled
+rejections. The 8 `driver has already been destroyed` lines are all
+`orphaned-session reconciliation failed` — the same pre-existing
+`AgentSessionService.reconcileOrphans` interval-timer residual documented
+above and tracked in #414, unrelated to import workers..
