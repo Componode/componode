@@ -7,7 +7,8 @@ Component → Digital Product pairs.
 **Scope:** Research only — no code or schema changes. **Status: not grilled, not
 ratified.** Raised while designing the
 [n8n importer](./n8n-importer_research.md); applies to all importers. Reviewed
-2027-01-01.
+2027-01-01; OpenRouter
+([research](./openrouter-importer_research.md)) added 2027-01-02.
 
 ## 1. Today
 
@@ -67,6 +68,8 @@ stay as they are.
 | Docker | label `com.docker.compose.project=shop` | `app:shop` |
 | Kubernetes, OpenShift | label `app.kubernetes.io/part-of=shop` | `product:shop` |
 | Alibaba Cloud | tag `{key:"product", value:"checkout"}` | `product:checkout` |
+| OpenRouter | API key tag `{key:"product", value:"checkout"}` | `product:checkout` |
+| OpenRouter | API key tag `{key:"beta"}` (no value) | `beta` |
 
 ### 2.2 Rules in the engine
 
@@ -101,7 +104,7 @@ An explicit tag naming a slug that does not exist produces nothing.
 | --- | --- |
 | `packages/core` | `toTopics` helper; `PRODUCT_TAG_MATCH` in `EDGE_SUGGESTION_REASON` and its label |
 | `packages/backend` | Rules in `suggestion-signals.ts`; migration widening the `edge_suggestions.reason` CHECK |
-| Importers | Docker, OpenShift, Alibaba Cloud and n8n write `details.topics` |
+| Importers | Docker, OpenShift, Alibaba Cloud, n8n and OpenRouter write `details.topics` |
 | Frontend | Show topics on component detail for every provider (today only the GitHub panel does) |
 | ADRs | Amendment to ADR-113: a fourth signal and the tag formats |
 | Docs, tests | §3.1 and §3.2 |
@@ -116,7 +119,7 @@ ship before any other importer adopts the helper.
 | `docs/digital-products.md` | The signals table: new reason, tag formats, changed matching |
 | `docs/using-the-catalog.md` | "Tagging for suggestions" under Suggestions |
 | `docs/importer-development.md` | `details.topics` and `toTopics` as the convention for new importers |
-| `docs/importers/<name>.md` | GitHub, Docker, OpenShift, Alibaba Cloud, n8n, Proxmox: which tags or labels are read |
+| `docs/importers/<name>.md` | GitHub, Docker, OpenShift, Alibaba Cloud, n8n, Proxmox, OpenRouter: which tags or labels are read |
 | `docs/openapi.yaml`, `docs/api.md` | `PRODUCT_TAG_MATCH` in the reason enum; run `docs:api` |
 | Generated docs | `docs:schema` for the CHECK change, `docs:importers` |
 | `CONTEXT.md` | The suggestion entry, if tag formats become vocabulary |
@@ -135,7 +138,8 @@ pairs stay decided.
   with its reason → accept; dismiss stays dismissed; `env:prod` produces nothing;
   `componode-product-<slug>` works; Viewer cannot decide.
 - Tagged fixtures in the `github`, `docker-engine` and `openshift` mocks (and in
-  the `alibaba`, `n8n` and `proxmox` mocks when those importers write topics).
+  the `alibaba`, `n8n`, `proxmox` and `openrouter` mocks when those importers
+  write topics).
 - Update the Suggestions row of `playwright/coverage-matrix.md`.
 - Run `pnpm e2e` in `playwright/` before the PR.
 
@@ -203,7 +207,19 @@ proposal.
 | n8n (observed on 3.7.9) | Plain names on workflows | `product:checkout` |
 | Terraform `default_tags` | Not verified; it writes the target provider's tags | — |
 
-### 5.5 What this means for the design
+### 5.5 AI gateways
+
+| Service | Shape and limits | Case | Example |
+| --- | --- | --- | --- |
+| OpenRouter API keys ([OpenAPI](https://openrouter.ai/openapi.json), read 2027-01-02) | `{key, value?}`; at most 5 per key, each tag key once; key 1-32 of letters, numbers, spaces, `- _ . /`; value 1-64, may also contain `:`; the plan limits distinct keys and values | Insensitive | `product=checkout` |
+
+Observed on a personal account: free-form tags were accepted with no prior
+definitions, and analytics reports them as `key:value`. The tags sit on the API
+key, not on models. Organisation tag policies were not tested. A
+`componode-component-id` tag is an identity override, not a topic; the helper
+should drop it.
+
+### 5.6 What this means for the design
 
 1. **Both shapes are common.** Clouds, Kubernetes, Docker, vSphere and Nutanix
    use pairs; GitHub, GitLab, Proxmox, DigitalOcean, Consul and n8n use plain
