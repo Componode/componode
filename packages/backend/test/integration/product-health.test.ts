@@ -357,10 +357,10 @@ describe("product health", () => {
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/dashboard/summary",
+      url: "/api/v1/dashboard/attention?pageSize=100",
       ...authed(),
     });
-    const attention = res.json().attention as Array<{
+    const attention = res.json().data as Array<{
       kind: string;
       label: string;
       href: string;
@@ -374,8 +374,11 @@ describe("product health", () => {
       kinds.indexOf("INSTANCE_ERROR"),
     );
 
-    const productError = attention.find((a) => a.kind === "PRODUCT_ERROR");
-    expect(productError?.label).toBe("payments");
+    // Newest failure first, so pick the product by name.
+    const productError = attention.find(
+      (a) => a.kind === "PRODUCT_ERROR" && a.label === "payments",
+    );
+    expect(productError).toBeDefined();
     expect(productError?.href).toBe("/products/payments");
 
     // GONE-only and source-less products never surface.
@@ -401,10 +404,10 @@ describe("product health", () => {
 
     const res = await app.inject({
       method: "GET",
-      url: "/api/v1/dashboard/summary",
+      url: "/api/v1/dashboard/attention?pageSize=100",
       ...authed(),
     });
-    const labels = (res.json().attention as Array<{ kind: string; label: string }>)
+    const labels = (res.json().data as Array<{ kind: string; label: string }>)
       .filter((a) => a.kind === "PRODUCT_ERROR")
       .map((a) => a.label);
     expect(labels).not.toContain("retired-app");

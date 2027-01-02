@@ -235,3 +235,12 @@ The OpenShift importer reports `ClusterVersion.spec.clusterID` as its source ide
 **Amended by ADR-142**: Source freshness is derived from the bound config's
 schedule and the last `COMPLETED` run. The Source lifecycle is unchanged.
 See [ADR-142](./ADR-142-dashboard-evidence-and-navigation.md).
+
+## Amendment 4 — Derived freshness on Source reads (2027-01-02, spec 119)
+
+`GET /importer-sources` and `GET /importer-sources/{id}` return
+`freshness: {state, lastCompletedRunAt} | null`, derived on read as defined by
+[ADR-142](./ADR-142-dashboard-evidence-and-navigation.md) decision 3 and its
+Amendment 2, and the list filters on it with a CSV `freshness` parameter. It is
+`null` for a `RETIRED` Source. Lifecycle, binding and reconciliation are
+unchanged.

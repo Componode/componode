@@ -35,7 +35,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
       return { user: { id: "u1", username: "u", displayName: "U", role: state.role } };
     }
     if (route === "/credentials") {
-      if (state.role !== "ADMIN") throw { code: "FORBIDDEN", message: "Forbidden" };
+      if (state.role !== "ADMIN") throw { code: "AUTH_FORBIDDEN", message: "Forbidden" };
       return pageOf([{ id: "c1", label: "org-token" }]);
     }
     if (route === "/importer-configs") {
@@ -51,23 +51,15 @@ vi.mock("@/api/client", async (importOriginal) => ({
           agent: null,
           agentIncompatible: false,
           secretRefsDeprecated: false,
+          credentials: state.role === "ADMIN" ? [{ id: "c1", label: "org-token" }] : null,
         },
       ]);
     }
     if (route === "/dashboard/summary") {
-      return {
-        counts: {
-          products: { total: 0 },
-          components: { total: 0 },
-          instances: { total: 0, byStatus: {} },
-        },
-        deltas: {},
-        importerIssues: 0,
-        attention: [],
-        lastRuns: [],
-        coverage: { components: {} },
-      };
+      return { products: {}, components: {}, instances: {} };
     }
+    if (route === "/dashboard/attention") return { ...pageOf([]), importerIssues: 0 };
+    if (route === "/dashboard/gaps") return { coverage: { components: {} }, freshness: {} };
     if (route === "/audit/activity") return pageOf([]);
     if (route === "/suggestions") {
       const page = Number(new URLSearchParams(path.split("?")[1]).get("page"));
@@ -85,6 +77,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
 
 vi.mock("@/ux/components/dashboard/attention-list", () => ({ AttentionList: () => null }));
 vi.mock("@/ux/components/dashboard/coverage-card", () => ({ CoverageCard: () => null }));
+vi.mock("@/ux/components/dashboard/freshness-card", () => ({ FreshnessCard: () => null }));
 vi.mock("@/ux/components/dashboard/instance-health-card", () => ({ InstanceHealthCard: () => null }));
 vi.mock("@/ux/components/dashboard/stat-grid", () => ({ StatGrid: () => null }));
 vi.mock("@/api/mappers/dashboard", () => ({
@@ -107,7 +100,6 @@ vi.mock("@/api/hooks/products", async (importOriginal) => ({
     error: null,
   }),
 }));
-vi.mock("@/api/hooks/components", () => ({ useAllComponents: () => ({ data: [] }) }));
 vi.mock("@/ux/hooks/use-entity-history", () => ({
   usePagedEntityHistory: () => ({ data: undefined, pagination: undefined }),
 }));
@@ -165,13 +157,6 @@ describe("importer list (spec 117)", () => {
     wrap(<UxImportersPage />);
     expect(await screen.findByText("org-token")).toBeTruthy();
   });
-
-  it("still surfaces a failed credentials read to ADMIN", async () => {
-    state.role = "ADMIN";
-    state.fail.add("/credentials");
-    wrap(<UxImportersPage />);
-    expect(await screen.findByText("boom")).toBeTruthy();
-  });
 });
 
 describe("dashboard activity (spec 117)", () => {
@@ -202,7 +187,7 @@ describe("dashboard activity (spec 117)", () => {
 
 describe("product suggestions (spec 117)", () => {
   it("asks for this product's suggestions and loads every page", async () => {
-    wrap(<UxProductDetailPage />, "/products/x", "/products/:slug");
+    wrap(<UxProductDetailPage />, "/products/x?tab=dependencies", "/products/:slug");
     expect(await screen.findByText("suggestions: s1,s2")).toBeTruthy();
     const asked = state.requests.filter((r) => r.startsWith("/suggestions"));
     expect(asked.length).toBe(2);

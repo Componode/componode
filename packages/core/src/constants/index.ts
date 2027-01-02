@@ -157,3 +157,10 @@ export {
   CERTIFICATE_CHANGE_CLASSIFICATIONS,
 } from "./certificate.js";
 export type { CertificateChangeClassification } from "./certificate.js";
+
+export { ATTENTION_KINDS } from "./attention.js";
+export type { AttentionKind } from "./attention.js";
+export { SOURCE_FRESHNESS_STATES } from "./source-freshness.js";
+export type { SourceFreshnessState } from "./source-freshness.js";
+export { RUN_ERROR_TYPES } from "./run-error-types.js";
+export type { RunErrorType } from "./run-error-types.js";

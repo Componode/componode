@@ -217,7 +217,11 @@ export type {
 } from "./contracts/product-supporting-infrastructure.js";
 export type { LineOfBusiness } from "./contracts/line-of-business.js";
 export type { Team } from "./contracts/team.js";
-export type { ImporterConfig } from "./contracts/importer-config.js";
+export type {
+  ImporterConfig,
+  ImporterConfigLastRun,
+  ImporterConfigRunDay,
+} from "./contracts/importer-config.js";
 export type { ImportRun, ImportRunError } from "./contracts/import-run.js";
 export type {
   ImporterSource,
@@ -803,3 +807,16 @@ export {
   DeclaredCertificateError,
   type DeclaredCertificateErrorCode,
 } from "./monitoring/tls-certificate.js";
+
+// Dashboard attention and Source freshness (spec 119)
+export { ATTENTION_KINDS } from "./constants/attention.js";
+export type { AttentionKind } from "./constants/attention.js";
+export { SOURCE_FRESHNESS_STATES } from "./constants/source-freshness.js";
+export type { SourceFreshnessState } from "./constants/source-freshness.js";
+export { RUN_ERROR_TYPES } from "./constants/run-error-types.js";
+export type { RunErrorType } from "./constants/run-error-types.js";
+export type { AttentionItem, AttentionList } from "./contracts/attention.js";
+export type { SourceFreshness } from "./contracts/source-freshness.js";
+export type { DashboardInventory, DashboardGaps } from "./contracts/dashboard.js";
+export { listAttentionQuerySchema } from "./schemas/dashboard.js";
+export type { ListAttentionQuery } from "./schemas/dashboard.js";

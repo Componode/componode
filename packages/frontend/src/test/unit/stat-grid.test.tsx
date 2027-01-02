@@ -3,7 +3,7 @@ import { render, cleanup, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { StatGrid } from "@/ux/components/dashboard/stat-grid";
 
-const counts = { products: 12, components: 40, instances: 55, importers: 3 };
+const counts = { products: 12, components: 40, libraries: 2, instances: 55, gone: 0, importers: 3 };
 
 const renderGrid = (props: Partial<Parameters<typeof StatGrid>[0]> = {}) =>
   render(
@@ -15,6 +15,11 @@ const renderGrid = (props: Partial<Parameters<typeof StatGrid>[0]> = {}) =>
 afterEach(cleanup);
 
 describe("StatGrid deltas (spec 040)", () => {
+  it("claims nothing healthy without an attention figure (spec 119)", () => {
+    renderGrid();
+    expect(screen.queryByText("All healthy")).toBeNull();
+  });
+
   it("renders +N this week under each delta'd card", () => {
     renderGrid({ deltas: { products: 3, components: 0, instances: 7 } });
     expect(screen.getByText("+3")).toBeTruthy();
@@ -30,6 +35,6 @@ describe("StatGrid deltas (spec 040)", () => {
 
   it("shows N need attention when importer-related items exist", () => {
     renderGrid({ deltas: { products: 0, components: 0, instances: 0 }, importerIssues: 2 });
-    expect(screen.getByText("need attention")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "2 need attention" })).toBeTruthy();
   });
 });

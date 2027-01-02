@@ -107,7 +107,7 @@ describe("components BOM filter + dashboard line (spec 073 US6)", () => {
   });
 
   it("dashboard coverage reports componentsWithBom", async () => {
-    const res = await get("/api/v1/dashboard/summary");
+    const res = await get("/api/v1/dashboard/gaps");
     expect(res.statusCode).toBe(200);
     const withBom = res.json().coverage?.components?.withBom;
     expect(withBom).toBeGreaterThanOrEqual(1);

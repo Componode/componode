@@ -3,6 +3,7 @@ import type { Kysely, Selectable, Transaction } from "kysely";
 import type {
   ImporterSourceListItem,
   ImporterSourceListQuery,
+  ImporterSourceStatus,
   Paginated,
   SourceIdentityInput,
 } from "@componode/core";
@@ -28,6 +29,7 @@ const IMPORTER_SOURCE_SORT_COLUMNS: Record<ImporterSourceSortKey, OrderTarget> =
 };
 import { writeEntityChange, type Actor } from "./audit-service.js";
 import { runAutoGroupPass } from "./source-group-service.js";
+import { deriveFreshness, freshnessBySource } from "./freshness-service.js";
 
 type DbOrTrx = Kysely<DB> | Transaction<DB>;
 
@@ -394,6 +396,15 @@ export async function listSources(
     );
   }
 
+  const freshness = await freshnessBySource();
+  if (query.freshness?.length) {
+    const ids = [...freshness]
+      .filter(([, f]) => f && query.freshness!.includes(f.state))
+      .map(([id]) => id);
+    // An empty IN list is not valid SQL.
+    q = q.where((eb) => (ids.length ? eb("importer_sources.id", "in", ids) : eb.lit(false)));
+  }
+
   const { data: rows, pagination } = await paginateQuery(
     q,
     { page: query.page, pageSize: query.pageSize },
@@ -424,6 +435,7 @@ export async function listSources(
         ? { id: r.boundConfigIdJoined, label: r.boundConfigLabel! }
         : null,
       lastCompletedRunAt: r.lastCompletedRunAt ?? null,
+      freshness: freshness.get(r.id) ?? null,
       activeComponentMemberships: Number(r.activeComponentMemberships ?? 0),
       activeInstanceMemberships: Number(r.activeInstanceMemberships ?? 0),
     })),
@@ -440,7 +452,12 @@ export async function getSource(id: string) {
       "importer_sources.boundConfigId",
     )
     .selectAll("importer_sources")
-    .select(["importer_configs.label as boundConfigLabel"])
+    .select([
+      "importer_configs.id as configId",
+      "importer_configs.label as boundConfigLabel",
+      "importer_configs.schedule",
+      "importer_configs.enabled",
+    ])
     .select((eb) =>
       eb
         .selectFrom("component_groups")
@@ -473,13 +490,23 @@ export async function getSource(id: string) {
     .where("active", "=", true)
     .executeTakeFirst();
 
-  const { boundConfigLabel, ...row } = r;
+  const { boundConfigLabel, configId, schedule, enabled, ...row } = r;
   return {
     ...row,
     boundConfig: r.boundConfigId
       ? { id: r.boundConfigId, label: boundConfigLabel! }
       : null,
     lastCompletedRunAt: lastRun?.lastCompletedRunAt ?? null,
+    freshness: deriveFreshness(
+      {
+        sourceStatus: r.status as ImporterSourceStatus,
+        config: configId ? { schedule, enabled: enabled! } : null,
+        lastCompletedRunAt: lastRun?.lastCompletedRunAt
+          ? new Date(lastRun.lastCompletedRunAt).toISOString()
+          : null,
+      },
+      new Date(),
+    ),
     activeComponentMemberships: Number(compCount?.n ?? 0),
     activeInstanceMemberships: Number(instCount?.n ?? 0),
   };

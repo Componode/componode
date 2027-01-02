@@ -64,9 +64,9 @@ describe("certificate Needs-attention + acknowledge (spec 096, ADR-137)", () => 
     cookies: { [SESSION_COOKIE_NAME]: session, ...csrfCookie }, headers: csrfHeader,
   });
   const attention = async () => {
-    const res = await app.inject({ method: "GET", url: "/api/v1/dashboard/summary", cookies: { [SESSION_COOKIE_NAME]: admin } });
+    const res = await app.inject({ method: "GET", url: "/api/v1/dashboard/attention?pageSize=100", cookies: { [SESSION_COOKIE_NAME]: admin } });
     expect(res.statusCode).toBe(200);
-    return (JSON.parse(res.payload).attention as any[]).filter((a) => a.kind === "CERTIFICATE_CHANGED");
+    return (JSON.parse(res.payload).data as any[]).filter((a) => a.kind === "CERTIFICATE_CHANGED");
   };
 
   it("lists a changed, unacknowledged certificate with label, detail, href and time", async () => {
@@ -78,7 +78,7 @@ describe("certificate Needs-attention + acknowledge (spec 096, ADR-137)", () => 
     });
     const items = (await attention()).filter((i) => i.href === `/components/${c.slug}`);
     expect(items).toHaveLength(1);
-    expect(items[0].label).toBe("Shop — PRODUCTION certificate changed");
+    expect(items[0].label).toBe("Shop — PRODUCTION certificate");
     expect(items[0].detail).toMatch(/^Issuer changed/);
     expect(items[0].at).toBe("2026-12-10T08:00:00.000Z");
   });

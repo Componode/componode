@@ -14,7 +14,7 @@ vi.mock("@/api/hooks/suggestions", () => ({
   useSuggestions: (...args: unknown[]) => suggestionsQuery(...args),
 }));
 vi.mock("@/api/hooks/agents", () => ({
-  useAllAgents: (...args: unknown[]) => agentsQuery(...args),
+  useAgents: (...args: unknown[]) => agentsQuery(...args),
 }));
 vi.mock("@/api/hooks/auth", () => ({
   useLogout: () => ({ mutate: logoutMutation, isPending: false }),
@@ -71,7 +71,7 @@ beforeEach(() => {
     configurable: true,
   });
   suggestionsQuery.mockReturnValue({ data: { items: [], total: 0 }, isPending: false });
-  agentsQuery.mockReturnValue({ data: [], isPending: false });
+  agentsQuery.mockReturnValue({ data: undefined, isPending: false });
 });
 
 afterEach(() => {

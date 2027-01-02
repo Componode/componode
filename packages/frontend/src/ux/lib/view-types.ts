@@ -1,3 +1,4 @@
+import type { SourceFreshness } from "@componode/core";
 /**
  * View models consumed by the staged UX components. These mirror the v0
  * prototype's fixture shapes (originally `lib/mock-data.ts`) but live
@@ -148,6 +149,8 @@ export interface ImporterConfig {
     durationSec: number;
   } | null;
   history: { day: string; created: number; updated: number; failed: number }[];
+  /** List rows only; `null` when the bound Source is retired. */
+  freshness?: SourceFreshness | null;
 }
 
 export interface ImportRun {
@@ -318,13 +321,23 @@ export interface AuditEvent {
   at: string;
 }
 
-/** Dashboard "needs attention" row. `detail` is optional context. */
+/** "Needs attention" row: one affected item. */
 export interface AttentionEntry {
-  kind: string;
+  key: string;
+  /** One label per problem, worst first. */
+  kindLabels: string[];
   label: string;
   detail: string | null;
   href: string;
-  at: string;
+  at: string | null;
+  /** e.g. "3 failed runs"; null where the kind counts nothing. */
+  countLabel: string | null;
+  /** e.g. "Team Core". */
+  owner: string | null;
+  affectedProducts: {
+    items: { name: string; slug: string }[];
+    more: number;
+  } | null;
   tone: "destructive" | "warning";
 }
 
@@ -558,6 +571,8 @@ export interface ImporterSource {
   status: SourceStatus;
   boundConfig: { id: string; label: string } | null;
   lastCompletedRunAt: string | null;
+  /** `null` for retired Sources. */
+  freshness: SourceFreshness | null;
   activeComponentMemberships: number;
   activeInstanceMemberships: number;
   firstSeenInRunId: string | null;

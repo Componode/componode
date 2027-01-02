@@ -578,6 +578,11 @@ Refines Amendment 5 (Agent-local target registry) for the second adopter, OpenSh
 
 ---
 
+**Amended by ADR-142**: Amendment 2 of that ADR moves the attention list and
+`importerIssues` from `GET /dashboard/summary` to `GET /dashboard/attention`,
+replaces Amendment 4's 20-item cut with pagination, and returns run `errorType`
+values outside a closed list as `RUNTIME_ERROR` to non-ADMIN callers.
+
 **Amended by ADR-142**: the `OFFLINE_AGENT` and `CREDENTIAL_EXPIRING` attention
 items, and their contribution to totals, are returned to ADMIN only.
 See [ADR-142](./ADR-142-dashboard-evidence-and-navigation.md).

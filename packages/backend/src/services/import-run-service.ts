@@ -1,6 +1,7 @@
 import { uuidv7 } from "uuidv7";
 import PQueue from "p-queue";
 import {
+  RUN_ERROR_TYPES,
   NOOP_TRACER,
   canonicalizeSourceIdentity,
   isDeclaredEdgesEnabled,
@@ -59,6 +60,7 @@ import {
   syncManagedCheck,
 } from "./url-check-service.js";
 import { resolveHubTargetProfile } from "./hub-target-service.js";
+import { failureReason, safeErrorType } from "./role-redaction.js";
 import {
   deleteAbsentBomEntries,
   processBomEntries,
@@ -1615,7 +1617,10 @@ async function worker(runId: string): Promise<void> {
     });
 
     if (importerName) {
-      metrics.importRunErrorsTotal.inc({ importer: importerName, errorType });
+      metrics.importRunErrorsTotal.inc({
+        importer: importerName,
+        errorType: safeErrorType(errorType),
+      });
     }
   } finally {
     runningControllers.delete(runId);
@@ -1826,59 +1831,86 @@ export async function listRunsForConfig(
  * O(days), not O(run rows); the sparse group-by result is zero-filled so
  * every day in the window appears, ascending.
  */
-export async function listRunDayAggregates(configId: string, days: number) {
+export async function listRunDayAggregates(configIds: string[], days: number) {
   const cutoff = new Date(Date.now() - days * 86400000)
     .toISOString()
     .slice(0, 10);
 
-  const rows = await db
-    .selectFrom("import_runs")
-    .select((eb) => [
-      sql<string>`to_char("createdAt", 'YYYY-MM-DD')`.as("day"),
-      eb.fn.countAll<number>().as("runs"),
-      eb.fn.sum("assetsCreated").as("created"),
-      eb.fn.sum("assetsUpdated").as("updated"),
-      eb.fn
-        .countAll<number>()
-        .filterWhere("status", "=", "FAILED")
-        .as("failed"),
-    ])
-    .where("configId", "=", configId)
-    .where("createdAt", ">=", cutoff)
-    .groupBy(sql`to_char("createdAt", 'YYYY-MM-DD')`)
-    .orderBy("day")
-    .execute();
+  const rows =
+    configIds.length === 0
+      ? []
+      : await db
+          .selectFrom("import_runs")
+          .select((eb) => [
+            "configId",
+            sql<string>`to_char("createdAt", 'YYYY-MM-DD')`.as("day"),
+            eb.fn.countAll<number>().as("runs"),
+            eb.fn.sum("assetsCreated").as("created"),
+            eb.fn.sum("assetsUpdated").as("updated"),
+            eb.fn
+              .countAll<number>()
+              .filterWhere("status", "=", "FAILED")
+              .as("failed"),
+          ])
+          .where("configId", "in", configIds)
+          .where("createdAt", ">=", cutoff)
+          .groupBy(["configId", sql`to_char("createdAt", 'YYYY-MM-DD')`])
+          .execute();
 
-  const byDay = new Map(rows.map((r) => [r.day, r]));
+  const byKey = new Map(rows.map((r) => [`${r.configId}|${r.day}`, r]));
   const start = Date.now() - (days - 1) * 86400000;
-  return Array.from({ length: days }, (_, i) => {
-    const day = new Date(start + i * 86400000).toISOString().slice(0, 10);
-    const r = byDay.get(day);
-    return {
-      day,
-      runs: r ? Number(r.runs) : 0,
-      created: r ? Number(r.created ?? 0) : 0,
-      updated: r ? Number(r.updated ?? 0) : 0,
-      failed: r ? Number(r.failed) : 0,
-    };
-  });
+  const dayKeys = Array.from({ length: days }, (_, i) =>
+    new Date(start + i * 86400000).toISOString().slice(0, 10),
+  );
+  return new Map(
+    configIds.map((configId) => [
+      configId,
+      dayKeys.map((day) => {
+        const r = byKey.get(`${configId}|${day}`);
+        return {
+          day,
+          runs: r ? Number(r.runs) : 0,
+          created: r ? Number(r.created ?? 0) : 0,
+          updated: r ? Number(r.updated ?? 0) : 0,
+          failed: r ? Number(r.failed) : 0,
+        };
+      }),
+    ]),
+  );
 }
 
 // Spec 068 / ADR-130: run errors paginate with an id tie-break; sort keys
 // map to stored `import_run_errors` columns behind the errors table's
 // Asset/Type/Message/Time cells (FR-005); `errorType` is the whitelisted
 // filter (the contract's code/severity column).
+// A non-ADMIN filters and sorts by what they are shown (spec 119 FR-020): the
+// replaced type and its fixed reason, never the stored type or message.
+const shownErrorType = sql<string>`case when ${sql.ref("import_run_errors.errorType")} in (${sql.join([...RUN_ERROR_TYPES])}) then ${sql.ref("import_run_errors.errorType")} else ${"RUNTIME_ERROR"} end`;
+const shownReason = sql<string>`case ${sql.join(
+  RUN_ERROR_TYPES.map(
+    (type) => sql`when ${sql.ref("import_run_errors.errorType")} = ${type} then ${failureReason(type)}`,
+  ),
+  sql` `,
+)} else ${failureReason("RUNTIME_ERROR")} end`;
+
 export async function listRunErrors(
   runId: string,
   query: ListRunErrorsQuery,
+  admin: boolean,
 ): Promise<Paginated<ImportRunError>> {
+  const sortColumns: Record<RunErrorSortKey, OrderTarget> = admin
+    ? RUN_ERROR_SORT_COLUMNS
+    : { ...RUN_ERROR_SORT_COLUMNS, errorType: shownErrorType, errorMessage: shownReason };
+
   let q = db
     .selectFrom("import_run_errors")
     .selectAll()
     .where("runId", "=", runId);
 
   if (query.errorType) {
-    q = q.where("errorType", "=", query.errorType);
+    q = admin
+      ? q.where("errorType", "=", query.errorType)
+      : q.where(shownErrorType, "=", query.errorType);
   }
 
   const { data, pagination } = await paginateQuery(
@@ -1888,7 +1920,7 @@ export async function listRunErrors(
       orderBy: (qb) =>
         // Deterministic tie-break (ADR-130).
         qb.orderBy(
-          sortTarget(RUN_ERROR_SORT_COLUMNS, query.sort, RUN_ERROR_SORT_COLUMNS.createdAt),
+          sortTarget(sortColumns, query.sort, sortColumns.createdAt),
           query.order,
         ).orderBy("import_run_errors.id", query.order),
     },

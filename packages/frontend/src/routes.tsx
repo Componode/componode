@@ -1,3 +1,4 @@
+import { lazy, type ComponentType } from "react";
 import { Navigate, useLocation, useParams, type RouteObject } from "react-router-dom";
 import { AuthGuard } from "@/ux/lib/auth-guard";
 import { NotFoundState } from "@/ux/components/patterns/states";
@@ -6,57 +7,64 @@ import { LoginPage } from "@/pages/login";
 import { RegisterPage } from "@/pages/register";
 import { OidcCallbackPage } from "@/pages/oidc-callback";
 import { UxShell } from "@/ux/ux-shell";
-import { UxIndexPage } from "@/ux/app/index";
-import { UxProductsPage } from "@/ux/app/products/index";
-import { UxProductDetailPage } from "@/ux/app/products/$slug";
-import { UxProductNewPage } from "@/ux/app/products/new";
-import { UxProductImportPage } from "@/ux/app/products/import";
-import { UxProductEditPage } from "@/ux/app/products/$slug.edit";
-import { UxProductHistoryPage } from "@/ux/app/products/$slug.history";
-import { UxComponentsPage } from "@/ux/app/components/index";
-import { UxComponentNewPage } from "@/ux/app/components/new";
-import { UxComponentDetailPage } from "@/ux/app/components/$slug";
-import { UxUrlCheckDetailPage } from "@/ux/app/components/$slug.checks.$checkId";
-import { UxComponentPromotePage } from "@/ux/app/components/$slug.promote";
-import { UxComponentHistoryPage } from "@/ux/app/components/$slug.history";
-import { UxComponentGroupsPage } from "@/ux/app/component-groups/index";
-import { UxComponentGroupDetailPage } from "@/ux/app/component-groups/$slug";
-import { UxPackagesPage } from "@/ux/app/packages/index";
-import { UxSuggestionsPage } from "@/ux/app/suggestions";
-import { UxActivityPage } from "@/ux/app/activity";
-import { UxUsersPage } from "@/ux/app/users";
-import { UxUserDetailPage } from "@/ux/app/users/$id";
-import { UxSessionsPage } from "@/ux/app/sessions";
-import { UxCredentialsPage } from "@/ux/app/credentials";
-import { UxCredentialDetailPage } from "@/ux/app/credentials/$id";
-import { UxCredentialNewPage } from "@/ux/app/credentials/new";
-import { UxCredentialEditPage } from "@/ux/app/credentials/$id.edit";
-import { UxTeamsPage } from "@/ux/app/teams";
-import { UxTeamDetailPage } from "@/ux/app/teams/$slug";
-import { UxLobsPage } from "@/ux/app/lobs";
-import { UxLobDetailPage } from "@/ux/app/lobs/$slug";
 import { SettingsShell } from "@/ux/components/settings/settings-shell";
-import { UxSettingsProfilePage } from "@/ux/app/settings/profile";
-import { UxSettingsAppearancePage } from "@/ux/app/settings/appearance";
-import { UxSettingsSecurityPage } from "@/ux/app/settings/security";
-import { UxSettingsNotificationsPage } from "@/ux/app/settings/notifications";
-import { UxSettingsWorkspacePage } from "@/ux/app/settings/workspace";
-import { UxSettingsAuthenticationPage } from "@/ux/app/settings/authentication";
-import { UxSettingsSessionPolicyPage } from "@/ux/app/settings/session-policy";
-import { UxSettingsAdvancedPage } from "@/ux/app/settings/advanced";
-import { UxImportersPage } from "@/ux/app/importers/index";
-import { UxImporterDetailPage } from "@/ux/app/importers/$id";
-import { UxImporterNewPage } from "@/ux/app/importers/new";
-import { UxDockerSetupPage } from "@/ux/app/importers/docker-setup";
-import { UxImporterEditPage } from "@/ux/app/importers/$id.edit";
-import { UxRunDetailPage } from "@/ux/app/importers/$id.runs.$runId";
-import { UxAgentsPage } from "@/ux/app/agents/index";
-import { UxAgentDetailPage } from "@/ux/app/agents/$id";
-import { UxSourcesPage } from "@/ux/app/sources/index";
-import { UxSourceDetailPage } from "@/ux/app/sources/$id";
-import { UxTargetsPage } from "@/ux/app/targets";
-import { UxTargetNewPage } from "@/ux/app/targets/new";
-import { UxTargetDetailPage } from "@/ux/app/targets/$id";
+
+// Each page's code is fetched when its route is opened (spec 119 FR-016); the
+// shell shows the fallback. Auth pages stay in the entry chunk.
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((module) => ({ default: module[name] })));
+
+const UxIndexPage = page(() => import("@/ux/app/index"), "UxIndexPage");
+const UxAttentionPage = page(() => import("@/ux/app/attention"), "UxAttentionPage");
+const UxProductsPage = page(() => import("@/ux/app/products/index"), "UxProductsPage");
+const UxProductDetailPage = page(() => import("@/ux/app/products/$slug"), "UxProductDetailPage");
+const UxProductNewPage = page(() => import("@/ux/app/products/new"), "UxProductNewPage");
+const UxProductImportPage = page(() => import("@/ux/app/products/import"), "UxProductImportPage");
+const UxProductEditPage = page(() => import("@/ux/app/products/$slug.edit"), "UxProductEditPage");
+const UxProductHistoryPage = page(() => import("@/ux/app/products/$slug.history"), "UxProductHistoryPage");
+const UxComponentsPage = page(() => import("@/ux/app/components/index"), "UxComponentsPage");
+const UxComponentNewPage = page(() => import("@/ux/app/components/new"), "UxComponentNewPage");
+const UxComponentDetailPage = page(() => import("@/ux/app/components/$slug"), "UxComponentDetailPage");
+const UxUrlCheckDetailPage = page(() => import("@/ux/app/components/$slug.checks.$checkId"), "UxUrlCheckDetailPage");
+const UxComponentPromotePage = page(() => import("@/ux/app/components/$slug.promote"), "UxComponentPromotePage");
+const UxComponentHistoryPage = page(() => import("@/ux/app/components/$slug.history"), "UxComponentHistoryPage");
+const UxComponentGroupsPage = page(() => import("@/ux/app/component-groups/index"), "UxComponentGroupsPage");
+const UxComponentGroupDetailPage = page(() => import("@/ux/app/component-groups/$slug"), "UxComponentGroupDetailPage");
+const UxPackagesPage = page(() => import("@/ux/app/packages/index"), "UxPackagesPage");
+const UxSuggestionsPage = page(() => import("@/ux/app/suggestions"), "UxSuggestionsPage");
+const UxActivityPage = page(() => import("@/ux/app/activity"), "UxActivityPage");
+const UxUsersPage = page(() => import("@/ux/app/users"), "UxUsersPage");
+const UxUserDetailPage = page(() => import("@/ux/app/users/$id"), "UxUserDetailPage");
+const UxSessionsPage = page(() => import("@/ux/app/sessions"), "UxSessionsPage");
+const UxCredentialsPage = page(() => import("@/ux/app/credentials"), "UxCredentialsPage");
+const UxCredentialDetailPage = page(() => import("@/ux/app/credentials/$id"), "UxCredentialDetailPage");
+const UxCredentialNewPage = page(() => import("@/ux/app/credentials/new"), "UxCredentialNewPage");
+const UxCredentialEditPage = page(() => import("@/ux/app/credentials/$id.edit"), "UxCredentialEditPage");
+const UxTeamsPage = page(() => import("@/ux/app/teams"), "UxTeamsPage");
+const UxTeamDetailPage = page(() => import("@/ux/app/teams/$slug"), "UxTeamDetailPage");
+const UxLobsPage = page(() => import("@/ux/app/lobs"), "UxLobsPage");
+const UxLobDetailPage = page(() => import("@/ux/app/lobs/$slug"), "UxLobDetailPage");
+const UxSettingsProfilePage = page(() => import("@/ux/app/settings/profile"), "UxSettingsProfilePage");
+const UxSettingsAppearancePage = page(() => import("@/ux/app/settings/appearance"), "UxSettingsAppearancePage");
+const UxSettingsSecurityPage = page(() => import("@/ux/app/settings/security"), "UxSettingsSecurityPage");
+const UxSettingsNotificationsPage = page(() => import("@/ux/app/settings/notifications"), "UxSettingsNotificationsPage");
+const UxSettingsWorkspacePage = page(() => import("@/ux/app/settings/workspace"), "UxSettingsWorkspacePage");
+const UxSettingsAuthenticationPage = page(() => import("@/ux/app/settings/authentication"), "UxSettingsAuthenticationPage");
+const UxSettingsSessionPolicyPage = page(() => import("@/ux/app/settings/session-policy"), "UxSettingsSessionPolicyPage");
+const UxSettingsAdvancedPage = page(() => import("@/ux/app/settings/advanced"), "UxSettingsAdvancedPage");
+const UxImportersPage = page(() => import("@/ux/app/importers/index"), "UxImportersPage");
+const UxImporterDetailPage = page(() => import("@/ux/app/importers/$id"), "UxImporterDetailPage");
+const UxImporterNewPage = page(() => import("@/ux/app/importers/new"), "UxImporterNewPage");
+const UxDockerSetupPage = page(() => import("@/ux/app/importers/docker-setup"), "UxDockerSetupPage");
+const UxImporterEditPage = page(() => import("@/ux/app/importers/$id.edit"), "UxImporterEditPage");
+const UxRunDetailPage = page(() => import("@/ux/app/importers/$id.runs.$runId"), "UxRunDetailPage");
+const UxAgentsPage = page(() => import("@/ux/app/agents/index"), "UxAgentsPage");
+const UxAgentDetailPage = page(() => import("@/ux/app/agents/$id"), "UxAgentDetailPage");
+const UxSourcesPage = page(() => import("@/ux/app/sources/index"), "UxSourcesPage");
+const UxSourceDetailPage = page(() => import("@/ux/app/sources/$id"), "UxSourceDetailPage");
+const UxTargetsPage = page(() => import("@/ux/app/targets"), "UxTargetsPage");
+const UxTargetNewPage = page(() => import("@/ux/app/targets/new"), "UxTargetNewPage");
+const UxTargetDetailPage = page(() => import("@/ux/app/targets/$id"), "UxTargetDetailPage");
 
 // Auth pages render outside the shell (no sidebar/top bar/palette).
 const authed = (element: React.ReactNode, requiredRole?: string) => (
@@ -85,6 +93,7 @@ export const routes: RouteObject[] = [
     element: <UxShell />,
     children: [
       { index: true, element: authed(<UxIndexPage />) },
+      { path: "attention", element: authed(<UxAttentionPage />) },
       { path: "products", element: authed(<UxProductsPage />) },
       { path: "products/new", element: authed(<UxProductNewPage />) },
       { path: "products/import", element: authed(<UxProductImportPage />) },

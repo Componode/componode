@@ -938,6 +938,11 @@ file tracks shipped and upcoming work — update it when a spec completes.
   of run failure text and no Import Agent names (ADR-142 Amendment 1); importer
   screens send credential reads only for ADMIN and offer only permitted
   actions.
+- `119-dashboard-attention-loading` — second step of the UX evolution program
+  (ADR-142): the dashboard leads with an attention worklist (`/attention`) and
+  loads each panel on its own, its counts match the lists they link to, Sources
+  and importer configs show freshness against their schedule, and pages load
+  only what they show. Fixes follow-ups F1-F5.
 
 ## Next — post-v1.1
 
@@ -952,10 +957,12 @@ Next steps, in order (full gap entries in
    [ADR-143](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-143-shared-map-and-potential-exposure.md),
    [ADR-144](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-144-health-explanation-and-fleet-monitoring.md),
    [ADR-145](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-145-imported-tags-for-product-suggestions.md).
+   Open follow-ups from the bugfixes, with the spec that takes each:
+   [section 15 of the assessment](https://github.com/Componode/componode/blob/main/researches/ux_frontend_evolution_research.md).
    1. Role-gating bugfix — shipped (see the list above).
-   2. **Next**: dashboard populations, Source freshness, attention worklist,
-      and bounded loading.
-   3. Navigation groups and importer metadata.
+   2. Dashboard populations, Source freshness, attention worklist, and bounded
+      loading — shipped (see the list above).
+   3. **Next**: navigation groups and importer metadata.
    4. Shared map with the Dependencies lens.
    5. Health explanation and stored status writer.
    6. Monitoring page, Web/API profile status tab, and check history chart.

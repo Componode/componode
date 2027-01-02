@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { SOURCE_FRESHNESS_STATES } from "../constants/source-freshness.js";
 import { IMPORTER_SOURCE_STATUSES } from "../constants/importer-source.js";
-import { listParamsBaseSchema } from "./list-params.js";
+import { csvEnumParam, listParamsBaseSchema } from "./list-params.js";
 
 /**
  * ImporterSource list filters (spec 044, contracts/source-api.md) extended
@@ -15,6 +16,7 @@ export const importerSourceListQuerySchema = listParamsBaseSchema
   .extend({
     status: z.enum(IMPORTER_SOURCE_STATUSES).optional(),
     importerName: z.string().optional(),
+    freshness: csvEnumParam(SOURCE_FRESHNESS_STATES),
     sort: z
       .enum([
         "name",

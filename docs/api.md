@@ -442,7 +442,9 @@ pattern: `^[a-z0-9]+(?:-[a-z0-9]+)*$`.
 <!-- GENERATED:table:Dashboard -->
 | Method | Path | Description | Access |
 |---|---|---|---|
-| GET | `/api/v1/dashboard/summary` | Dashboard summary aggregates (health & attention view) | Authenticated |
+| GET | `/api/v1/dashboard/summary` | Dashboard inventory totals | Authenticated |
+| GET | `/api/v1/dashboard/gaps` | Catalog gaps (coverage and freshness counts) | Authenticated |
+| GET | `/api/v1/dashboard/attention` | Attention worklist, one row per affected item (spec 119) | Authenticated |
 <!-- /GENERATED:table:Dashboard -->
 
 ## Search

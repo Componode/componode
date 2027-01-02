@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/ux/components/patterns/confirm-dialog"
 import { ListPagination, type ListPaginationProps } from "@/ux/components/patterns/list-pagination"
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header"
 import { DescriptionList, MonoValue, RelativeTime } from "@/ux/components/patterns/primitives"
+import { FreshnessBadge } from "@/ux/components/patterns/freshness-badge"
 import { StatusBadge } from "@/ux/components/patterns/status-badge"
 import { EmptyState } from "@/ux/components/patterns/states"
 import { Alert, AlertDescription, AlertTitle } from "@/ux/components/ui/alert"
@@ -132,6 +133,10 @@ export function SourceDetail({ source, runs, memberships, events, activityPagina
                   {
                     label: "Last complete run",
                     value: source.lastCompletedRunAt ? <RelativeTime iso={source.lastCompletedRunAt} /> : "Never",
+                  },
+                  {
+                    label: "Freshness",
+                    value: source.freshness ? <FreshnessBadge freshness={source.freshness} /> : "—",
                   },
                   { label: "Component memberships", value: source.activeComponentMemberships },
                   { label: "Instance memberships", value: source.activeInstanceMemberships },

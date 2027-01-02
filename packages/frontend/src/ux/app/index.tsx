@@ -1,35 +1,43 @@
 import { PlusIcon, UploadCloudIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSession } from "@/api/hooks/auth";
-import { useDashboardSummary } from "@/api/hooks/dashboard";
-import { useAllImporterConfigs } from "@/api/hooks/importers";
+import { useAttention, useDashboardGaps, useDashboardSummary } from "@/api/hooks/dashboard";
 import { useActivityFeed } from "@/api/hooks/audit";
 import { mapActivityItem, mapAttentionItem, mapCoverage } from "@/api/mappers/dashboard";
 import { AttentionList } from "@/ux/components/dashboard/attention-list";
 import { CoverageCard } from "@/ux/components/dashboard/coverage-card";
+import { FreshnessCard } from "@/ux/components/dashboard/freshness-card";
 import { InstanceHealthCard } from "@/ux/components/dashboard/instance-health-card";
+import { Panel } from "@/ux/components/dashboard/panel";
 import { RecentActivity } from "@/ux/components/dashboard/recent-activity";
 import { StatGrid } from "@/ux/components/dashboard/stat-grid";
 import { flags } from "@/ux/lib/flags";
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header";
-import { ErrorState } from "@/ux/components/patterns/states";
+import { ForbiddenState } from "@/ux/components/patterns/states";
 import { Button } from "@/ux/components/ui/button";
 import { Skeleton } from "@/ux/components/ui/skeleton";
+import { isForbidden } from "@/ux/lib/api-state";
+import { canAccess } from "@/ux/lib/nav";
 import { ux } from "@/ux/lib/paths";
+
+/** Rows in the dashboard preview of the attention worklist. */
+const PREVIEW_SIZE = 10;
 
 function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
 }
 
+/** Same layout for every role: attention, catalog gaps, inventory (spec 119). */
 export function UxIndexPage() {
   const session = useSession();
+  const attention = useAttention({ pageSize: PREVIEW_SIZE });
+  const gaps = useDashboardGaps();
   const summary = useDashboardSummary();
-  // Enabled-importer count needs the full set — fetch-all sweep (spec 068).
-  const configs = useAllImporterConfigs();
   // The audit feed is ADMIN-only (`audit:feed`) — others never ask (spec 117).
   const isAdmin = session.data?.role === "ADMIN";
   const activity = useActivityFeed({ pageSize: 5 }, { enabled: isAdmin });
+  const canWrite = canAccess(session.data?.role ?? "VIEWER", "EDITOR");
 
   const firstName = session.data?.displayName?.split(" ")[0] ?? session.data?.username ?? null;
 
@@ -37,82 +45,79 @@ export function UxIndexPage() {
     <PageContainer>
       <PageHeader
         title={firstName ? `${greeting()}, ${firstName}` : greeting()}
-        description="What changed across your catalog since your last visit, and what needs a decision."
+        description="What needs a decision, what the catalog is missing, and what it holds."
         actions={
-          <>
-            <Button variant="outline" asChild>
-              <Link to={ux("/importers")}>
-                <UploadCloudIcon data-icon="inline-start" />
-                Run import
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link to={ux("/products/new")}>
-                <PlusIcon data-icon="inline-start" />
-                New product
-              </Link>
-            </Button>
-          </>
+          canWrite ? (
+            <>
+              <Button variant="outline" asChild>
+                <Link to={ux("/importers")}>
+                  <UploadCloudIcon data-icon="inline-start" />
+                  Run import
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link to={ux("/products/new")}>
+                  <PlusIcon data-icon="inline-start" />
+                  New product
+                </Link>
+              </Button>
+            </>
+          ) : undefined
         }
       />
 
-      {summary.isPending || configs.isPending ? (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-28 rounded-xl" />
-          ))}
-        </div>
-      ) : summary.error || configs.error ? (
-        <ErrorState
-          title="Dashboard unavailable"
-          description={(summary.error ?? configs.error)?.message}
-          onRetry={() => {
-            void summary.refetch();
-            void configs.refetch();
-          }}
-        />
-      ) : (
-        <>
-          <StatGrid
-            counts={{
-              products: summary.data.counts.products.total,
-              components: summary.data.counts.components.total,
-              instances: summary.data.counts.instances.total,
-              importers: (configs.data ?? []).filter((c) => c.enabled).length,
-            }}
-            deltas={summary.data.deltas}
-            importerIssues={summary.data.importerIssues}
-          />
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="flex flex-col gap-6 lg:col-span-2">
-              <AttentionList items={summary.data.attention.map(mapAttentionItem)} />
-              {!isAdmin ? null : activity.isPending ? (
-                <Skeleton className="h-64 rounded-xl" />
-              ) : (
-                <RecentActivity
-                  events={(activity.data?.items ?? []).map(mapActivityItem)}
-                  // A failed refetch keeps the events already loaded.
-                  error={activity.data ? undefined : activity.error}
-                  onRetry={() => void activity.refetch()}
-                />
-              )}
-            </div>
-            <div className="flex flex-col gap-6">
-              <InstanceHealthCard byStatus={summary.data.counts.instances.byStatus} />
-              <CoverageCard
-                coverage={mapCoverage(summary.data.coverage)}
-                componentsWithBom={
-                  flags.componentBom
-                    ? {
-                        withBom: summary.data.coverage.components.withBom,
-                        active: summary.data.coverage.components.active,
-                      }
-                    : undefined
-                }
-              />
-            </div>
+      <Panel title="Needs attention" query={attention} skeleton={<Skeleton className="h-64 rounded-xl" />}>
+        {(data) => <AttentionList items={data.data.map(mapAttentionItem)} total={data.pagination.total} />}
+      </Panel>
+
+      <Panel title="Catalog gaps" query={gaps} skeleton={<Skeleton className="h-64 rounded-xl" />}>
+        {({ coverage, freshness }) => (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <CoverageCard
+              coverage={mapCoverage(coverage)}
+              componentsWithBom={
+                flags.componentBom
+                  ? { withBom: coverage.components.withBom, active: coverage.components.active }
+                  : undefined
+              }
+            />
+            <FreshnessCard freshness={freshness} />
           </div>
-        </>
+        )}
+      </Panel>
+
+      <Panel title="Inventory" query={summary} skeleton={<Skeleton className="h-28 rounded-xl" />}>
+        {(data) => (
+          <div className="flex flex-col gap-4">
+            <StatGrid
+              counts={{
+                products: data.products.total,
+                components: data.components.total,
+                libraries: data.components.libraries,
+                instances: data.instances.total,
+                gone: data.instances.gone,
+                importers: data.activeImporters,
+              }}
+              deltas={data.deltas}
+              // A failed attention read must not read as healthy.
+              importerIssues={attention.error ? undefined : attention.data?.importerIssues}
+            />
+            <InstanceHealthCard byStatus={data.instances.byStatus} />
+          </div>
+        )}
+      </Panel>
+
+      {!isAdmin ? null : isForbidden(activity.error) ? (
+        <ForbiddenState />
+      ) : activity.isPending ? (
+        <Skeleton className="h-64 rounded-xl" />
+      ) : (
+        <RecentActivity
+          events={(activity.data?.items ?? []).map(mapActivityItem)}
+          // A failed refetch keeps the events already loaded.
+          error={activity.data ? undefined : activity.error}
+          onRetry={() => void activity.refetch()}
+        />
       )}
     </PageContainer>
   );

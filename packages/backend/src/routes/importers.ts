@@ -73,7 +73,9 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
     }
     const result = await listImporterConfigs(parsed.data);
     return reply.status(200).send(
-      isAdmin(req) ? result : { ...result, data: result.data.map((c) => ({ ...c, agent: null })) },
+      isAdmin(req)
+        ? result
+        : { ...result, data: result.data.map((c) => ({ ...c, agent: null, credentials: null })) },
     );
   });
 
@@ -165,7 +167,7 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
     const { days: daysParam } = req.query as { days?: string };
     const parsed = Number.parseInt(daysParam ?? "14", 10);
     const days = Math.min(90, Math.max(1, Number.isNaN(parsed) ? 14 : parsed));
-    const aggregates = await listRunDayAggregates(id, days);
+    const aggregates = (await listRunDayAggregates([id], days)).get(id)!;
     return reply.status(200).send({ days: aggregates });
   });
 
@@ -202,7 +204,7 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
     if (!parsed.success) {
       return validationFailed(reply, parsed.error.issues);
     }
-    const result = await listRunErrors(runId, parsed.data);
+    const result = await listRunErrors(runId, parsed.data, isAdmin(req));
     return reply.status(200).send(
       isAdmin(req) ? result : { ...result, data: result.data.map(redactRunError) },
     );

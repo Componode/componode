@@ -90,8 +90,8 @@ it("declares the expected URL filter keys per page", () => {
   expect(PRODUCTS_FILTER_KEYS).toEqual(["type", "criticality", "lifecycle", "missing"]);
   expect(COMPONENT_GROUPS_FILTER_KEYS).toEqual(["lifecycle"]);
   expect(AGENTS_FILTER_KEYS).toEqual(["status"]);
-  expect(IMPORTER_SOURCES_FILTER_KEYS).toEqual(["status", "importerName"]);
-  expect(IMPORTER_CONFIGS_FILTER_KEYS).toEqual(["enabled", "importerName"]);
+  expect(IMPORTER_SOURCES_FILTER_KEYS).toEqual(["status", "importerName", "freshness"]);
+  expect(IMPORTER_CONFIGS_FILTER_KEYS).toEqual(["enabled", "importerName", "freshness"]);
   expect(IMPORTER_RUNS_FILTER_KEYS).toEqual(["status"]);
   expect(SUGGESTIONS_FILTER_KEYS).toEqual(["status", "kind"]);
   expect(ACTIVITY_FILTER_KEYS).toEqual(["kind", "entityType", "action", "actor", "from", "to"]);

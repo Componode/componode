@@ -142,10 +142,11 @@ describe("CertificateDetailsSection", () => {
 describe("attention mapper", () => {
   it("maps CERTIFICATE_CHANGED as a warning", () => {
     const row = mapAttentionItem({
-      kind: "CERTIFICATE_CHANGED" as never, label: "Shop — PRODUCTION certificate changed",
+      key: "component:c1", kind: "CERTIFICATE_CHANGED", kinds: ["CERTIFICATE_CHANGED"],
+      failureCount: null, owner: null, affectedProducts: null, label: "Shop — PRODUCTION certificate changed",
       detail: "ISSUER_CHANGED · 2h ago", href: "/components/shop-cert", at: "2026-12-10T00:00:00Z",
     });
     expect(row.tone).toBe("warning");
-    expect(row.kind).toBe("CERTIFICATE_CHANGED");
+    expect(row.kindLabels).toEqual(["Certificate changed"]);
   });
 });

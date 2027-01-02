@@ -412,22 +412,19 @@ function worstInstanceStatus(instances: InstanceDepRef[] | undefined, componentI
 
 export function mapDepComponent(
   ref: ComponentDepRef,
-  catalog: ApiComponent[],
   instances?: InstanceDepRef[],
 ): ProductComponentRow {
-  const full = catalog.find((c) => c.id === ref.id);
   return {
     id: ref.id,
     name: ref.name,
     slug: ref.slug,
     category: ref.category,
     lifecycle: narrow<Lifecycle>(ref.lifecycle, LIFECYCLES, "ACTIVE"),
-    provider: full ? narrow<Provider>(full.provider, PROVIDERS, "OTHER") : null,
-    resourceType: full?.resourceType ?? null,
-    instanceCount: full?.instanceCount ?? null,
-    componentGroupName:
-      full?.componentGroups?.map((g) => g.name).join(", ") || null,
-    lastSeenAt: full?.lastSeenAt ?? null,
+    provider: narrow<Provider>(ref.provider, PROVIDERS, "OTHER"),
+    resourceType: ref.resourceType,
+    instanceCount: ref.instanceCount,
+    componentGroupName: ref.componentGroups.map((g) => g.name).join(", ") || null,
+    lastSeenAt: ref.lastSeenAt,
     sources: [...ref.sources]
       .sort((a, b) => {
         const rank = (source: DepSource) => (source.kind === "INHERITED" ? 2 : source.kind === "GROUP" ? 1 : 0);

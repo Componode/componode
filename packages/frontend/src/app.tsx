@@ -1,5 +1,4 @@
-﻿import { Component, type ErrorInfo, type ReactNode } from "react";
-import {
+﻿import {
   QueryClient,
   QueryClientProvider,
   QueryCache,
@@ -11,14 +10,15 @@ import { routes } from "./routes";
 import { ThemeProvider } from "@/ux/components/app/theme-provider";
 import { Toaster } from "@/ux/components/ui/sonner";
 import { TooltipProvider } from "@/ux/components/ui/tooltip";
-import { ErrorState } from "@/ux/components/patterns/states";
+import { ErrorBoundary } from "@/ux/components/app/error-boundary";
 import { UxPrefsSync } from "@/ux/lib/prefs";
+import { isForbidden } from "@/ux/lib/api-state";
 import type { ApiError } from "@/api/client";
 
 // Global default error UX per ADR-072: 401 → login redirect, 403 → permission
 // toast, 429 → rate-limit toast, 500 → generic toast. Mutations that need
 // inline field errors (422) handle their own onError.
-function handleGlobalError(error: unknown) {
+export function handleGlobalError(error: unknown) {
   const err = error as ApiError & { status?: number };
   if (err?.code === "AUTH_NO_SESSION") {
     if (window.location.pathname !== "/login") {
@@ -26,7 +26,7 @@ function handleGlobalError(error: unknown) {
     }
     return;
   }
-  if (err?.code === "FORBIDDEN") {
+  if (isForbidden(err)) {
     toast.error("You don't have permission to do that.");
     return;
   }
@@ -39,59 +39,35 @@ function handleGlobalError(error: unknown) {
   toast.error("Something went wrong. Please try again.");
 }
 
-const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: handleGlobalError }),
-  mutationCache: new MutationCache({ onError: handleGlobalError }),
-  defaultOptions: {
-    queries: {
-      staleTime: 60_000,
-      retry: 1,
-      refetchOnWindowFocus: false,
+export function createQueryClient() {
+  const client: QueryClient = new QueryClient({
+    queryCache: new QueryCache({ onError: handleGlobalError }),
+    mutationCache: new MutationCache({
+      onError: handleGlobalError,
+      // Dashboard figures derive from almost every entity (spec 119), so any
+      // write may move them. Not awaited: the mutation is already done.
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: ["dashboard"] });
+      },
+    }),
+    defaultOptions: {
+      queries: {
+        staleTime: 60_000,
+        retry: 1,
+        refetchOnWindowFocus: false,
+      },
     },
-  },
-});
+  });
+  return client;
+}
+
+const queryClient = createQueryClient();
 
 const router = createBrowserRouter(routes);
 
-interface ErrorBoundaryState {
-  hasError: boolean;
-}
-
-class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryState> {
-  state: ErrorBoundaryState = { hasError: false };
-
-  static getDerivedStateFromError(): ErrorBoundaryState {
-    return { hasError: true };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error("Uncaught render error:", error, info);
-  }
-
-  handleRetry = (): void => {
-    this.setState({ hasError: false });
-    window.location.reload();
-  };
-
-  render(): ReactNode {
-    if (this.state.hasError) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-background p-6" role="alert">
-          <ErrorState
-            title="Something went wrong"
-            description="An unexpected error occurred. Try again — if it persists, check the hub logs."
-            onRetry={this.handleRetry}
-          />
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
 export function App() {
   return (
-    <ErrorBoundary>
+    <ErrorBoundary className="min-h-screen bg-background">
       <UxPrefsSync />
       <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
         <QueryClientProvider client={queryClient}>

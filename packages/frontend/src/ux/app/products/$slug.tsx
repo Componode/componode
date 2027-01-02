@@ -1,5 +1,4 @@
 import { useParams } from "react-router-dom";
-import { useAllComponents } from "@/api/hooks/components";
 import { useProduct } from "@/api/hooks/products";
 import { usePagedEntityHistory } from "@/ux/hooks/use-entity-history";
 import { useProductSuggestions } from "@/api/hooks/suggestions";
@@ -13,13 +12,17 @@ import { Card } from "@/ux/components/ui/card";
 import { Skeleton } from "@/ux/components/ui/skeleton";
 import { errorMessage, isForbidden, isNotFound } from "@/ux/lib/api-state";
 import { ux } from "@/ux/lib/paths";
+import { PRODUCT_TABS } from "@/ux/lib/product-tabs";
+import { useValidatedTab } from "@/ux/lib/use-validated-tab";
 
 export function UxProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const detail = useProduct(slug);
-  const catalog = useAllComponents();
-  const suggestions = useProductSuggestions(detail.data?.product.id);
-  const history = usePagedEntityHistory("digital_product", detail.data?.product.id ?? "");
+  // Each tab reads only when it is open (spec 119 FR-015).
+  const [tab] = useValidatedTab(PRODUCT_TABS);
+  const productId = detail.data?.product.id;
+  const suggestions = useProductSuggestions(tab === "dependencies" ? productId : undefined);
+  const history = usePagedEntityHistory("digital_product", tab === "activity" ? (productId ?? "") : "");
 
   if (detail.isPending) {
     return (
@@ -63,7 +66,7 @@ export function UxProductDetailPage() {
   const d = detail.data;
   const allInstances = [...d.instances.declared, ...d.instances.inherited];
   const rows = [...d.components.declared, ...d.components.inherited].map((ref) =>
-    mapDepComponent(ref, catalog.data ?? [], allInstances),
+    mapDepComponent(ref, allInstances),
   );
 
   // G31 edge authoring: only components reached through a DIRECT edge are
@@ -98,6 +101,9 @@ export function UxProductDetailPage() {
       suggestions={(suggestions.data ?? []).map(mapSuggestion)}
       activity={(history.data?.items ?? []).map(mapActivityItem)}
       activityPagination={history.pagination}
+      tabLoading={
+        (tab === "dependencies" && suggestions.isLoading) || (tab === "activity" && history.isLoading)
+      }
     />
   );
 }

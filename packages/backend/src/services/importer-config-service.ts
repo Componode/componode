@@ -3,12 +3,15 @@ import { z } from "zod";
 import type {
   CreateImporterConfigInput,
   ImporterConfig,
+  ImporterConfigLastRun,
   ListImporterConfigsQuery,
   Paginated,
   UpdateImporterConfigInput,
 } from "@componode/core";
 import { db } from "../db/connection.js";
 import { paginateQuery, sortTarget, type OrderTarget } from "../utils/pagination.js";
+
+const RUN_HISTORY_DAYS = 14;
 
 type ImporterConfigSortKey = NonNullable<ListImporterConfigsQuery["sort"]>;
 
@@ -32,6 +35,8 @@ import * as cron from "node-cron";
 import { scheduleConfig, rescheduleConfig, unscheduleConfig } from "./scheduler-service.js";
 import { writeEntityChange, type Actor } from "./audit-service.js";
 import { unmonitorSourcesForConfig } from "./importer-source-service.js";
+import { freshnessByConfig } from "./freshness-service.js";
+import { listRunDayAggregates } from "./import-run-service.js";
 import {
   pauseManagedChecksForConfig,
   resumeManagedChecksForConfig,
@@ -120,6 +125,48 @@ async function loadCredentialIds(executor: Executor, configIds: string[]): Promi
     const list = map.get(row.configId) ?? [];
     list.push(row.credentialId);
     map.set(row.configId, list);
+  }
+  return map;
+}
+
+/** The newest run of each config, in one query. */
+async function loadLastRuns(configIds: string[]): Promise<Map<string, ImporterConfigLastRun>> {
+  if (configIds.length === 0) return new Map();
+  const rows = await db
+    .selectFrom("import_runs")
+    .select(["id", "configId", "status", "completedAt", "assetsProcessed"])
+    .distinctOn("configId")
+    .where("configId", "in", configIds)
+    .orderBy("configId")
+    .orderBy("createdAt", "desc")
+    .execute();
+  return new Map(
+    rows.map(({ configId, completedAt, ...run }) => [
+      configId!,
+      { ...run, completedAt: completedAt ? new Date(completedAt).toISOString() : null },
+    ]),
+  );
+}
+
+/** Labels of the credentials each config references (ADMIN-only data). */
+async function loadCredentialLabels(
+  configIds: string[],
+): Promise<Map<string, { id: string; label: string }[]>> {
+  const map = new Map<string, { id: string; label: string }[]>();
+  if (configIds.length === 0) return map;
+  const rows = await db
+    .selectFrom("importer_config_credentials")
+    .innerJoin("credentials", "credentials.id", "importer_config_credentials.credentialId")
+    .select([
+      "importer_config_credentials.configId",
+      "credentials.id",
+      "credentials.label",
+    ])
+    .where("importer_config_credentials.configId", "in", configIds)
+    .orderBy("credentials.label")
+    .execute();
+  for (const { configId, ...credential } of rows) {
+    map.set(configId, [...(map.get(configId) ?? []), credential]);
   }
   return map;
 }
@@ -361,6 +408,15 @@ export async function listImporterConfigs(
     );
   }
 
+  const freshness = await freshnessByConfig();
+  if (query.freshness?.length) {
+    const ids = [...freshness]
+      .filter(([, f]) => f && query.freshness!.includes(f.state))
+      .map(([id]) => id);
+    // An empty IN list is not valid SQL.
+    q = q.where((eb) => (ids.length ? eb("importer_configs.id", "in", ids) : eb.lit(false)));
+  }
+
   const { data: rows, pagination } = await paginateQuery(
     q,
     { page: query.page, pageSize: query.pageSize },
@@ -374,15 +430,31 @@ export async function listImporterConfigs(
     },
   );
 
-  const credMap = await loadCredentialIds(db, rows.map((r) => r.id));
-  const agentMap = await loadAgentSummaries(
-    db,
-    rows.map((r) => r.agentId).filter((a): a is string => a !== null),
-  );
-  return {
-    data: rows.map((row) =>
-      attachAgentFields(attachCredentialFields(maskRowSecretRefs(row), credMap), agentMap),
+  // One batched read per enrichment, whatever the page size (spec 119 FR-015).
+  const ids = rows.map((r) => r.id);
+  const [credMap, agentMap, lastRuns, history, credentials] = await Promise.all([
+    loadCredentialIds(db, ids),
+    loadAgentSummaries(
+      db,
+      rows.map((r) => r.agentId).filter((a): a is string => a !== null),
     ),
+    loadLastRuns(ids),
+    listRunDayAggregates(ids, RUN_HISTORY_DAYS),
+    loadCredentialLabels(ids),
+  ]);
+  return {
+    data: rows.map((row) => ({
+      ...attachAgentFields(attachCredentialFields(maskRowSecretRefs(row), credMap), agentMap),
+      freshness: freshness.get(row.id) ?? null,
+      lastRun: lastRuns.get(row.id) ?? null,
+      runHistory: history.get(row.id)!.map(({ day, created, updated, failed }) => ({
+        day,
+        created,
+        updated,
+        failed,
+      })),
+      credentials: credentials.get(row.id) ?? [],
+    })),
     pagination,
   };
 }

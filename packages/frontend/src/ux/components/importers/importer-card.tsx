@@ -5,6 +5,7 @@ import { toast } from "sonner"
 import { useSession } from "@/api/hooks/auth"
 import { canAccess } from "@/ux/lib/nav"
 import { RelativeTime } from "@/ux/components/patterns/primitives"
+import { FreshnessBadge } from "@/ux/components/patterns/freshness-badge"
 import { ProviderMark } from "@/ux/components/patterns/provider-mark"
 import { RunStatusBadge, StatusBadge } from "@/ux/components/patterns/status-badge"
 import { TitleWithSummary } from "@/ux/components/patterns/title-with-summary"
@@ -13,7 +14,7 @@ import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader,
 import { Switch } from "@/ux/components/ui/switch"
 import { PROVIDER_META } from "@/ux/lib/domain"
 import { formatNumber } from "@/ux/lib/format"
-import { useRunAggregates, useTriggerImportRun, useUpdateImporterConfig } from "@/api/hooks/importers"
+import { useTriggerImportRun, useUpdateImporterConfig } from "@/api/hooks/importers"
 import { flags } from "@/ux/lib/flags"
 import { ux } from "@/ux/lib/paths"
 import type { ImporterConfig } from "@/ux/lib/view-types"
@@ -39,7 +40,6 @@ function RunHistory({ history }: { history: ImporterConfig["history"] }) {
 export function ImporterCard({ importer: i, nonCompliant = false }: { importer: ImporterConfig; nonCompliant?: boolean }) {
   const trigger = useTriggerImportRun()
   const update = useUpdateImporterConfig()
-  const aggregates = useRunAggregates(i.id)
   const enabled = i.enabled
   const role = useSession().data?.role ?? "VIEWER"
   return (
@@ -92,9 +92,10 @@ export function ImporterCard({ importer: i, nonCompliant = false }: { importer: 
             </span>
           )}
         </div>
+        {i.freshness && <FreshnessBadge freshness={i.freshness} />}
         {nonCompliant && <StatusBadge tone="warning" label={NON_COMPLIANT_LABEL} />}
         {flags.historyAggregates ? (
-          <RunHistory history={aggregates.data ?? []} />
+          <RunHistory history={i.history} />
         ) : (
           <div className="flex h-8 items-center text-xs text-muted-foreground" role="img" aria-label="Run history unavailable">
             Per-day run history lands with the aggregates endpoint.

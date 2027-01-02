@@ -1,7 +1,11 @@
 /** Shared API contract types for the Componode frontend. */
 
 import type {
+  DashboardInventory,
   DepSource,
+  ImporterConfigLastRun,
+  ImporterConfigRunDay,
+  SourceFreshness,
   ProductHealth,
   ProductHealthStatus,
   ProductGroupEdge,
@@ -9,7 +13,7 @@ import type {
 
 // Catalog coverage & hygiene (spec 023) — contract shapes live in core.
 export type { CatalogCoverage, ProductCompleteness } from "@componode/core";
-import type { CatalogCoverage, ProductCompleteness } from "@componode/core";
+import type { ProductCompleteness } from "@componode/core";
 
 export type UserRole = "VIEWER" | "EDITOR" | "ADMIN";
 
@@ -105,6 +109,12 @@ export interface ImporterConfig {
   agentIncompatible: boolean;
   schedule: string | null;
   enabled: boolean;
+  // List rows only (spec 119).
+  freshness?: SourceFreshness | null;
+  lastRun?: ImporterConfigLastRun | null;
+  runHistory?: ImporterConfigRunDay[];
+  /** `null` for non-ADMIN callers. */
+  credentials?: { id: string; label: string }[] | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -244,55 +254,9 @@ export interface ComponentWithInstances extends Component {
   instances: ComponentInstance[];
 }
 
-export interface AttentionItem {
-  kind:
-    | "FAILED_RUN"
-    | "INSTANCE_ERROR"
-    | "INSTANCE_GONE"
-    | "PRODUCT_ERROR"
-    | "SUNSET_OVERDUE_PRODUCT"
-    | "SUNSET_OVERDUE_COMPONENT"
-    | "CREDENTIAL_EXPIRING"
-    | "CERTIFICATE_CHANGED"
-    | "OFFLINE_AGENT";
-  label: string;
-  /** Server-composed context line; null when the kind has nothing to add. */
-  detail: string | null;
-  href: string;
-  at: string;
-}
+export type { AttentionItem, AttentionList, DashboardGaps } from "@componode/core";
 
-export interface ImporterRunStatus {
-  configId: string;
-  importerName: string;
-  configLabel: string;
-  runId: string | null;
-  status: ImportRunStatus | null;
-  completedAt: string | null;
-  assetsProcessed: number;
-  assetsCreated: number;
-  assetsUpdated: number;
-}
-
-export interface DashboardSummary {
-  counts: {
-    products: { total: number; byType: Record<string, number> };
-    components: { total: number; byLifecycle: Record<string, number> };
-    instances: { total: number; byStatus: Record<string, number> };
-  };
-  /** Trailing-7-day created counts, scoped to each headline population. */
-  deltas: {
-    products: number;
-    components: number;
-    instances: number;
-  };
-  /** Importer-related attention items in the full (pre-truncation) queue. */
-  importerIssues: number;
-  lastImportAt: string | null;
-  attention: AttentionItem[];
-  lastRuns: ImporterRunStatus[];
-  coverage: CatalogCoverage;
-}
+export type DashboardSummary = DashboardInventory;
 
 export interface SearchHit {
   id: string;
@@ -391,6 +355,12 @@ export interface ComponentDepRef {
   category: string;
   lifecycle: string;
   sources: DepSource[];
+  /** Inventory columns, as the components list computes them (spec 119). */
+  provider: string;
+  resourceType: string;
+  instanceCount: number;
+  componentGroups: { name: string }[];
+  lastSeenAt: string | null;
 }
 
 export interface InstanceDepRef {

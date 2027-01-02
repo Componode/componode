@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/ux/components/ui/alert"
 import { Badge } from "@/ux/components/ui/badge"
 import { Button } from "@/ux/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/ux/components/ui/card"
+import { Skeleton } from "@/ux/components/ui/skeleton"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,12 +30,10 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ux/components/ui/tabs"
 import type { Criticality } from "@/ux/lib/domain"
 import { flags } from "@/ux/lib/flags"
+import { PRODUCT_TABS, type ProductTab } from "@/ux/lib/product-tabs"
 import { ux } from "@/ux/lib/paths"
 import { useValidatedTab } from "@/ux/lib/use-validated-tab"
 import type { AuditEvent, Product, ProductComponentRow, ProductTopology, Suggestion } from "@/ux/lib/view-types"
-
-const TABS = ["overview", "map", "components", "packages", "dependencies", "activity"] as const
-const TABS_NO_PACKAGES = ["overview", "map", "components", "dependencies", "activity"] as const
 
 export interface ProductDetailProps {
   product: Product
@@ -50,11 +49,13 @@ export interface ProductDetailProps {
   activity: AuditEvent[]
   /** Server pagination for the activity feed (spec 068 review T065). */
   activityPagination?: ListPaginationProps
+  /** The open tab's own read is still in flight (spec 119). */
+  tabLoading?: boolean
 }
 
-export function ProductDetail({ product, components, consumers, parents, topology, edges, suggestions, activity, activityPagination }: ProductDetailProps) {
+export function ProductDetail({ product, components, consumers, parents, topology, edges, suggestions, activity, activityPagination, tabLoading = false }: ProductDetailProps) {
   const navigate = useNavigate()
-  const [tab, setTab] = useValidatedTab(flags.productPackageRollup ? TABS : TABS_NO_PACKAGES)
+  const [tab, setTab] = useValidatedTab(PRODUCT_TABS)
   const updateProduct = useUpdateProduct()
   const deleteProduct = useDeleteProduct()
   const acceptSuggestion = useAcceptSuggestion()
@@ -160,7 +161,7 @@ export function ProductDetail({ product, components, consumers, parents, topolog
         </Alert>
       )}
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as (typeof TABS)[number])} className="gap-6">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as ProductTab)} className="gap-6">
         <TabsList>
           <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="map">Map</TabsTrigger>
@@ -291,7 +292,9 @@ export function ProductDetail({ product, components, consumers, parents, topolog
               <CardDescription>Staged DEPENDS_ON candidates. Accept to wire.</CardDescription>
             </CardHeader>
             <CardContent>
-              {suggestions.length ? (
+              {tabLoading ? (
+                <Skeleton className="h-10 w-full" />
+              ) : suggestions.length ? (
                 <ul className="flex flex-col gap-3">
                   {suggestions.map((s) => (
                     <li key={s.id} className="flex items-center gap-3 rounded-md border p-3">
@@ -327,7 +330,9 @@ export function ProductDetail({ product, components, consumers, parents, topolog
         <TabsContent value="activity">
           <Card>
             <CardContent className="flex flex-col gap-4">
-              {activity.length ? (
+              {tabLoading ? (
+                <Skeleton className="h-10 w-full" />
+              ) : activity.length ? (
                 <ActivityFeed events={activity} />
               ) : (
                 <p className="py-6 text-center text-sm text-muted-foreground">No activity recorded yet.</p>

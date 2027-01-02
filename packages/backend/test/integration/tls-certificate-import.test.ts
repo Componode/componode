@@ -56,6 +56,7 @@ describe("TLS certificate tracking through the import run (spec 096, ADR-137)", 
   let testDb: TestDb;
   let app: any;
   let adminSession: string | undefined;
+  let drainImportRunQueue: () => Promise<void>;
   let savedUrl: string | undefined;
 
   beforeAll(async () => {
@@ -70,6 +71,7 @@ describe("TLS certificate tracking through the import run (spec 096, ADR-137)", 
     await bootstrapAdmin();
     const { buildApp } = await import("../../src/app.js");
     app = await buildApp(); await app.ready();
+    ({ drainImportRunQueue } = await import("../../src/services/import-run-service.js"));
     adminSession = await loginAs(app, "admin", "admin-password-123");
   }, 120_000);
   afterAll(async () => {
@@ -100,7 +102,11 @@ describe("TLS certificate tracking through the import run (spec 096, ADR-137)", 
     for (let i = 0; i < 100; i++) {
       const r = await app.inject({ method: "GET", url: `/api/v1/importer-configs/${configId}/runs/${runId}`, cookies: { [SESSION_COOKIE_NAME]: adminSession } });
       const run = JSON.parse(r.payload).run;
-      if (["COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(run.status)) return run;
+      if (["COMPLETED", "FAILED", "CANCELLED", "INTERRUPTED"].includes(run.status)) {
+        // The edge pass runs after the terminal write; wait for the worker too.
+        await drainImportRunQueue();
+        return run;
+      }
       await new Promise((s) => setTimeout(s, 100));
     }
     throw new Error("run did not terminate");
@@ -131,14 +137,8 @@ describe("TLS certificate tracking through the import run (spec 096, ADR-137)", 
     expect(await changeRows(c!.id, "certificate.changed")).toHaveLength(0);
 
     const profile = await testDb.db.selectFrom("components").select("id").where("externalId", "=", fx.componentKey).executeTakeFirstOrThrow();
-    // The edge pass runs after the terminal COMPLETED write — poll until it settles.
-    const readEdges = () => testDb.db.selectFrom("component_depends_on_component").selectAll()
+    const edges = await testDb.db.selectFrom("component_depends_on_component").selectAll()
       .where("parentId", "=", profile.id).where("childId", "=", c!.id).execute();
-    let edges = await readEdges();
-    for (let i = 0; i < 50 && edges.length === 0; i++) {
-      await new Promise((r) => setTimeout(r, 100));
-      edges = await readEdges();
-    }
     expect(edges).toHaveLength(1);
     expect(edges[0]!.provenance).toBe("IMPORTER");
     // Certificate Components own no ComponentInstance rows.

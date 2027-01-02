@@ -27,10 +27,8 @@ vi.mock("@/api/hooks/suggestions", () => ({
   useAcceptSuggestion: () => ({ mutate: acceptSuggestionMutation, isPending: false }),
 }));
 vi.mock("@/api/hooks/agents", () => ({
+  // The sidebar badge reads one row and shows the filtered total (spec 119).
   useAgents: (...args: unknown[]) => agentsQuery(...args),
-  // The sidebar badge fetches the full set via the fetch-all variant
-  // (spec 068) — same spy keeps the call assertions working.
-  useAllAgents: (...args: unknown[]) => agentsQuery(...args),
 }));
 vi.mock("@/api/hooks/auth", () => ({
   useLogout: () => ({ mutate: logoutMutation, isPending: false }),
@@ -103,12 +101,7 @@ beforeEach(() => {
   sessionRole = "ADMIN";
   suggestionsQuery.mockReturnValue({ data: { items: [], total: 7 }, isPending: false });
   agentsQuery.mockReturnValue({
-    // useAllAgents resolves to the row array directly (spec 068).
-    data: [
-      { id: "a1", status: "CONNECTED" },
-      { id: "a2", status: "OFFLINE" },
-      { id: "a3", status: "NEVER_CONNECTED" },
-    ],
+    data: { data: [{ id: "a2" }], pagination: { total: 2 } },
     isPending: false,
   });
   globalSearchQuery.mockReturnValue({ data: {}, isPending: false });
@@ -152,7 +145,10 @@ describe("prototype shell parity (spec 062)", () => {
     expect(screen.getByText("7")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Import agents/ })).toBeTruthy();
     expect(screen.getByText("2")).toBeTruthy();
-    expect(agentsQuery).toHaveBeenCalledWith({ refetchInterval: false });
+    expect(agentsQuery).toHaveBeenCalledWith(
+      { pageSize: 1, status: "OFFLINE,NEVER_CONNECTED" },
+      { refetchInterval: false },
+    );
   });
 
   it("omits nav pills while cue data is loading or resolves to zero", () => {
@@ -167,7 +163,7 @@ describe("prototype shell parity (spec 062)", () => {
 
     cleanup();
     suggestionsQuery.mockReturnValue({ data: { items: [], total: 0 }, isPending: false });
-    agentsQuery.mockReturnValue({ data: [{ id: "a1", status: "CONNECTED" }], isPending: false });
+    agentsQuery.mockReturnValue({ data: { data: [], pagination: { total: 0 } }, isPending: false });
     wrap(
       <SidebarProvider>
         <AppSidebar />

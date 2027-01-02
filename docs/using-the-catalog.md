@@ -26,30 +26,64 @@ suggestions) is where meaning gets built on top.
 
 ## Dashboard
 
-**Dashboard** (`/`) — the landing view after sign-in. It summarizes what
-changed since your last visit and what needs a decision:
+**Dashboard** (`/`) — the landing view after sign-in. Every role sees the same
+three panels, each loading and failing on its own:
 
-- **Catalog totals** — products, components, instances, and active
-  importers, with this-week deltas.
-- **Needs attention** — a worklist of failures, expiring secrets, changed
-  TLS certificates, `GONE` instances, and overdue sunsets. A changed
-  certificate stays listed until you open its Certificate Component and
+1. **Needs attention** — what is broken or overdue, and which Digital Products
+   it affects. One row per affected item, with its failure count, latest time
+   and owner. The dashboard shows the first 10 and the true total; **View all**
+   opens the full worklist at `/attention`, where you can search, sort and
+   filter by kind.
+2. **Catalog gaps** — how many records have an owner, a description and wired
+   dependencies, shown as "n of d" ("no eligible records" when there is nothing
+   to count), and how old imported data is. Each freshness count opens the
+   matching filtered list.
+3. **Inventory** — products, components, instances, libraries, `GONE`
+   instances, active importers and importer issues, with this-week deltas and
+   the instance status distribution.
+
+Each total counts the same records as the list it links to: retired products
+are left out; the component total leaves out libraries (counted on their own)
+and components whose instances are all `GONE`; the instance total leaves out
+`GONE` instances (also counted on their own). Instance figures are not links,
+because there is no instance list. ADMIN also sees **Recent activity**, the
+audit tail.
+
+![The dashboard: attention worklist, catalog gaps, and inventory totals](./assets/dashboard.png)
+
+### What raises attention
+
+- An importer whose latest runs failed, until a newer run completes.
+- An importer whose data is stale (see below) and has no failed-run row.
+- A Digital Product with health `ERROR`, or a Component with `ERROR` or `GONE`
+  instances.
+- A changed TLS certificate, until you open its Certificate Component and
   choose **Acknowledge** (see the
-  [Web URL importer](./importers/web-url.md#tls-certificate-tracking)). OpenShift
-  Routes that declare their own certificate appear the same way when the
-  importer's `trackRouteCertificates` option is on (see
+  [Web URL importer](./importers/web-url.md#tls-certificate-tracking)).
+  OpenShift Routes that declare their own certificate appear the same way when
+  the importer's `trackRouteCertificates` option is on (see
   [OpenShift](./importers/openshift.md#optional-route-tls-certificates)); their
   trust shows as "not assessed", and a Route that stops declaring a certificate
   is reported as "Certificate no longer declared".
-  Expiring credentials and offline Import Agents are listed, and counted as
-  importer issues, for ADMIN only.
-- **Instance health** — RUNNING/STOPPED/ERROR/GONE counts as reported by
-  the latest import of each source.
-- **Recent activity** (ADMIN only) — the audit tail.
-- **Catalog completeness** — how many active products have an owner, a
-  description, and wired dependencies.
+- A Digital Product or Component past its `sunsetAt`.
+- A credential expiring within 30 days, and an offline Import Agent that still
+  has importers bound to it. Both are shown to ADMIN only.
 
-![The dashboard: catalog totals, attention worklist, instance health, and completeness](./assets/dashboard.png)
+### Freshness
+
+Each importer Source, and each importer config, shows how current its imported
+data is. Freshness is judged against the schedule and never changes health.
+
+| State | Meaning |
+| --- | --- |
+| Fresh | The schedule has not yet passed twice since the last completed run. |
+| Stale | Two scheduled times have passed since the last completed run. |
+| Unscheduled | Manual or paused; the age is shown and it is never called stale. |
+| Never imported | No run has completed. |
+| Unmonitored | The Source has no importer config. |
+
+A failed run does not refresh a Source. Filter `/sources` or `/importers` by
+freshness to find them.
 
 ## Catalog
 

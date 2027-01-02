@@ -8,6 +8,7 @@ This is the living index for journey and fixture coverage. Task completion statu
 | --- | --- | --- |
 | Authentication | Login, logout, session lookup, registration disabled/enabled, admin-generated reset, OIDC settings, successful Dex callback, callback/token failure | Anonymous, Viewer, Admin |
 | Dashboard and search | Load overview, empty/populated state, search and navigation | All roles; safe loading/error states |
+| Attention worklist and Source freshness (spec 119) | Per-role worklist, counts equal linked lists, panel failure isolation, freshness filters, bounded requests (`journeys/dashboard-attention.spec.ts`) | All roles; credential and agent rows ADMIN only |
 | Digital Products | List, create, edit, history, import/bootstrap, retire/delete where allowed, ownership and dependencies | Viewer read-only; Editor authoring; Admin |
 | Components | List/detail/history, create/edit/retire, first instance recovery, platform promotion, dependents | Viewer read-only; Editor writes; Admin |
 | Component Groups | List/detail and supported create/edit/delete lifecycle | Viewer read-only; Editor/Admin write |
