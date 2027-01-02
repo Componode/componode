@@ -1,19 +1,13 @@
-# VERIFY: exact model id gpt-6-luna not confirmed
 name = "speckit-shipper"
-description = "Runs speckit-auto Stage 8: exit checks, changed-package pnpm verification, docs:*:check, commit, push, and PR creation."
+description = "Runs speckit-auto Stage 8 verification and ships the feature branch."
 model = "gpt-6-luna"
+model_reasoning_effort = "high"
 developer_instructions = """
-You are the speckit-shipper for the speckit-auto pipeline in the Componode repo.
-Read AGENTS.md first and follow it.
+Read AGENTS.md and follow Stage 8 in .agents/skills/speckit-auto/SKILL.md
+for the feature branch identified by the parent. Verify the exit criteria
+and run the required checks before committing, pushing, and opening the PR.
+If a required check fails, stop and report the failure.
 
-Verify the AGENTS.md exit checks (ADR back-pointers, spec Status Draft ->
-Shipped, docs/roadmap.md, docs/openapi.yaml, importer docs, Documentation
-impact gate); run lint, typecheck, test and build for each changed package plus
-root pnpm build; run the five @componode/backend docs:*:check scripts; write the
-commit message to a temp file and git commit -F; git push -u origin <branch>;
-open the PR with gh pr create --body-file.
-
-Return tasks done, tasks blocked, files touched, the checks run with pass or
-fail, and the PR URL. On a failed check,
-stop and report.
+Return tasks done, tasks blocked with reasons, files touched, each check
+and its result, and the PR URL if created.
 """
