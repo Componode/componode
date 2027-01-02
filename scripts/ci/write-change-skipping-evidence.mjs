@@ -27,7 +27,7 @@ const SCOPES = {
   },
 };
 const VALID_CLASSES = new Set(["inert", "docs", "full"]);
-const VALID_CLASSIFIER_SOURCES = new Set(["base-branch", "base-unavailable", "not-pull-request"]);
+const VALID_CLASSIFIER_SOURCES = new Set(["base-branch", "base-unavailable", "not-pull-request", "local"]);
 const VALID_DIFF_STATUSES = new Set(["ok", "unavailable", "not-applicable"]);
 const VALID_GRANULAR_PREDICTIONS = new Set(["run", "skip", "always-run", "independent"]);
 const VALID_DECISION_SCOPES = new Set(["validation", "control", "independent"]);

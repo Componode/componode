@@ -149,7 +149,9 @@ generated_at
 ```
 
 The workflow may set identity environment variables. Missing optional identity
-uses explicit `null`/`local` values rather than omitting fields.
+uses explicit `null`/`local` values rather than omitting fields. Pull-request
+classification without an explicit trusted `CHANGE_CLASSIFIER_SOURCE` is
+`local`; only base-branch extraction may claim `base-branch` provenance.
 
 ### Human summary
 
@@ -178,13 +180,20 @@ In pull-request workflow runs:
 2. extract `scripts/ci/classify-change.mjs` from `origin/<base-ref>` using
    `git show`
 3. execute that temporary `.mjs` copy
-4. if extraction fails or the extracted classifier exits nonzero before producing
-   usable classification evidence, execute
-   `scripts/ci/write-change-classification-bootstrap.mjs`, which emits only
-   constant full evidence with
-   `classifier_source: base-unavailable` and `reason: base-classifier-unavailable`
+4. extract `scripts/ci/write-change-classification-bootstrap.mjs` from
+   `origin/<base-ref>` when available
+5. if classifier extraction fails, the extracted classifier exits nonzero, or it
+   leaves no usable classification output, execute the extracted base-branch
+   bootstrap writer when available. The bootstrap emits only constant full
+   evidence with `classifier_source: base-unavailable` and
+   `reason: base-classifier-unavailable`
+6. use the checkout bootstrap writer only when the base branch does not yet
+   contain one, which is the documented first-implementation/transitional case
 
 The workflow must not execute the pull request's copy as the classifier in
 steady state. The bootstrap writer is not a classifier: it has no path input,
 no diff behavior, and only serializes constant full/unavailable report-only
-evidence with the contract lane matrix.
+evidence with the contract lane matrix. In steady state the bootstrap writer is
+also base-branch extracted when available; like every workflow step, this remains
+maintainer-reviewed workflow behavior rather than independent attestation against
+a pull request that modifies the workflow itself.

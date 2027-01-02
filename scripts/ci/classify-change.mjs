@@ -212,7 +212,7 @@ export function createClassificationDocument({
     base_sha: stringOrNull(baseSha ?? env.CHANGE_BASE_SHA),
     head_sha: stringOrNull(headSha ?? env.CHANGE_HEAD_SHA),
     classifier_source: isPullRequest
-      ? classifierSource ?? env.CHANGE_CLASSIFIER_SOURCE ?? "base-branch"
+      ? classifierSource ?? env.CHANGE_CLASSIFIER_SOURCE ?? "local"
       : "not-pull-request",
     diff_status: effectiveDiffStatus,
     overall_class: aggregate.overallClass,

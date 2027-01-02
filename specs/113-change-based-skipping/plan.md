@@ -226,17 +226,22 @@ detector:
 2. extract `scripts/ci/classify-change.mjs` from that base ref into a temp
    `.mjs` file
 3. execute the extracted copy against the pull-request diff
-4. if extraction fails or classifier execution exits nonzero, run the separate
-   constant bootstrap writer, which emits `classifier_source: base-unavailable`,
+4. extract the constant bootstrap writer from the same base ref when available
+5. if classifier extraction fails, classifier execution exits nonzero, or no
+   usable classification output exists, run the extracted base-branch bootstrap
+   writer when available; it emits `classifier_source: base-unavailable`,
    `diff_status: unavailable`, `overall_class: full`, and
    `reason: base-classifier-unavailable`
+6. use the checkout bootstrap writer only in the first-implementation window
+   where the base branch does not yet contain that writer
 
 The bootstrap fallback does not use the pull request's classifier logic. The
 writer cannot classify paths at all; it only serializes the fixed
 full/unavailable evidence shape and the contract lane matrix. This
 means the implementation PR itself reports full/unavailable, as documented in
-the spec assumptions. Post-merge PRs use the base copy and exercise real
-classification.
+the spec assumptions. Post-merge PRs use the base classifier copy and exercise
+real classification; when bootstrap is needed, its writer is also extracted
+from the base branch when available.
 
 ### Artifact and evidence design
 

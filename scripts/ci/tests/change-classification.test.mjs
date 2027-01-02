@@ -340,6 +340,18 @@ test("createClassificationDocument emits the required schema for pull request in
   assert.ok(!Number.isNaN(Date.parse(document.generated_at)));
 });
 
+test("createClassificationDocument defaults unstated pull-request provenance to local rather than base-branch", () => {
+  const document = createClassificationDocument({
+    eventName: "pull_request",
+    changedFiles: ["docs/guide.md"],
+    diffStatus: "ok",
+    env: {},
+  });
+
+  assert.equal(document.classifier_source, "local");
+  assert.equal(document.overall_class, "docs");
+});
+
 test("createClassificationDocument represents non-pull-request events as full not applicable", () => {
   for (const eventName of ["push", "schedule", "workflow_dispatch"]) {
     const document = createClassificationDocument({ eventName, changedFiles: [], env: {} });

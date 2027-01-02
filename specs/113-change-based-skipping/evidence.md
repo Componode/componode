@@ -139,13 +139,19 @@ Recorded before implementation on 2027-01-02 from `.github/workflows/ci.yml`,
   SHAs, ISO timestamps, and granular lane decisions are checked, and `partial`
   is rejected inside granular classification input because it exists only as a
   job-rollup value.
+- Third review hardening: unstated pull-request classifier provenance now
+  defaults to `local`; it cannot silently claim `base-branch`. The workflow
+  also extracts the base-branch bootstrap writer when available and uses the
+  checkout writer only in the documented first-implementation window. Structural
+  checks for that extraction/preference were red before the workflow change,
+  and the extracted classify step shell passed `bash -n` syntax validation.
 
 ## Final validation evidence
 
 Final full validation after the last code/docs/test edit:
 
-- `pnpm test:ci-scripts`: **139/139 passed**.
-- `node scripts/ci/validate-ci-speed-config.mjs`: **384/384 checks passed**.
+- `pnpm test:ci-scripts`: **140/140 passed**.
+- `node scripts/ci/validate-ci-speed-config.mjs`: **386/386 checks passed**.
 - `node scripts/ci/validate-quick-wins-config.mjs`: **68 checks passed, 0
   failed**.
 - `node scripts/ci/validate-release-safety-config.mjs`: passed.

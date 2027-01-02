@@ -249,8 +249,10 @@ and avoids making lane execution depend on reporting.
 `codeql-javascript-typescript` and `codeql-actions`, but this feature does not
 modify `codeql.yml` or duplicate its outcomes into artifacts. Actual CodeQL
 outcomes remain the native required `Analyze (...)` checks for the same pull
-request/head SHA and are marked `not-collected/external-required-check` in the
-comparison model.
+request/head SHA. Their rows use `external-required-check` as the outcome
+source; because outcomes are not duplicated into the artifact, future-skippable
+CodeQL predictions compare as `not-collected`, while full-validation `run`
+predictions remain `not-applicable` under the comparison matrix.
 
 **Rationale**: Report-only scope does not need to alter CodeQL topology, and
 ADR-141 only requires that future enforcement gate it at step level. Adding a

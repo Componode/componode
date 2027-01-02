@@ -186,6 +186,14 @@ function validateReportOnlyClassification(workflow) {
       "ci-config falls back to the constant bootstrap writer when the base classifier is unavailable",
     );
     check(
+      runText.includes('git show "origin/${BASE_REF}:scripts/ci/write-change-classification-bootstrap.mjs"'),
+      "ci-config extracts the base-branch bootstrap writer when available",
+    );
+    check(
+      runText.includes('writer="$bootstrap"'),
+      "ci-config prefers the extracted base-branch bootstrap writer over the checkout copy",
+    );
+    check(
       runText.includes('if ! CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier"'),
       "ci-config treats extracted classifier execution failure as unavailable evidence instead of failing the job",
     );

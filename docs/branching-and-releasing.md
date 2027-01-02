@@ -98,7 +98,9 @@ uncertain). Non-pull-request validation is always `full`/not-applicable. The
 classifier is extracted from the base branch so a pull request cannot redefine
 its own result; when the base-branch classifier cannot be extracted or exits
 before producing usable classification evidence, bootstrap evidence is constant
-`full` with `base-unavailable` provenance. Aggregate
+`full` with `base-unavailable` provenance. In steady state the constant
+bootstrap writer is also extracted from the base branch when available; the
+checkout writer is only the documented first-implementation fallback. Aggregate
 `check` and `e2e` jobs copy the prediction into `change-skipping-evidence-*`
 artifacts after normal fail-closed evaluation. Change classification skips no
 validation work; every lane that ran before this feature still runs under the

@@ -43,7 +43,7 @@ The conservative aggregate for one workflow classification attempt.
 | `pr_number` | number/null | Pull request number when available |
 | `base_ref` / `head_ref` | string/null | Ref correlation when available |
 | `base_sha` / `head_sha` | string/null | Exact comparison revisions when available |
-| `classifier_source` | enum | `base-branch`, `base-unavailable`, or `not-pull-request` |
+| `classifier_source` | enum | `base-branch`, `base-unavailable`, `not-pull-request`, or `local` |
 | `diff_status` | enum | `ok`, `unavailable`, or `not-applicable` |
 | `overall_class` | enum `inert`/`docs`/`full` | Conservative aggregate |
 | `reason` | string | Stable machine-readable reason |
@@ -91,7 +91,7 @@ One comparison row in aggregate evidence.
 | `lane` | string | Existing job/control lane identifier |
 | `predicted_decision` | enum | Rolled-up `run`/`skip`/`partial`/`always-run`/`independent`/`unknown` |
 | `actual_result` | string/null | GitHub `needs.*.result` value when collected |
-| `outcome_source` | enum | `aggregate-needs`, `external-required-check`, `not-collected`, or `classification-missing` |
+| `outcome_source` | enum | `aggregate-needs`, `external-required-check`, or `classification-missing` |
 | `comparison` | enum | `safe`, `unsafe`, `indeterminate`, `not-applicable`, or `not-collected` |
 | `reason` | string | Stable machine-readable explanation |
 

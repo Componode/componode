@@ -95,20 +95,36 @@ jobs:
           export CHANGE_HEAD_REF="${HEAD_REF:-}"
           export CHANGE_BASE_SHA="${BASE_SHA:-}"
           export CHANGE_HEAD_SHA="${HEAD_SHA:-}"
+          classifier="$(mktemp --suffix=.mjs)"
+          bootstrap="$(mktemp --suffix=.mjs)"
+          bootstrap_available=false
           write_bootstrap_evidence() {
-            node scripts/ci/write-change-classification-bootstrap.mjs \
+            writer="scripts/ci/write-change-classification-bootstrap.mjs"
+            if [ "$bootstrap_available" = "true" ]; then
+              writer="$bootstrap"
+            fi
+            node "$writer" \
               --event-name "$EVENT_NAME" \
               --output "$output"
           }
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            classifier="$(mktemp --suffix=.mjs)"
-            if git fetch origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" 2>/dev/null &&
-              git show "origin/${BASE_REF}:scripts/ci/classify-change.mjs" > "$classifier" 2>/dev/null; then
-              if ! CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier" \
-                --event-name "$EVENT_NAME" \
-                --base-sha "$BASE_SHA" \
-                --head-sha "$HEAD_SHA" \
-                --output "$output"; then
+            if git fetch origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" 2>/dev/null; then
+              if git show "origin/${BASE_REF}:scripts/ci/write-change-classification-bootstrap.mjs" > "$bootstrap" 2>/dev/null &&
+                [ -s "$bootstrap" ]; then
+                bootstrap_available=true
+              fi
+              if git show "origin/${BASE_REF}:scripts/ci/classify-change.mjs" > "$classifier" 2>/dev/null &&
+                [ -s "$classifier" ]; then
+                if ! CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier" \
+                  --event-name "$EVENT_NAME" \
+                  --base-sha "$BASE_SHA" \
+                  --head-sha "$HEAD_SHA" \
+                  --output "$output"; then
+                  write_bootstrap_evidence
+                elif [ ! -s "$output" ]; then
+                  write_bootstrap_evidence
+                fi
+              else
                 write_bootstrap_evidence
               fi
             else
