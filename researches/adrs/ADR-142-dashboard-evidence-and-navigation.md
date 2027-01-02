@@ -122,3 +122,44 @@ cannot be complete. A reason chosen from the error type cannot leak one.
 
 **Rejected**: string replacement inside messages (incomplete); withholding the
 run reads from non-ADMIN roles (they need run status and counts).
+
+## Amendment 2 — reads, attention kinds, freshness states and run error types (2027-01-02, spec 119)
+
+**Context**: spec 119 implements decisions 1-5 and 9. Several surfaces those
+decisions leave open are enumerated contracts.
+
+**Decision**:
+
+- **One read per dashboard panel.** `GET /dashboard/attention` is the worklist
+  (ADR-130 envelope plus a top-level `importerIssues`; `sort=severity|latest|name`,
+  `search`, `kind` as CSV). `GET /dashboard/gaps` carries catalog coverage and
+  freshness counts. `GET /dashboard/summary` is inventory only: its `attention`,
+  `lastRuns`, `coverage` and `importerIssues` members are removed.
+- **Attention kinds**, highest rank first: `FAILED_RUN`, `PRODUCT_ERROR`,
+  `INSTANCE_ERROR`, `INSTANCE_GONE`, `STALE_SOURCE`, `OFFLINE_AGENT`,
+  `CREDENTIAL_EXPIRING`, `CERTIFICATE_CHANGED`, `SUNSET_OVERDUE_PRODUCT`,
+  `SUNSET_OVERDUE_COMPONENT`. An item with several problems is one row that
+  lists all its `kinds` and is ranked by the worst. `STALE_SOURCE` names an
+  importer config whose data is stale and that has no failed-run row.
+  `importerIssues` counts the items ranked `FAILED_RUN`, `STALE_SOURCE` or
+  `OFFLINE_AGENT`.
+- **Freshness states**: `FRESH`, `STALE`, `UNSCHEDULED`, `NEVER_IMPORTED`,
+  `UNMONITORED`; a retired Source has none. `GET /importer-configs` and
+  `GET /importer-sources` filter on them with a CSV `freshness` parameter.
+- **List rows instead of per-row reads.** Importer config list rows carry
+  `freshness`, `lastRun`, `runHistory` and `credentials` (`null` for
+  non-ADMIN); component refs on `GET /products/{slug}` carry the columns of the
+  components list; `GET /agents` accepts a CSV `status`.
+- **Run error types are a closed list** (`RUN_ERROR_TYPES` in `core`), because
+  an Import Agent supplies `errorType` as free text. This refines Amendment 1:
+  non-ADMIN reads return an unlisted value as `RUNTIME_ERROR`, and their
+  `errorType` filter and `errorType` / `errorMessage` sorts act on the returned
+  values. Stored rows and ADMIN reads are unchanged.
+
+**Rationale**: separate reads let each panel fail on its own. A closed type
+list cannot carry a name, and filtering or sorting on a hidden value would
+reveal it.
+
+**Rejected**: one summary read with a `sections` parameter (a cache key per
+subset for the same effect); validating `errorType` at the agent protocol
+(older agents would lose their errors).

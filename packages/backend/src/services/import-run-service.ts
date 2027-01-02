@@ -1,6 +1,7 @@
 import { uuidv7 } from "uuidv7";
 import PQueue from "p-queue";
 import {
+  RUN_ERROR_TYPES,
   NOOP_TRACER,
   canonicalizeSourceIdentity,
   isDeclaredEdgesEnabled,
@@ -59,6 +60,7 @@ import {
   syncManagedCheck,
 } from "./url-check-service.js";
 import { resolveHubTargetProfile } from "./hub-target-service.js";
+import { failureReason } from "./role-redaction.js";
 import {
   deleteAbsentBomEntries,
   processBomEntries,
@@ -1878,17 +1880,34 @@ export async function listRunDayAggregates(configIds: string[], days: number) {
 // map to stored `import_run_errors` columns behind the errors table's
 // Asset/Type/Message/Time cells (FR-005); `errorType` is the whitelisted
 // filter (the contract's code/severity column).
+// A non-ADMIN filters and sorts by what they are shown (spec 119 FR-020): the
+// replaced type and its fixed reason, never the stored type or message.
+const shownErrorType = sql<string>`case when ${sql.ref("import_run_errors.errorType")} in (${sql.join([...RUN_ERROR_TYPES])}) then ${sql.ref("import_run_errors.errorType")} else ${"RUNTIME_ERROR"} end`;
+const shownReason = sql<string>`case ${sql.join(
+  RUN_ERROR_TYPES.map(
+    (type) => sql`when ${sql.ref("import_run_errors.errorType")} = ${type} then ${failureReason(type)}`,
+  ),
+  sql` `,
+)} else ${failureReason("RUNTIME_ERROR")} end`;
+
 export async function listRunErrors(
   runId: string,
   query: ListRunErrorsQuery,
+  admin: boolean,
 ): Promise<Paginated<ImportRunError>> {
+  const sortColumns: Record<RunErrorSortKey, OrderTarget> = admin
+    ? RUN_ERROR_SORT_COLUMNS
+    : { ...RUN_ERROR_SORT_COLUMNS, errorType: shownErrorType, errorMessage: shownReason };
+
   let q = db
     .selectFrom("import_run_errors")
     .selectAll()
     .where("runId", "=", runId);
 
   if (query.errorType) {
-    q = q.where("errorType", "=", query.errorType);
+    q = admin
+      ? q.where("errorType", "=", query.errorType)
+      : q.where(shownErrorType, "=", query.errorType);
   }
 
   const { data, pagination } = await paginateQuery(
@@ -1898,7 +1917,7 @@ export async function listRunErrors(
       orderBy: (qb) =>
         // Deterministic tie-break (ADR-130).
         qb.orderBy(
-          sortTarget(RUN_ERROR_SORT_COLUMNS, query.sort, RUN_ERROR_SORT_COLUMNS.createdAt),
+          sortTarget(sortColumns, query.sort, sortColumns.createdAt),
           query.order,
         ).orderBy("import_run_errors.id", query.order),
     },

@@ -102,6 +102,7 @@ sidebar collapses to icons; the state persists per tab (`sessionStorage`).
 | Route                                                                                     | Page                                                                                               | Min role                            |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | `/`                                                                                       | Dashboard                                                                                          | —                                   |
+| `/attention`                                                                              | Attention worklist                                                                                 | —                                   |
 | `/products`, `/products/new`, `/products/import`, `/products/:slug` (+`/edit`,`/history`) | Product tree, authoring, detail                                                                    | editor for writes                   |
 | `/components`, `/components/:slug` (+`/promote`,`/history`)                               | Catalog, promotion, detail (includes Relationships and Topology tabs)                                            | editor for writes                   |
 | `/component-groups`, `…/:slug`                                                            | Groups                                                                                             | —                                   |
@@ -117,6 +118,28 @@ sidebar collapses to icons; the state persists per tab (`sessionStorage`).
 | `/activity`                                                                               | Audit feed                                                                                         | ADMIN                               |
 | `/settings/*`                                                                             | profile, appearance, security, notifications / workspace, authentication, session-policy, advanced | admin sections ADMIN                |
 | `/login`, `/register`, `/auth/oidc/callback`                                              | Auth (no shell)                                                                                    | —                                   |
+
+### Dashboard and attention (ADR-142)
+
+- One layout for every role, in this order: **Needs attention**, **Catalog
+  gaps**, **Inventory**. Actions depend on permission.
+- Each panel reads separately and has its own loading, error, forbidden and
+  empty state (`ux/components/dashboard/panel.tsx`). A failed read never renders
+  as empty or healthy.
+- A count equals the total of the list it links to; a count with no such list
+  is not a link. Ratios read "n of d", or "no eligible records" when d is 0.
+- The attention preview holds 10 rows, states the total over all matches and
+  links to `/attention`, which keeps kind, search, sort and page in the URL.
+- Source freshness renders with `FreshnessBadge` (state plus age) and is a URL
+  filter on `/sources` and `/importers`, using the API values.
+
+### Loading limits (ADR-142)
+
+- Page modules under `ux/app` load with `React.lazy` inside the shell; auth
+  pages stay eager.
+- A page never downloads a whole collection to count or join it, reads data for
+  a tab that is not open, or sends one request per row. Pickers the user opens
+  are exempt (ADR-130 decision 6). Unit tests enforce this.
 
 ### Internal links
 

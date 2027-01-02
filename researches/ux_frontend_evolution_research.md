@@ -478,11 +478,11 @@ Left unfixed by specs 117 ([PR 422](https://github.com/Componode/componode/pull/
 
 | # | Finding | Take it in |
 | --- | --- | --- |
-| F1 | An agent-supplied `errorType` is free text, up to 100 characters, returned to every role, so it can carry an admin-only name | Program spec 2 |
-| F2 | Run errors can still be sorted by the `errorMessage` that non-ADMIN users cannot see | Program spec 2 |
-| F3 | The frontend checks `FORBIDDEN` in `app.tsx`, but the API returns `AUTH_FORBIDDEN`, so a 403 shows a generic toast | Program spec 2 |
-| F4 | `tls-certificate-import.test.ts` (US4) reads the dependency edge right after `COMPLETED`, before it is written; it failed once | Program spec 2 |
-| F5 | The certificate attention Playwright tests failed in a full local run and passed in a smaller one; not compared with the base commit | Program spec 2 |
+| F1 | An agent-supplied `errorType` is free text, up to 100 characters, returned to every role, so it can carry an admin-only name | Fixed in spec 119: confirmed by test; non-ADMIN reads return only recognised types. The unauthenticated `/metrics` `errorType` label still carries the raw value; take it with F10 |
+| F2 | Run errors can still be sorted by the `errorMessage` that non-ADMIN users cannot see | Fixed in spec 119: confirmed by test; non-ADMIN sorting and filtering use the shown values |
+| F3 | The frontend checks `FORBIDDEN` in `app.tsx`, but the API returns `AUTH_FORBIDDEN`, so a 403 shows a generic toast | Fixed in spec 119: confirmed by test |
+| F4 | `tls-certificate-import.test.ts` (US4) reads the dependency edge right after `COMPLETED`, before it is written; it failed once | Fixed in spec 119: confirmed by delaying the edge pass; the test drains the run queue |
+| F5 | The certificate attention Playwright tests failed in a full local run and passed in a smaller one; not compared with the base commit | Fixed in spec 119: the old 20-row attention cap ranked certificate changes below failures and agents left by other tests; the specs read the kind-filtered worklist |
 | F6 | Hub target entity history is readable by every role | Program spec 3 |
 | F7 | Run pages show non-ADMIN users a raw user id as "triggered by" | Program spec 3 |
 | F8 | The empty Importers list invites every role to add one | Program spec 3 |

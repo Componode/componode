@@ -12,12 +12,13 @@ import { Toaster } from "@/ux/components/ui/sonner";
 import { TooltipProvider } from "@/ux/components/ui/tooltip";
 import { ErrorBoundary } from "@/ux/components/app/error-boundary";
 import { UxPrefsSync } from "@/ux/lib/prefs";
+import { isForbidden } from "@/ux/lib/api-state";
 import type { ApiError } from "@/api/client";
 
 // Global default error UX per ADR-072: 401 → login redirect, 403 → permission
 // toast, 429 → rate-limit toast, 500 → generic toast. Mutations that need
 // inline field errors (422) handle their own onError.
-function handleGlobalError(error: unknown) {
+export function handleGlobalError(error: unknown) {
   const err = error as ApiError & { status?: number };
   if (err?.code === "AUTH_NO_SESSION") {
     if (window.location.pathname !== "/login") {
@@ -25,7 +26,7 @@ function handleGlobalError(error: unknown) {
     }
     return;
   }
-  if (err?.code === "FORBIDDEN") {
+  if (isForbidden(err)) {
     toast.error("You don't have permission to do that.");
     return;
   }

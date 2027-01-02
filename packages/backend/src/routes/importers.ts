@@ -204,7 +204,7 @@ export async function importerRoutes(app: FastifyInstance): Promise<void> {
     if (!parsed.success) {
       return validationFailed(reply, parsed.error.issues);
     }
-    const result = await listRunErrors(runId, parsed.data);
+    const result = await listRunErrors(runId, parsed.data, isAdmin(req));
     return reply.status(200).send(
       isAdmin(req) ? result : { ...result, data: result.data.map(redactRunError) },
     );

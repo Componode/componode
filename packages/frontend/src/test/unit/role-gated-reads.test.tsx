@@ -35,7 +35,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
       return { user: { id: "u1", username: "u", displayName: "U", role: state.role } };
     }
     if (route === "/credentials") {
-      if (state.role !== "ADMIN") throw { code: "FORBIDDEN", message: "Forbidden" };
+      if (state.role !== "ADMIN") throw { code: "AUTH_FORBIDDEN", message: "Forbidden" };
       return pageOf([{ id: "c1", label: "org-token" }]);
     }
     if (route === "/importer-configs") {

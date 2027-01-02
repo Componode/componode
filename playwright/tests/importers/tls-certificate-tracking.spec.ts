@@ -58,6 +58,14 @@ async function findComponent(api: any, name: string): Promise<any | undefined> {
   return items.find((c: any) => c.name === name);
 }
 
+// The kind-filtered worklist: the dashboard preview is short and shared by
+// every test on the stack, so other workloads' failures push this kind out.
+async function certificateAttention(api: any, certName: string): Promise<any[]> {
+  const res = await api('GET', `/api/v1/dashboard/attention?kind=CERTIFICATE_CHANGED&pageSize=100&search=${encodeURIComponent(certName)}`);
+  expect(res.status).toBe(200);
+  return res.body.data;
+}
+
 const detail = async (api: any, id: string) => (await api('GET', `/api/v1/components/${id}`)).body.component;
 
 test.describe.serial('tls certificate tracking', () => {
@@ -93,8 +101,7 @@ test.describe.serial('tls certificate tracking', () => {
     const deps = (rel.body.relationships?.dependsOn ?? []).map((c: any) => c.id);
     expect(deps).toContain(certId);
 
-    const attention = (await api('GET', '/api/v1/dashboard/summary')).body.attention as any[];
-    expect(attention.filter((a) => a.kind === 'CERTIFICATE_CHANGED' && a.label.startsWith(certName))).toHaveLength(0);
+    expect(await certificateAttention(api, certName)).toHaveLength(0);
   });
 
   test('an unchanged certificate leaves the record untouched', async ({ request }) => {
@@ -118,26 +125,27 @@ test.describe.serial('tls certificate tracking', () => {
     expect(d.previous.classification).toBe('RENEWED');
     expect(d.changedAt).toBeTruthy();
 
-    // Dashboard entry, then acknowledge from the component page (EDITOR).
+    // Worklist entry, then acknowledge from the component page (EDITOR).
+    const worklist = `/attention?kind=CERTIFICATE_CHANGED&q=${encodeURIComponent(certName)}`;
     await loginPage(page, 'EDITOR');
-    await page.goto('/');
-    const entry = page.getByRole('link', { name: new RegExp(`${certName} changed`) });
+    await page.goto(worklist);
+    const entry = page.getByRole('link', { name: certName, exact: true });
     await expect(entry).toBeVisible();
     await entry.click();
     await expect(page.getByText('TLS certificate')).toBeVisible();
     await page.getByRole('button', { name: /acknowledge/i }).click();
     await expect(page.getByRole('button', { name: /acknowledge/i })).toHaveCount(0);
 
-    await page.goto('/');
-    await expect(page.getByRole('link', { name: new RegExp(`${certName} changed`) })).toHaveCount(0);
+    await page.goto(worklist);
+    await expect(page.getByText('No items match')).toBeVisible();
+    await expect(entry).toHaveCount(0);
     const audit = await api('GET', `/api/v1/audit/entities/component/${certId}`);
     expect(JSON.stringify(audit.body)).toContain('certificate.acknowledged');
 
     // A further rotation re-raises it.
     await scenario('baseline');
     expect(await triggerAndWait(api, configId)).toBe('COMPLETED');
-    const attention = (await api('GET', '/api/v1/dashboard/summary')).body.attention as any[];
-    expect(attention.some((a) => a.kind === 'CERTIFICATE_CHANGED' && a.label.startsWith(certName))).toBe(true);
+    expect(await certificateAttention(api, certName)).toHaveLength(1);
   });
 
   test('a viewer cannot acknowledge', async ({ request }) => {

@@ -3523,7 +3523,9 @@ paths:
         - in: query
           name: errorType
           schema: { type: string, maxLength: 100 }
-          description: Exact-match filter on the error `errorType` column (spec 068)
+          description: >-
+            Exact-match filter on the error `errorType` column (spec 068). For
+            non-ADMIN callers it matches the returned value (spec 119).
         - in: query
           name: sort
           schema:
@@ -3534,7 +3536,9 @@ paths:
             }
           description: >-
             `errorType`, `assetExternalId`, and `errorMessage` order by the
-            stored error columns the errors table renders (spec 068).
+            stored error columns the errors table renders (spec 068). For
+            non-ADMIN callers `errorType` and `errorMessage` order by the
+            returned values (spec 119).
       responses:
         "200":
           description: >-

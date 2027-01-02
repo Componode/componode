@@ -21,7 +21,9 @@ enforced by the API — UI hiding is advisory only:
 
 Importer configuration is ADMIN-only. Credential names, Import Agent names and
 the detailed text of a failed import run (which can quote both) are returned to
-ADMIN only; other roles get a general reason derived from the error type.
+ADMIN only; other roles get a general reason derived from the error type, and
+see an unrecognised error type as `RUNTIME_ERROR`. Dashboard attention items
+about credentials and Import Agents are returned to ADMIN only.
 
 ![The Users page: people records with role and activation state](./assets/users.png)
 

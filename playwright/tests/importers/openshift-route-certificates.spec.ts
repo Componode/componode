@@ -51,9 +51,11 @@ async function detailsOf(api: ApiCall, id: string): Promise<any> {
 }
 
 async function attention(api: ApiCall): Promise<any[]> {
-  const res = await api('GET', '/api/v1/dashboard/summary');
+  // The kind-filtered worklist: the dashboard preview is short and shared by
+  // every test on the stack, so other workloads' failures push this kind out.
+  const res = await api('GET', '/api/v1/dashboard/attention?kind=CERTIFICATE_CHANGED&pageSize=100');
   expect(res.status).toBe(200);
-  return (res.body.attention as any[]).filter((a) => a.kind === 'CERTIFICATE_CHANGED');
+  return res.body.data as any[];
 }
 
 test.describe.serial('openshift route certificates (spec 100)', () => {
