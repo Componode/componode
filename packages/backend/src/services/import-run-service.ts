@@ -107,6 +107,19 @@ export function setRemoteRunDispatcher(d: RemoteRunDispatcher | null): void {
   remoteDispatcher = d;
 }
 
+/**
+ * Quiesce seam for test truncation/teardown (spec 114, issue #410): resolves
+ * when every queued and in-flight local import worker has fully finished —
+ * including the post-completion passes (suggestion/BOM/edge/topology) that run
+ * inside the worker after the terminal status write. Import runs are the only
+ * fire-and-forget database writers in the process, so draining the queue is
+ * the point after which truncation or database teardown cannot race a worker.
+ * Passive observation only: no pause, cancellation, or lifecycle change.
+ */
+export async function drainImportRunQueue(): Promise<void> {
+  await queue.onIdle();
+}
+
 // Shared run internals — reused by remote-run-service so remote runs get
 // identical upsert, reconciliation, and bookkeeping behavior (ADR-116).
 

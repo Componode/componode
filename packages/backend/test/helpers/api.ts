@@ -116,6 +116,18 @@ export async function createPersonInDb(
  * `import_runs`.
  */
 export async function truncateImportTables(db: import("kysely").Kysely<unknown>): Promise<void> {
+  // Spec 114 / issue #410: never truncate while an import worker is alive —
+  // post-completion passes keep writing after the terminal status write, and
+  // ACCESS EXCLUSIVE truncation against an in-flight worker is the deadlock
+  // source this helper exists in front of. Draining first makes the race
+  // impossible rather than merely unlikely.
+  // Guarded like the cleanup path: suites that never boot the app have no
+  // workers to drain, and loading the service without DATABASE_URL would
+  // throw at module scope.
+  if (process.env.DATABASE_URL) {
+    const { drainImportRunQueue } = await import("../../src/services/import-run-service.js");
+    await drainImportRunQueue();
+  }
   await sql`
     TRUNCATE TABLE
       source_instance_memberships,

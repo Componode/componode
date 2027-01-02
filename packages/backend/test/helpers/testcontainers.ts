@@ -165,6 +165,8 @@ async function startSharedTestDb(context: SharedTestDbContext): Promise<TestDb> 
       }
     };
 
+    await attempt(() => drainImportRunWorkers());
+
     await attempt(() => db.destroy());
 
     // Close app-level connections before dropping the clone. The application
@@ -194,6 +196,19 @@ async function startSharedTestDb(context: SharedTestDbContext): Promise<TestDb> 
   return { db, container: containerFacade, cleanup };
 }
 
+// Spec 114 / issue #410: import workers keep writing post-completion
+// artifacts after the terminal status write. Cleanup must quiesce the queue
+// before destroying connection pools or dropping the clone — otherwise the
+// surviving workers hit destroyed drivers and dead databases, which is the
+// teardown half of the flake this spec eliminates. The import is dynamic and
+// env-guarded: suites that never boot the app have no workers to drain, and
+// loading the service without DATABASE_URL would throw at module scope.
+async function drainImportRunWorkers(): Promise<void> {
+  if (!process.env.DATABASE_URL) return;
+  const { drainImportRunQueue } = await import("../../src/services/import-run-service.js");
+  await drainImportRunQueue();
+}
+
 async function startLegacyTestDb(): Promise<TestDb> {
   const container = await new PostgreSqlContainer(TEST_DB_IMAGE).start();
 
@@ -213,6 +228,7 @@ async function startLegacyTestDb(): Promise<TestDb> {
   await runAllMigrations(db as unknown as Kysely<unknown>);
 
   const performCleanup = async () => {
+    await drainImportRunWorkers();
     await db.destroy();
     await closeApplicationResources();
     await container.stop();
