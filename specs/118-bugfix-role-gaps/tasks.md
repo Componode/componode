@@ -30,6 +30,8 @@ Paths are repo-relative. Read spec.md and plan.md first.
 - [X] T018 Gate the ADMIN-only user list on importer detail and run pages (code-review: standards; its 403 raised an error toast).
 - [X] T019 `docs/ux.md` route table; one shared `isAdmin`; drop "Edit via Configure" for roles without Configure (code-review: standards and spec).
 
+- [X] T020 Importers page crashed when a listed importer's latest run had no `completedAt` (pre-existing on `main`, found by CI through `role-gaps.spec.ts`). Failing unit test first, then pass null to `RelativeTime`.
+
 ## Phase 4: Docs and release
 
 - [X] T013 ADR-142: append `## Amendment 1 — run failure text and agent names on other reads`; update its line in `researches/architecture-decisions.md`.

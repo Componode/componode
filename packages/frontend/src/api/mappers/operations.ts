@@ -111,7 +111,7 @@ export function mapImporterConfig(
     lastRun: lastRun?.status
       ? {
           status: narrowOrRaw<RunStatus>(lastRun.status, RUN_STATUSES),
-          at: lastRun.completedAt ?? "",
+          at: lastRun.completedAt,
           processed: lastRun.assetsProcessed,
           durationSec: 0,
         }

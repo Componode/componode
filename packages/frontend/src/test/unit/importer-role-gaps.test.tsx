@@ -22,6 +22,7 @@ const state = {
   agentBound: false,
   runStatus: "FAILED",
   enabled: true,
+  lastRuns: [] as unknown[],
 };
 
 const pageOf = (data: unknown[]) => ({
@@ -83,7 +84,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
     if (route === "/importer-configs/cfg1/runs/run1/errors") return pageOf([]);
     if (route === "/importer-configs/cfg1/runs/run1/changes") return { ...pageOf([]), errors: [] };
     if (route === "/users") return { users: [] };
-    if (route === "/dashboard/summary") return { lastRuns: [] };
+    if (route === "/dashboard/summary") return { lastRuns: state.lastRuns };
     if (route === "/settings/importer-policy") return { policy: { requireOpenshiftTarget: false } };
     if (route.endsWith("/run-aggregates")) return { days: [] };
     throw { code: "NOT_FOUND", message: path };
@@ -125,6 +126,7 @@ beforeEach(() => {
   state.agentBound = false;
   state.runStatus = "FAILED";
   state.enabled = true;
+  state.lastRuns = [];
 });
 afterEach(cleanup);
 
@@ -236,4 +238,10 @@ describe.each(ROLES)("$role importer screens (spec 118)", ({ role, canRun, canMa
     );
     if (!canManage) expect(askedCredentials()).toBe(false);
   });
+});
+
+it("list renders while the latest run has not completed", async () => {
+  state.lastRuns = [{ configId: "cfg1", status: "RUNNING", completedAt: null, assetsProcessed: 3 }];
+  wrap(<UxImportersPage />);
+  expect(await screen.findByText(/3 assets/)).toBeTruthy();
 });

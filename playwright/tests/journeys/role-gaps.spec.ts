@@ -111,7 +111,11 @@ test.describe('Importer role gaps (spec 118)', () => {
       const count = (n: boolean) => (n ? 1 : 0);
 
       // List
+      // The pending run reaches the cards through the summary read, after the list.
+      const summary = page.waitForResponse((r) => r.url().includes('/api/v1/dashboard/summary'));
       await page.goto('/importers?sort=createdAt&order=desc');
+      await summary;
+      await page.waitForLoadState('networkidle');
       const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: failedLabel }) });
       await expect(card).toBeVisible({ timeout: 15_000 });
       await expect(page.getByRole('link', { name: 'Add importer' })).toHaveCount(count(isAdmin));

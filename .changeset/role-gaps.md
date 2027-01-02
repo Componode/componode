@@ -12,4 +12,6 @@ Remaining role gaps (spec `118-bugfix-role-gaps`):
   credentials is ADMIN-only.
 - Importer screens no longer request credentials for other roles, and creating
   or editing an importer is offered to ADMIN only.
+- The Importers page no longer crashes while an importer's latest run is still
+  pending or running.
 - VIEWER is no longer offered importer actions it cannot perform.

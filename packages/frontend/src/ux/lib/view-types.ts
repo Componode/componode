@@ -142,7 +142,8 @@ export interface ImporterConfig {
   secretRefsDeprecated?: boolean;
   lastRun: {
     status: RunStatus;
-    at: string;
+    /** null while the run is still pending or running. */
+    at: string | null;
     processed: number;
     durationSec: number;
   } | null;

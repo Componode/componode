@@ -16,6 +16,13 @@
 | 2 | Importer screens request the ADMIN-only credential list for every role, and show errors or 403s | Pages call the credential, agent and target reads unconditionally |
 | 3 | VIEWER (and EDITOR) are offered actions they cannot perform | Buttons and switches are rendered without a role check |
 
+## Found by CI: Importers page crash
+
+A run that is pending or running has no completion time. The card passed an
+empty string as the date and the page threw, for every role. Already on `main`;
+fixed here because the new role coverage hit it. The page MUST render while a
+run is in progress.
+
 ## Reads that carried run error text or agent names
 
 | Read | Carried | Non-ADMIN after this fix |
