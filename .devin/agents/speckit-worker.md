@@ -1,7 +1,7 @@
 ---
 name: speckit-worker
 description: Executes briefed tasks from a spec-kit tasks.md (implementation, converge-appended tasks, review remediation) and runs the Stage 8 ship steps for speckit-auto.
-model: sonnet # VERIFY: must resolve to Claude Sonnet 5.5, the parent model
+model: swe-2-1-medium
 allowed-tools:
   - read
   - write
