@@ -1,7 +1,8 @@
 ---
 name: speckit-reviewer
 description: Read-only auditor for speckit-auto converge checks and both code-review axes (Standards and Spec). Reports findings; never edits files.
-model: haiku # VERIFY: exact id claude-haiku-5-5 not confirmed
+model: claude-haiku-5-5
+effort: high
 tools: Read, Grep, Glob, Bash
 ---
 
