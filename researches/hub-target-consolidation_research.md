@@ -1,13 +1,25 @@
 # Hub target consolidation — near-duplicate code inventory
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-139`
+> - **Implementation:** `specs/107-hub-target-consolidation`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The kind-generic Hub target registry shipped, so the duplication inventory is a historical justification rather than open work.
+
 **Purpose**: record the duplication left in place by spec 104 (Hub-managed
 OpenShift targets) so a follow-up spec can be grilled and scoped once the
 OpenShift specs are finished.
 **Scope**: informative only — no code change, no ADR amendment. Where a finding
 conflicts with a ratified ADR it must be raised during the grilling, not
 silently applied.
-**Status**: not yet grilled; not yet a spec. Source: spec 104 code review
-(research.md R11) and the Standards-axis smell report.
+**Origin**: spec 104 code review (research.md R11) and the Standards-axis
+smell report. The follow-up was later grilled, ratified in ADR-139, and shipped
+in spec 107.
 
 ## Why it exists
 

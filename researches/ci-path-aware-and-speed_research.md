@@ -1,7 +1,18 @@
 # CI/CD speed and change-aware validation
 
+> **Research tracking**
+> - **Status:** `partially-implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-140`, `ADR-141`
+> - **Implementation:** `specs/110-release-safety`, `specs/111-quick-wins-green-main`, `specs/112-template-database`, `specs/113-change-based-skipping`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `review-evidence`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Release safety, quick wins, template databases, and report-only change classification shipped; enforcement still awaits the required 30-PR evidence review and a separate specification decision.
+
 **Purpose:** propose how to shorten CI, drop unnecessary work, and scale validation to what a change touches.
-**Scope:** `.github/workflows/*`, repository rulesets, test and image setup. Documentation only; nothing is implemented.
+**Scope:** `.github/workflows/*`, repository rulesets, test and image setup. Documentation only as a research artifact; the tracking block above carries current implementation status.
 **Measured:** 2027-01-01, from the last 200 workflow runs, job/step timings, the live rulesets and the Actions cache.
 
 ## 1. Findings

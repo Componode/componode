@@ -1,5 +1,16 @@
 # Docker Importer Research
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** multiple: `ADR-119`, `ADR-120`, `ADR-121`, `ADR-122`, `ADR-129`
+> - **Implementation:** `specs/044-importer-source-core` through `specs/049-docker-hub-execution`, `specs/063-docker-importer-onboarding`, `specs/064-docker-importer-enrichment`, `specs/065-docker-infra-inventory`, `specs/070-app-auto-groups`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The Docker importer program informed by this research shipped; implementation authority is the shipped specs and ADRs.
+
 > **Implementation status (2026-12-03):** The Docker importer program informed by this research is implemented: generic ImporterSource core in spec `044`, existing-importer source migration in `045`, Docker workload inventory in `046`, source-health observations in `047`, Swarm inventory in `048`, Hub execution in `049`, guided onboarding in `063`, enrichment in `064`, infrastructure inventory in `065`, and app-level grouping in `070`. Statements below about implementation gates, scaffolds, or future waves are pre-implementation research evidence, not current gaps.
 
 **Status:** Historical research and planning input. It is not a feature spec, an ADR, or executable implementation tasks; implementation authority is the shipped specs and ADRs.

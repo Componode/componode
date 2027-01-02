@@ -1,5 +1,16 @@
 # DPAM Landscape Research for Componode
 
+> **Research tracking**
+> - **Status:** `reference`
+> - **Grilling:** `not-required`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Landscape and validation evidence for the practical DPAM model; optional gap candidates in the body are not approved work by themselves.
+
 > **Purpose**: Survey how the broader industry models "digital products" and
 > product/application asset catalogs, and characterize what a *practical*
 > (low-hassle) Digital Product Asset Management approach looks like versus the

@@ -1,5 +1,16 @@
 # Digital Product Concepts Review — Practical DPAM Assessment
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-109`, `ADR-110`, `ADR-111`, `ADR-112`, `ADR-113`, `ADR-114`
+> - **Implementation:** `specs/019-group-deps-health`, `specs/020-platform-product-workflow`, `specs/021-catalog-bootstrap`, `specs/022-edge-suggestions`, `specs/023-coverage-and-hygiene`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The phased practical-DPAM improvement program shipped; retained as the historical assessment and decision record.
+
 > **Implementation status (2026-12-03):** The phased improvement plan in this document has been implemented: the program shipped as specs `019-group-deps-health`, `020-platform-product-workflow`, `021-catalog-bootstrap`, `022-edge-suggestions`, and `023-coverage-and-hygiene`. Later specs expanded adjacent wiring ergonomics, but the original Phase 0-3 program is complete. The rest of this document is retained as the historical assessment and decision record.
 
 > **Purpose**: Evaluate whether Componode's digital-product concepts (the

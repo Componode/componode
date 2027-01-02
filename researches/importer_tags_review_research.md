@@ -1,5 +1,16 @@
 # Review of imported tags and Product suggestions
 
+> **Research tracking**
+> - **Status:** `awaiting-grilling`
+> - **Grilling:** `pending`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `grill`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Review findings and corrections for the shared importer-tag proposal; they must be settled together with that proposal before specification.
+
 **Purpose** — Assess the [shared tags proposal](./importer-tags-product-suggestions_research.md) against Componode `5c6610d4` and prepare decisions for grilling. The review covers Product suggestion signals, imported metadata, and how both appear in the catalog and visual map.
 
 **Scope** — Research only. Recommendations are provisional. Evidence comes from repository source and published provider documentation.

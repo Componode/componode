@@ -1,5 +1,16 @@
 # Importer Tags and Product Suggestions Research
 
+> **Research tracking**
+> - **Status:** `awaiting-grilling`
+> - **Grilling:** `pending`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** [imported-tags review](./importer_tags_review_research.md)
+> - **Superseded by:** none
+> - **Next action:** `grill`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Shared importer-tag and Product-suggestion design remains a proposal; no ADR, spec, or implementation exists.
+
 **Purpose:** Give every importer one way to hand over tags, and teach the
 suggestion engine a few tag formats so it proposes better
 Component → Digital Product pairs.

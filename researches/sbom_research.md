@@ -1,5 +1,16 @@
 # SBOM / Bill of Materials — Architecture Research
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-131`, `ADR-132`, `ADR-133`
+> - **Implementation:** `specs/073-bom-inventory` through `specs/080-product-package-rollup`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The ratified BOM program shipped; vulnerability and risk advisories remain intentionally deferred outside the accepted scope.
+
 > **Implementation status (2026-12-03):** The BOM program described here is implemented through spec `080-product-package-rollup`: Phase 1 inventory shipped in `073`, where-used explorer in `074`, catalog curation in `075`, importer-native declared edges in `076`, SBOM/Docker/Kubernetes adopters in `077`-`079`, and product roll-up in `080`. Vulnerability/risk advisories remain intentionally deferred (G40).
 
 **Purpose:** Define the architecture and data model for introducing

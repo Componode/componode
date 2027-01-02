@@ -1,5 +1,16 @@
 # Components Depending on Other Components Research
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-136`
+> - **Implementation:** `specs/091-observed-topology-core`, `specs/092-docker-topology-carrier`, `specs/093-component-topology-inspection`, `specs/094-product-supporting-infrastructure-ui`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The ratified v1 observed-topology scope shipped; broader topology ideas in the body are explicitly unapproved future work.
+
 > **Implementation status (2026-12-04):** Implemented for the ratified v1 scope. Observed Component Topology shipped across specs `091`-`094` with Docker as the first carrier: instance-scoped provider facts, typed claim persistence, reconciliation, bounded forward/reverse reads, Component topology inspection, and Product Supporting-infrastructure progressive disclosure. Broader provider-general topology, recursive traversal, history, impact/alert integration, and several research questions intentionally remain future work; see the implementation record below.
 
 **Purpose:** Assess how Componode can automatically capture and present

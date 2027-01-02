@@ -1,5 +1,16 @@
 # CI Speed Engineering Research
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-135`
+> - **Implementation:** `specs/086-ci-speed-fanout`, `specs/087-docker-build-cache`, `specs/088-narrow-viewport-consolidation`, `specs/089-playwright-shard-fanout`, `specs/112-template-database`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The ratified CI-speed implementation sequence shipped, with the deferred template-database redesign completed later; remaining measurement or tuning is not an approved implementation slice.
+
 > **Implementation status (2026-12-03):** The ADR-135 implementation sequence is complete: `086-ci-speed-fanout` shipped check fan-out/backend sharding/timing/cancellation, `087-docker-build-cache` shipped manifest-first layering and Buildx GitHub Actions cache, `088-narrow-viewport-consolidation` shipped intentional responsive coverage, and `089-playwright-shard-fanout` shipped desktop sharding plus browser-smoke fan-out. Remaining work is measurement/tuning and explicitly deferred redesigns, not another ratified phase-1 slice.
 
 > **Purpose**: Quantify and design the optimization of the CI feedback loop —

@@ -1,5 +1,16 @@
 # Branch and Release Strategy: Trunk + Tags Migration (Research and Devin Implementation Brief)
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-134`
+> - **Implementation:** `specs/085-trunk-based-releases`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Trunk-based branching and tag releases shipped; implementation steps in the body are historical.
+
 Dec 1, 2026 · @Estevan
 
 ## Purpose

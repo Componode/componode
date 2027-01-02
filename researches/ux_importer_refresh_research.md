@@ -1,5 +1,16 @@
 # UX refresh: latest main, Proxmox VE, and n8n
 
+> **Research tracking**
+> - **Status:** `awaiting-grilling`
+> - **Grilling:** `pending`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `grill`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Current UX/importer refresh and integration handoff remains proposed, not grilled or ratified.
+
 **Purpose:** Refresh the UX assessment against latest `main`, and integrate the new Proxmox VE, n8n, and shared-tag research into a coherent visual mapping, dashboard, and importer experience.
 
 **Scope:** Research and assessment only. This is input for other tools to grill, ratify ADRs, and generate specs. No application, schema, API, or ADR implementation is authorized by this document.
