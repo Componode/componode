@@ -1,13 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { listAttentionQuerySchema } from "@componode/core";
-import { getDashboardSummary } from "../services/dashboard-service.js";
+import { getDashboardGaps, getDashboardSummary } from "../services/dashboard-service.js";
 import { listAttention } from "../services/attention-service.js";
 import { isAdmin } from "../services/role-redaction.js";
 import { validationFailed } from "./route-helpers.js";
 
 /**
- * GET /api/v1/dashboard/summary — read-only aggregates for the
- * health-and-attention dashboard (spec 004 / contracts/api.md).
+ * Dashboard reads, one per panel so each loads and fails on its own
+ * (spec 119). `/dashboard/summary` is inventory only.
  * Side-effect-free GET (ADR-094); authenticated (ADR-054/097).
  */
 export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
@@ -16,6 +16,13 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     { preHandler: [app.verifySession] },
     async (_req: FastifyRequest, reply: FastifyReply) =>
       reply.status(200).send(await getDashboardSummary()),
+  );
+
+  app.get(
+    "/dashboard/gaps",
+    { preHandler: [app.verifySession] },
+    async (_req: FastifyRequest, reply: FastifyReply) =>
+      reply.status(200).send(await getDashboardGaps()),
   );
 
   // Spec 119: the attention worklist. Side-effect-free; role filtering happens

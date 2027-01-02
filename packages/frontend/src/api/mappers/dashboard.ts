@@ -1,34 +1,60 @@
-import type { ActivityFeedItem, CatalogCoverage } from "@componode/core";
+import type { ActivityFeedItem, AttentionKind, CatalogCoverage } from "@componode/core";
 import type { AttentionItem } from "@/api/types";
+import { ATTENTION_KIND_META } from "@/ux/lib/domain";
 import type { AttentionEntry, AuditEvent } from "@/ux/lib/view-types";
 
-const DESTRUCTIVE_KINDS = new Set(["FAILED_RUN", "INSTANCE_ERROR", "PRODUCT_ERROR"]);
+/** What `failureCount` counts, per kind: [singular, plural]. */
+const COUNTED: Partial<Record<AttentionKind, [string, string]>> = {
+  FAILED_RUN: ["failed run", "failed runs"],
+  PRODUCT_ERROR: ["component in error", "components in error"],
+  INSTANCE_ERROR: ["instance in error", "instances in error"],
+  INSTANCE_GONE: ["gone instance", "gone instances"],
+};
 
-/** API attention kinds → display tone. Unknown kinds render as warnings. */
 export function mapAttentionItem(item: AttentionItem): AttentionEntry {
+  const noun = COUNTED[item.kind];
+  const products = item.affectedProducts;
   return {
-    kind: item.kind,
+    key: item.key,
+    kindLabels: item.kinds.map((k) => ATTENTION_KIND_META[k]?.label ?? k),
     label: item.label,
-    detail: item.detail ?? null,
+    detail: item.detail,
     href: item.href,
     at: item.at,
-    tone: DESTRUCTIVE_KINDS.has(item.kind) ? "destructive" : "warning",
+    countLabel:
+      item.failureCount != null && noun
+        ? `${item.failureCount} ${noun[item.failureCount === 1 ? 0 : 1]}`
+        : null,
+    owner: item.owner
+      ? `${item.owner.type === "TEAM" ? "Team" : "Line of business"} ${item.owner.name}`
+      : null,
+    affectedProducts:
+      products && products.total > 0
+        ? { items: products.items, more: products.total - products.items.length }
+        : null,
+    tone: ATTENTION_KIND_META[item.kind]?.tone === "destructive" ? "destructive" : "warning",
   };
 }
 
-const pct = (total: number, missing: number): number | null =>
-  total === 0 ? null : Math.round(((total - missing) / total) * 100);
+export interface Ratio {
+  n: number;
+  d: number;
+}
 
-/** CatalogCoverage (missing counts) → per-facet percentages, null at total=0. */
+/** CatalogCoverage (missing counts) → per-facet "n of d" pairs. */
 export function mapCoverage(c: CatalogCoverage): {
-  owner: number | null;
-  description: number | null;
-  dependencies: number | null;
+  owner: Ratio;
+  description: Ratio;
+  dependencies: Ratio;
 } {
+  const ratio = (missing: number): Ratio => ({
+    n: c.products.total - missing,
+    d: c.products.total,
+  });
   return {
-    owner: pct(c.products.total, c.products.missingOwner),
-    description: pct(c.products.total, c.products.missingDescription),
-    dependencies: pct(c.products.total, c.products.missingDependencies),
+    owner: ratio(c.products.missingOwner),
+    description: ratio(c.products.missingDescription),
+    dependencies: ratio(c.products.missingDependencies),
   };
 }
 

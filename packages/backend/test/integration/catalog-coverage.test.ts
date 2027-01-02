@@ -380,7 +380,7 @@ describe("catalog coverage & hygiene (spec 023)", () => {
     it("reports coverage matching the seeded catalog", async () => {
       const res = await app.inject({
         method: "GET",
-        url: "/api/v1/dashboard/summary",
+        url: "/api/v1/dashboard/gaps",
         ...authed(),
       });
       expect(res.statusCode).toBe(200);
@@ -471,7 +471,7 @@ describe("catalog coverage & hygiene (spec 023)", () => {
     it("unwired filter count equals the dashboard unwired figure", async () => {
       const summary = await app.inject({
         method: "GET",
-        url: "/api/v1/dashboard/summary",
+        url: "/api/v1/dashboard/gaps",
         ...authed(),
       });
       const { coverage } = summary.json();

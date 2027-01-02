@@ -290,7 +290,7 @@ export function usePromoteComponent() {
       qc.invalidateQueries({ queryKey: ["component-dependents"] });
       qc.invalidateQueries({ queryKey: ["components"] });
       qc.invalidateQueries({ queryKey: ["products"] });
-      qc.invalidateQueries({ queryKey: ["dashboard", "summary"] });
+      qc.invalidateQueries({ queryKey: ["dashboard"] });
     },
   });
 }

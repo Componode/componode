@@ -7,6 +7,7 @@ import { RegisterPage } from "@/pages/register";
 import { OidcCallbackPage } from "@/pages/oidc-callback";
 import { UxShell } from "@/ux/ux-shell";
 import { UxIndexPage } from "@/ux/app/index";
+import { UxAttentionPage } from "@/ux/app/attention";
 import { UxProductsPage } from "@/ux/app/products/index";
 import { UxProductDetailPage } from "@/ux/app/products/$slug";
 import { UxProductNewPage } from "@/ux/app/products/new";
@@ -85,6 +86,7 @@ export const routes: RouteObject[] = [
     element: <UxShell />,
     children: [
       { index: true, element: authed(<UxIndexPage />) },
+      { path: "attention", element: authed(<UxAttentionPage />) },
       { path: "products", element: authed(<UxProductsPage />) },
       { path: "products/new", element: authed(<UxProductNewPage />) },
       { path: "products/import", element: authed(<UxProductImportPage />) },

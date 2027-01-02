@@ -1,3 +1,4 @@
+import type { AttentionKind, SourceFreshnessState } from "@componode/core"
 /**
  * Mirrors @componode/core constants. In the real app import the *_META maps from
  * @componode/core and only keep the `tone` mapping below in the frontend.
@@ -68,6 +69,27 @@ interface Meta {
   label: string
   description: string
   tone: Tone
+}
+
+export const ATTENTION_KIND_META: Record<AttentionKind, Omit<Meta, "description">> = {
+  FAILED_RUN: { label: "Failed import", tone: "destructive" },
+  PRODUCT_ERROR: { label: "Product error", tone: "destructive" },
+  INSTANCE_ERROR: { label: "Instance error", tone: "destructive" },
+  INSTANCE_GONE: { label: "Instance gone", tone: "warning" },
+  STALE_SOURCE: { label: "Stale source", tone: "warning" },
+  OFFLINE_AGENT: { label: "Agent offline", tone: "warning" },
+  CREDENTIAL_EXPIRING: { label: "Credential expiring", tone: "warning" },
+  CERTIFICATE_CHANGED: { label: "Certificate changed", tone: "warning" },
+  SUNSET_OVERDUE_PRODUCT: { label: "Sunset overdue", tone: "warning" },
+  SUNSET_OVERDUE_COMPONENT: { label: "Sunset overdue", tone: "warning" },
+}
+
+export const SOURCE_FRESHNESS_META: Record<SourceFreshnessState, Omit<Meta, "description">> = {
+  FRESH: { label: "Fresh", tone: "success" },
+  STALE: { label: "Stale", tone: "warning" },
+  UNSCHEDULED: { label: "Unscheduled", tone: "neutral" },
+  NEVER_IMPORTED: { label: "Never imported", tone: "neutral" },
+  UNMONITORED: { label: "Unmonitored", tone: "neutral" },
 }
 
 export const ROLE_META: Record<Role, Meta> = {

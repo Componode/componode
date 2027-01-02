@@ -272,7 +272,7 @@ describe("dashboard summary", () => {
     expect(res.statusCode).toBe(401);
   });
 
-  it("returns counts excluding RETIRED components and GONE instances from totals", async () => {
+  it("returns totals excluding RETIRED components and GONE instances", async () => {
     const res = await app.inject({
       method: "GET",
       url: "/api/v1/dashboard/summary",
@@ -280,14 +280,12 @@ describe("dashboard summary", () => {
     });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.counts.products.total).toBe(2);
-    expect(body.counts.products.byType.PLATFORM).toBe(1);
-    expect(body.counts.components.total).toBe(1); // RETIRED excluded
-    expect(body.counts.components.byLifecycle.RETIRED).toBe(1);
-    expect(body.counts.instances.byStatus.RUNNING).toBe(1);
-    expect(body.counts.instances.byStatus.ERROR).toBe(1);
-    expect(body.counts.instances.byStatus.GONE).toBe(1);
-    expect(body.counts.instances.total).toBe(2); // GONE excluded
+    expect(body.products.total).toBe(2);
+    expect(body.products.byType.PLATFORM).toBe(1);
+    expect(body.components.total).toBe(1); // RETIRED excluded
+    expect(body.instances.byStatus).toEqual({ RUNNING: 1, STOPPED: 0, ERROR: 1 });
+    expect(body.instances.gone).toBe(1);
+    expect(body.instances.total).toBe(2); // GONE excluded
   });
 
   it("lists failed runs and ERROR/GONE instances in attention with deep links", async () => {

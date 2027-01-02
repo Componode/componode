@@ -126,6 +126,7 @@ export const SEGMENT_LABELS: Record<string, string> = {
   sessions: "Sessions",
   credentials: "Credentials",
   activity: "Activity",
+  attention: "Attention",
   settings: "Settings",
   profile: "Profile",
   appearance: "Appearance",

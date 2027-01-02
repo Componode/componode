@@ -4880,35 +4880,96 @@ paths:
   /dashboard/summary:
     get:
       tags: [Dashboard]
-      summary: Dashboard summary aggregates
+      summary: Dashboard inventory totals
       description: |
-        Any authenticated role. Attention items are read from
-        `/dashboard/attention` (spec 119).
+        Any authenticated role. Each total counts the same records as the
+        list it links to (spec 119). Attention items are read from
+        `/dashboard/attention` and catalog gaps from `/dashboard/gaps`.
       responses:
         "200":
-          description: Dashboard summary
+          description: Inventory totals
           content:
             application/json:
               schema:
                 type: object
+                required: [products, components, instances, deltas, activeImporters, lastImportAt, lastRuns]
                 properties:
-                  counts: { type: object }
+                  products:
+                    type: object
+                    description: Non-RETIRED Digital Products.
+                    properties:
+                      total: { type: integer }
+                      byType:
+                        type: object
+                        additionalProperties: { type: integer }
+                  components:
+                    type: object
+                    description: >-
+                      `total` counts ACTIVE components that are neither
+                      libraries nor gone-only; `libraries` counts ACTIVE,
+                      not gone-only LIBRARY components.
+                    properties:
+                      total: { type: integer }
+                      libraries: { type: integer }
+                  instances:
+                    type: object
+                    description: Instances of ACTIVE non-library components.
+                    properties:
+                      total: { type: integer, description: Excludes GONE }
+                      byStatus:
+                        type: object
+                        properties:
+                          RUNNING: { type: integer }
+                          STOPPED: { type: integer }
+                          ERROR: { type: integer }
+                      gone: { type: integer }
                   deltas:
                     type: object
                     description: >-
-                      Spec 040: rows created in the trailing 7 days, scoped
-                      to each headline total's population (products: all;
-                      components: ACTIVE; instances: non-GONE).
+                      Rows created in the trailing 7 days, same populations
+                      as the totals.
                     properties:
                       products: { type: integer }
                       components: { type: integer }
                       instances: { type: integer }
+                  activeImporters:
+                    { type: integer, description: Enabled importer configs }
                   lastImportAt:
                     { type: string, format: date-time, nullable: true }
                   lastRuns:
                     type: array
                     items: { type: object }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /dashboard/gaps:
+    get:
+      tags: [Dashboard]
+      summary: Catalog gaps (coverage and freshness counts)
+      description: Any authenticated role. Derived on read (spec 119).
+      responses:
+        "200":
+          description: Catalog gaps
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [coverage, freshness]
+                properties:
                   coverage: { $ref: "#/components/schemas/CatalogCoverage" }
+                  freshness:
+                    type: object
+                    required: [sources, neverImportedConfigs]
+                    properties:
+                      sources:
+                        type: object
+                        description: Source count per freshness state; retired Sources are left out.
+                        properties:
+                          FRESH: { type: integer }
+                          STALE: { type: integer }
+                          UNSCHEDULED: { type: integer }
+                          NEVER_IMPORTED: { type: integer }
+                          UNMONITORED: { type: integer }
+                      neverImportedConfigs: { type: integer }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /dashboard/attention:

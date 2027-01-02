@@ -659,32 +659,60 @@ describe("mapSuggestion", () => {
 });
 
 describe("mapAttentionItem", () => {
-  it("marks FAILED_RUN destructive, others warning", () => {
-    expect(mapAttentionItem({ kind: "FAILED_RUN", label: "x", href: "/a", at: null } as never).tone).toBe("destructive");
-    expect(mapAttentionItem({ kind: "UNWIRED", label: "x", href: "/a", at: null } as never).tone).toBe("warning");
+  const base = {
+    key: "importer:1",
+    kind: "FAILED_RUN",
+    kinds: ["FAILED_RUN"],
+    label: "x",
+    detail: null,
+    href: "/a",
+    at: null,
+    failureCount: null,
+    owner: null,
+    affectedProducts: null,
+  } as const;
+
+  it("marks failures destructive, others warning", () => {
+    expect(mapAttentionItem({ ...base, kinds: ["FAILED_RUN"] }).tone).toBe("destructive");
+    expect(mapAttentionItem({ ...base, kind: "STALE_SOURCE", kinds: ["STALE_SOURCE"] }).tone).toBe("warning");
   });
 
-  it("passes the server detail line through (spec 040)", () => {
+  it("labels every kind and counts only where the kind counts failures", () => {
     const row = mapAttentionItem({
-      kind: "OFFLINE_AGENT",
-      label: "edge-1",
-      detail: "Last heartbeat 2h ago · heartbeat_timeout",
-      href: "/a",
-      at: null,
-    } as never);
-    expect(row.detail).toBe("Last heartbeat 2h ago · heartbeat_timeout");
-    expect(mapAttentionItem({ kind: "PRODUCT_ERROR", label: "x", detail: null, href: "/a", at: null } as never).detail).toBeNull();
+      ...base,
+      kind: "INSTANCE_ERROR",
+      kinds: ["INSTANCE_ERROR", "SUNSET_OVERDUE_COMPONENT"],
+      failureCount: 1,
+    });
+    expect(row.kindLabels).toEqual(["Instance error", "Sunset overdue"]);
+    expect(row.countLabel).toBe("1 instance in error");
+    expect(mapAttentionItem({ ...base, kinds: ["FAILED_RUN"], failureCount: 3 }).countLabel).toBe("3 failed runs");
+    expect(mapAttentionItem({ ...base, kinds: ["FAILED_RUN"] }).countLabel).toBeNull();
+  });
+
+  it("keeps owner, affected products and the server detail", () => {
+    const row = mapAttentionItem({
+      ...base,
+      kinds: ["FAILED_RUN"],
+      detail: "Authentication failed",
+      owner: { type: "LOB", name: "Retail" },
+      affectedProducts: { total: 5, items: [{ name: "Alpha", slug: "alpha" }] },
+    });
+    expect(row.detail).toBe("Authentication failed");
+    expect(row.owner).toBe("Line of business Retail");
+    expect(row.affectedProducts).toEqual({ items: [{ name: "Alpha", slug: "alpha" }], more: 4 });
   });
 });
 
 describe("mapCoverage", () => {
-  it("computes per-facet percentages; null when total is 0", () => {
+  it("keeps numerator and denominator for each facet", () => {
     expect(mapCoverage({
       products: { total: 10, missingOwner: 2, missingDescription: 0, missingDependencies: 5 },
-    } as never)).toEqual({ owner: 80, description: 100, dependencies: 50 });
-    expect(mapCoverage({
-      products: { total: 0, missingOwner: 0, missingDescription: 0, missingDependencies: 0 },
-    } as never)).toEqual({ owner: null, description: null, dependencies: null });
+    } as never)).toEqual({
+      owner: { n: 8, d: 10 },
+      description: { n: 10, d: 10 },
+      dependencies: { n: 5, d: 10 },
+    });
   });
 });
 

@@ -55,19 +55,10 @@ vi.mock("@/api/client", async (importOriginal) => ({
       ]);
     }
     if (route === "/dashboard/summary") {
-      return {
-        counts: {
-          products: { total: 0 },
-          components: { total: 0 },
-          instances: { total: 0, byStatus: {} },
-        },
-        deltas: {},
-        importerIssues: 0,
-        attention: [],
-        lastRuns: [],
-        coverage: { components: {} },
-      };
+      return { products: {}, components: {}, instances: {}, lastRuns: [] };
     }
+    if (route === "/dashboard/attention") return { ...pageOf([]), importerIssues: 0 };
+    if (route === "/dashboard/gaps") return { coverage: { components: {} }, freshness: {} };
     if (route === "/audit/activity") return pageOf([]);
     if (route === "/suggestions") {
       const page = Number(new URLSearchParams(path.split("?")[1]).get("page"));
@@ -85,6 +76,7 @@ vi.mock("@/api/client", async (importOriginal) => ({
 
 vi.mock("@/ux/components/dashboard/attention-list", () => ({ AttentionList: () => null }));
 vi.mock("@/ux/components/dashboard/coverage-card", () => ({ CoverageCard: () => null }));
+vi.mock("@/ux/components/dashboard/freshness-card", () => ({ FreshnessCard: () => null }));
 vi.mock("@/ux/components/dashboard/instance-health-card", () => ({ InstanceHealthCard: () => null }));
 vi.mock("@/ux/components/dashboard/stat-grid", () => ({ StatGrid: () => null }));
 vi.mock("@/api/mappers/dashboard", () => ({

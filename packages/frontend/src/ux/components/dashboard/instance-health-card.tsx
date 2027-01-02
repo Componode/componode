@@ -3,16 +3,16 @@ import { HEALTH_META, type InstanceStatus } from "@/ux/lib/domain"
 import { formatNumber } from "@/ux/lib/format"
 import { cn } from "@/ux/lib/utils"
 
-const BAR: Record<InstanceStatus, string> = {
+/** `GONE` instances are not part of the distribution (spec 119 FR-003). */
+const BAR: Record<Exclude<InstanceStatus, "GONE">, string> = {
   RUNNING: "bg-success",
   STOPPED: "bg-warning",
   ERROR: "bg-destructive",
-  GONE: "bg-muted-foreground/40",
 }
 
 export function InstanceHealthCard({ byStatus }: { byStatus: Record<string, number> }) {
   const entries = (Object.entries(byStatus) as [string, number][]).filter(
-    (e): e is [InstanceStatus, number] => e[0] in BAR,
+    (e): e is [keyof typeof BAR, number] => e[0] in BAR,
   )
   const total = entries.reduce((a, [, n]) => a + n, 0)
   return (

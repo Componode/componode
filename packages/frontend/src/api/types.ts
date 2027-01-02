@@ -1,3 +1,4 @@
+import type { DashboardInventory } from "@componode/core";
 /** Shared API contract types for the Componode frontend. */
 
 import type {
@@ -9,7 +10,7 @@ import type {
 
 // Catalog coverage & hygiene (spec 023) — contract shapes live in core.
 export type { CatalogCoverage, ProductCompleteness } from "@componode/core";
-import type { CatalogCoverage, ProductCompleteness } from "@componode/core";
+import type { ProductCompleteness } from "@componode/core";
 
 export type UserRole = "VIEWER" | "EDITOR" | "ADMIN";
 
@@ -244,23 +245,7 @@ export interface ComponentWithInstances extends Component {
   instances: ComponentInstance[];
 }
 
-export interface AttentionItem {
-  kind:
-    | "FAILED_RUN"
-    | "INSTANCE_ERROR"
-    | "INSTANCE_GONE"
-    | "PRODUCT_ERROR"
-    | "SUNSET_OVERDUE_PRODUCT"
-    | "SUNSET_OVERDUE_COMPONENT"
-    | "CREDENTIAL_EXPIRING"
-    | "CERTIFICATE_CHANGED"
-    | "OFFLINE_AGENT";
-  label: string;
-  /** Server-composed context line; null when the kind has nothing to add. */
-  detail: string | null;
-  href: string;
-  at: string;
-}
+export type { AttentionItem, AttentionList, DashboardGaps } from "@componode/core";
 
 export interface ImporterRunStatus {
   configId: string;
@@ -274,25 +259,10 @@ export interface ImporterRunStatus {
   assetsUpdated: number;
 }
 
-export interface DashboardSummary {
-  counts: {
-    products: { total: number; byType: Record<string, number> };
-    components: { total: number; byLifecycle: Record<string, number> };
-    instances: { total: number; byStatus: Record<string, number> };
-  };
-  /** Trailing-7-day created counts, scoped to each headline population. */
-  deltas: {
-    products: number;
-    components: number;
-    instances: number;
-  };
-  /** Importer-related attention items in the full (pre-truncation) queue. */
-  importerIssues: number;
-  lastImportAt: string | null;
-  attention: AttentionItem[];
+/** Inventory totals, plus `lastRuns` for the importer list until spec 119 T011. */
+export type DashboardSummary = DashboardInventory & {
   lastRuns: ImporterRunStatus[];
-  coverage: CatalogCoverage;
-}
+};
 
 export interface SearchHit {
   id: string;

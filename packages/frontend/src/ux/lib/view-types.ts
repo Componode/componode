@@ -318,13 +318,23 @@ export interface AuditEvent {
   at: string;
 }
 
-/** Dashboard "needs attention" row. `detail` is optional context. */
+/** "Needs attention" row: one affected item. */
 export interface AttentionEntry {
-  kind: string;
+  key: string;
+  /** One label per problem, worst first. */
+  kindLabels: string[];
   label: string;
   detail: string | null;
   href: string;
-  at: string;
+  at: string | null;
+  /** e.g. "3 failed runs"; null where the kind counts nothing. */
+  countLabel: string | null;
+  /** e.g. "Team Core". */
+  owner: string | null;
+  affectedProducts: {
+    items: { name: string; slug: string }[];
+    more: number;
+  } | null;
   tone: "destructive" | "warning";
 }
 
