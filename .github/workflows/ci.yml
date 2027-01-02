@@ -77,6 +77,53 @@ jobs:
           fi
           node "$detector" "${args[@]}"
 
+      - name: Classify changed files (report-only)
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          mkdir -p change-classification
+          output="change-classification/classification.json"
+          export CHANGE_PR_NUMBER="${PR_NUMBER:-}"
+          export CHANGE_BASE_REF="${BASE_REF:-}"
+          export CHANGE_HEAD_REF="${HEAD_REF:-}"
+          export CHANGE_BASE_SHA="${BASE_SHA:-}"
+          export CHANGE_HEAD_SHA="${HEAD_SHA:-}"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            classifier="$(mktemp --suffix=.mjs)"
+            if git fetch origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}" 2>/dev/null &&
+              git show "origin/${BASE_REF}:scripts/ci/classify-change.mjs" > "$classifier" 2>/dev/null; then
+              CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier" \
+                --event-name "$EVENT_NAME" \
+                --base-sha "$BASE_SHA" \
+                --head-sha "$HEAD_SHA" \
+                --output "$output"
+            else
+              node scripts/ci/write-change-classification-bootstrap.mjs \
+                --event-name "$EVENT_NAME" \
+                --output "$output"
+            fi
+          else
+            node scripts/ci/classify-change.mjs \
+              --event-name "$EVENT_NAME" \
+              --output "$output"
+          fi
+
+      - name: Upload change classification artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: change-classification
+          path: change-classification/classification.json
+          if-no-files-found: error
+          retention-days: 14
+
   release-version-guard:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -340,6 +387,36 @@ jobs:
             --requirement static-build-docs="${{ needs.static-build-docs.result }}" \
             --requirement unit-tests="${{ needs.unit-tests.result }}" \
             --requirement backend-integration="${{ needs.backend-integration.result }}"
+
+      - name: Download change classification artifact
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: change-classification
+          path: change-classification-download
+
+      - name: Write change-skipping evidence
+        if: always()
+        run: |
+          node scripts/ci/write-change-skipping-evidence.mjs \
+            --classification change-classification-download/classification.json \
+            --scope check \
+            --output change-evidence/check.json \
+            --outcome ci-config="${{ needs.ci-config.result }}" \
+            --outcome release-version-guard="${{ needs.release-version-guard.result }}" \
+            --outcome static-build-docs="${{ needs.static-build-docs.result }}" \
+            --outcome unit-tests="${{ needs.unit-tests.result }}" \
+            --outcome backend-integration="${{ needs.backend-integration.result }}"
+
+      - name: Upload change-skipping evidence artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: change-skipping-evidence-check
+          path: change-evidence/check.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Write CI timing artifact
         if: ${{ !cancelled() }}
@@ -674,6 +751,34 @@ jobs:
             --requirement ci-config="${{ needs.ci-config.result }}" \
             --requirement e2e-desktop="${{ needs.e2e-desktop.result }}" \
             --requirement e2e-browser-smoke="${{ needs.e2e-browser-smoke.result }}"
+
+      - name: Download change classification artifact
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: change-classification
+          path: change-classification-download
+
+      - name: Write change-skipping evidence
+        if: always()
+        run: |
+          node scripts/ci/write-change-skipping-evidence.mjs \
+            --classification change-classification-download/classification.json \
+            --scope e2e \
+            --output change-evidence/e2e.json \
+            --outcome ci-config="${{ needs.ci-config.result }}" \
+            --outcome e2e-desktop="${{ needs.e2e-desktop.result }}" \
+            --outcome e2e-browser-smoke="${{ needs.e2e-browser-smoke.result }}"
+
+      - name: Upload change-skipping evidence artifact
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: change-skipping-evidence-e2e
+          path: change-evidence/e2e.json
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Write CI timing artifact
         if: ${{ !cancelled() }}

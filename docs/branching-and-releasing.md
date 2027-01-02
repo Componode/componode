@@ -91,6 +91,20 @@ skip discarded output work when a pre-release trunk deployment is impossible;
 Scorecard pushes are limited to the default branch because publication only
 works there.
 
+Change classification is report-only evidence, not enforcement. `ci-config`
+classifies pull-request paths as `inert` (research/specification/agent-control
+surfaces), `docs` (documentation surfaces), or `full` (anything unmatched or
+uncertain). Non-pull-request validation is always `full`/not-applicable. The
+classifier is extracted from the base branch so a pull request cannot redefine
+its own result; when the base-branch classifier is unavailable, bootstrap
+evidence is constant `full` with `base-unavailable` provenance. Aggregate
+`check` and `e2e` jobs copy the prediction into `change-skipping-evidence-*`
+artifacts after normal fail-closed evaluation. Change classification skips no
+validation work; every lane that ran before this feature still runs under the
+same pre-existing dependency-audit and event rules. These artifacts exist only
+to support the future 30-PR enforcement review and never change required check
+names, matrices, step conditions, or local quality gates.
+
 CI timing summaries and JSON artifacts are measurement evidence only; they never
 fail a pull request because a wall-clock budget was exceeded. Superseded
 pull-request runs for the same pull request may cancel, but push runs on `main`
