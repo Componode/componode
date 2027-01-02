@@ -194,6 +194,14 @@ function validateReportOnlyClassification(workflow) {
       "ci-config prefers the extracted base-branch bootstrap writer over the checkout copy",
     );
     check(
+      runText.includes('JSON.parse(require("node:fs").readFileSync(process.argv[1]'),
+      "ci-config validates classifier output is parseable JSON before accepting it",
+    );
+    check(
+      runText.includes("node scripts/ci/classify-change.mjs"),
+      "ci-config directly invokes the checkout classifier for non-pull-request events",
+    );
+    check(
       runText.includes('if ! CHANGE_CLASSIFIER_SOURCE=base-branch node "$classifier"'),
       "ci-config treats extracted classifier execution failure as unavailable evidence instead of failing the job",
     );

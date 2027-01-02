@@ -145,13 +145,20 @@ Recorded before implementation on 2027-01-02 from `.github/workflows/ci.yml`,
   checkout writer only in the documented first-implementation window. Structural
   checks for that extraction/preference were red before the workflow change,
   and the extracted classify step shell passed `bash -n` syntax validation.
+- Fourth review hardening: classifier output must now be non-empty AND
+  parseable JSON before acceptance; malformed output triggers the same constant
+  bootstrap fallback as a nonzero exit. The JSON-parse structural check was red
+  before the workflow change, the shell condition was verified functionally
+  (valid JSON accepted; malformed and empty output rejected), and the
+  non-pull-request invocation oracle was demonstrated red against a workflow
+  copy with the else-branch invocation deleted.
 
 ## Final validation evidence
 
 Final full validation after the last code/docs/test edit:
 
 - `pnpm test:ci-scripts`: **140/140 passed**.
-- `node scripts/ci/validate-ci-speed-config.mjs`: **386/386 checks passed**.
+- `node scripts/ci/validate-ci-speed-config.mjs`: **388/388 checks passed**.
 - `node scripts/ci/validate-quick-wins-config.mjs`: **68 checks passed, 0
   failed**.
 - `node scripts/ci/validate-release-safety-config.mjs`: passed.
