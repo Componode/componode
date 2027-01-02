@@ -462,6 +462,12 @@ Scope header, claims cited to primary sources). Research documents are
 informative, not authoritative: where a finding conflicts with a ratified
 ADR, flag the conflict explicitly — never silently override it.
 
+Every research, review, planning, or gap-register document directly under
+`researches/` carries the standardized **Research tracking** block defined in
+`researches/README.md`. Create the block with the document and update it in
+the same change that grills, refreshes, rejects, supersedes, specifies, or
+implements the research; it is the authoritative lifecycle summary.
+
 **Research → specification.** When the user asks to turn research into a
 specification:
 

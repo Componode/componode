@@ -1,5 +1,16 @@
 # App Shell Layout Research — SaaS Reference Model for Componode
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-103`
+> - **Implementation:** `specs/014-bugfix-app-shell`, `specs/015-ui-refresh`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The ratified shell program shipped; later UX rewrite and parity specs supersede parts of the detailed presentation.
+
 > **Implementation status (2026-12-03):** The ratified shell program shipped: the bugfix half landed as spec `014-bugfix-app-shell` and the visual/mobile/filter/chart half as `015-ui-refresh`. Later UX rewrite and parity specs (`029`, `038`, `062`) superseded parts of the detailed presentation, so the audit below is a historical design record rather than a description of the current UI.
 
 > **Purpose**: Identify the modern SaaS layout structure Componode's app shell

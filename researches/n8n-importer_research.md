@@ -1,5 +1,16 @@
 # n8n Importer Research
 
+> **Research tracking**
+> - **Status:** `awaiting-grilling`
+> - **Grilling:** `pending`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** [n8n UX refresh review](./n8n_ux_refresh_review_research.md)
+> - **Superseded by:** none
+> - **Next action:** `grill`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Proposed n8n importer design only; the importer is absent from the current registry and no ADR or spec exists.
+
 **Purpose:** Assess the n8n Public REST API as a source for a read-only `n8n`
 Componode importer, and propose its end-to-end design: catalog mapping,
 identity, security, configuration, UX, documentation, testing and delivery.

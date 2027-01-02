@@ -1,5 +1,16 @@
 # Docker Importer — Enrichment Pack (specs 064 + 065)
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-121` Amendments 3 and 4, `ADR-122`
+> - **Implementation:** `specs/064-docker-importer-enrichment`, `specs/065-docker-infra-inventory`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Docker enrichment and infrastructure inventory both shipped.
+
 > **Implementation status (2026-12-03):** Both halves of this pack are implemented: spec `064-docker-importer-enrichment` shipped Wave F and spec `065-docker-infra-inventory` shipped Wave G, including ADR-121 Amendments 3 and 4. Sequencing statements below are retained as the design record.
 
 **Status:** Implemented — spec `064-docker-importer-enrichment` shipped

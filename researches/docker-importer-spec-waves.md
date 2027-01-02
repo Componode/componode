@@ -1,5 +1,16 @@
 # Docker Importer - Candidate Spec Waves
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** multiple item-specific ADRs (see wave details)
+> - **Implementation:** `specs/044-importer-source-core` through `specs/049-docker-hub-execution`, `specs/064-docker-importer-enrichment`, `specs/065-docker-infra-inventory`, `specs/070-app-auto-groups`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** All candidate Docker implementation waves shipped; numbering uncertainty in the body is historical.
+
 > **Implementation status (2026-12-03):** Wave implementation is complete: Waves A-E shipped as specs `044`-`048`, Hub execution shipped as `049`, Wave F as `064-docker-importer-enrichment`, Wave G as `065-docker-infra-inventory`, and app-level grouping as `070-app-auto-groups`. The wave descriptions below remain the design record; statements about undecided numbering or awaiting specs are historical.
 
 **Status:** Historical planning record. These dependency-ordered waves have shipped as specs `044`-`049`, `064`-`065`, and `070`; they are not executable tasks.

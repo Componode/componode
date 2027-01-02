@@ -1,5 +1,16 @@
 # UX and frontend evolution assessment
 
+> **Research tracking**
+> - **Status:** `awaiting-grilling`
+> - **Grilling:** `pending`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** [UX refresh](./ux_importer_refresh_research.md)
+> - **Superseded by:** none
+> - **Next action:** `grill`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Main UX evolution plan remains proposed, not grilled or ratified; the refresh is the current handoff.
+
 **Purpose:** Compare the current Componode UX with the latest available Componode v0 prototype, and prepare detailed design guidance for a subsequent grilling, ADR, and specification process.
 
 **Scope:** Dashboard usefulness, professional data visualization, navigation, importer classification and journeys, frontend/data efficiency, and API reuse. Documentation only. Recommendations below are proposals, not ratified decisions or executable implementation tasks.

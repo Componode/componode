@@ -1,5 +1,16 @@
 # Docker Importer Planning Notes
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** multiple: `ADR-119`, `ADR-120`, `ADR-121`, `ADR-122`, `ADR-129`
+> - **Implementation:** `specs/044-importer-source-core` through `specs/049-docker-hub-execution`, `specs/063-docker-importer-onboarding`, `specs/064-docker-importer-enrichment`, `specs/065-docker-infra-inventory`, `specs/070-app-auto-groups`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The Docker importer implementation program described by these planning notes shipped.
+
 > **Implementation status (2026-12-03):** The Docker importer program described here has been implemented: Waves A-E shipped as specs `044` through `048`, Hub execution shipped as spec `049`, guided onboarding as `063`, enrichment as `064`, infrastructure inventory as `065`, and app-level auto-grouping as `070`. Feature-numbering uncertainty in the historical text below is therefore obsolete.
 
 **Status:** Historical planning material. The numbered implementation program has shipped as specs `044`-`049`, `063`-`065`, and `070`. The research source is [docker-importer-research.md](./docker-importer-research.md); scenarios are in [docker-importer-scenarios.md](./docker-importer-scenarios.md); the completed wave breakdown is in [docker-importer-spec-waves.md](./docker-importer-spec-waves.md).

@@ -1,5 +1,16 @@
 # Spec Proposal — Docker App-Level Auto-Grouping
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-129` (amended)
+> - **Implementation:** `specs/070-app-auto-groups`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** App-level multi-grouping and Docker Compose/Swarm auto-groups shipped as proposed.
+
 > **Implementation status (2026-12-03):** Implemented in spec `070-app-auto-groups`: multi-group membership, generic app-level grouping capability, Docker Compose-project and Swarm-stack groups, provenance, lifecycle guards, and opt-out behavior shipped as proposed here.
 
 > **Status:** Grilled — all design decisions resolved (2026-11-10).

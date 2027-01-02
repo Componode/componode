@@ -1,15 +1,60 @@
 # Componode Improvement Opportunities: Devin Research and Planning Brief
 
+> **Research tracking**
+> - **Status:** `partially-implemented`
+> - **Grilling:** `partial`
+> - **Decisions:** item-specific downstream ADRs
+> - **Implementation:** partial: `specs/081-security-code-fixes`, `specs/082-supply-chain-hardening`, `specs/084-branch-release-strategy`, `specs/085-trunk-based-releases`, `specs/096-tls-certificate-tracking`, `specs/110-release-safety`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `reverify`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The 2027-01-02 item audit below classifies all 22 opportunities. Security, release, documentation, contributor, and certificate work partially shipped; the remaining opportunities still require selection, grilling, and specification before implementation.
+
 Nov 5, 2026 · @Estevan
 
 ## Implementation status (2026-12-03)
 
-This is a point-in-time opportunity brief, not a live tracker. P0-1 and P0-2
-are resolved by spec `082-supply-chain-hardening` (`LICENSE` and `SECURITY.md`
-now exist). The release model changed substantially through specs
-`084`-`085` and tagged releases now exist, but every other opportunity must
-still be re-verified against current `main` before planning; do not treat the
-baseline or effort lines below as current implementation status.
+This note is historical. P0-1 and P0-2 were resolved by spec
+`082-supply-chain-hardening`, and the release model changed substantially
+through specs `084`-`085`. Use the dated audit below for the current
+item-by-item state; do not treat the original baseline or effort lines as
+current implementation status.
+
+## Implementation audit (2027-01-02)
+
+This audit updates the December note against current `main`. It is a
+point-in-time classification, not approval to build. **Open** means no shipped
+implementation was found; it does not mean the opportunity is accepted.
+
+| ID | State | Current evidence |
+| --- | --- | --- |
+| P0-1 | Implemented | `LICENSE` shipped in spec `082-supply-chain-hardening`. |
+| P0-2 | Implemented | `SECURITY.md` shipped in spec `082-supply-chain-hardening`. |
+| P0-3 | Partially implemented | Tags through `v1.3.0` and the approval-gated hub-image release pipeline exist, but the workflow does not publish a matching agent image. |
+| P0-4 | Partially implemented | `docs/deployment.md` now separates source-built upgrades from pinned prebuilt-image upgrades, but this audit found no upgrade-specific smoke test proving the documented path. |
+| P0-5 | Partially implemented | Release images receive build-provenance attestation, but the workflow still does not enable or publish an SBOM image attestation. |
+| P0-6 | Open | `redirect_uri` is still passed into OIDC login unchanged and concatenated into the callback redirect. |
+| P0-7 | Open | OIDC state remains an in-memory `Map` without expiry or a size bound; OIDC routes have only the global rate limit, not dedicated limits. |
+| P0-8 | Open | Production startup still does not reject the sample `COOKIE_SECRET` or `BOOTSTRAP_ADMIN_PASSWORD`. |
+| P0-9 | Partially implemented | A contributor guide and `good first issue` label exist, but issue templates, a code of conduct, and starter issues are absent. |
+| P0-10 | Partially implemented | Importer documentation now labels AWS, Azure, Kubernetes, and MCP as scaffolds, but the importer form still lacks a scaffold/placeholder warning. |
+| P0-11 | Open | No shared DNS-resolving, address-pinning guarded fetch exists for outbound URL access. |
+| P1-1 | Partially implemented | Component relationships now expose direct and group-mediated product dependents, but not the requested transitive `COMPOSES`/`CONSUMES_FROM` impact chain. |
+| P1-2 | Open | Seed scripts remain Playwright workload fixtures; the Quickstart has no runnable demo catalog path. |
+| P1-3 | Open | The export control remains a dead flagged UI control with no catalog-export API. |
+| P2-1 | Open | `importer-kubernetes` still has no Kubernetes client dependency and its docs still describe scaffold placeholders. |
+| P2-2 | Open | No `LABEL_MATCH` suggestion signal exists. |
+| P2-3 | Open | `importer-azure` still has no Azure SDK/Resource Graph client and its docs still describe scaffold placeholders. |
+| P2-4 | Open | `importer-aws` still has no AWS SDK/Resource Explorer client and its docs still describe scaffold placeholders. |
+| P3-1 | Open | `docs/openapi.yaml` still exposes only session cookie, agent bearer, and CSRF security schemes. |
+| P3-2 | Partially implemented | Spec `096-tls-certificate-tracking` records certificate validity and change tracking for Web/API importers, but expiry-threshold attention on URL checks was explicitly excluded. |
+| P3-3 | Open | No generic webhook, Slack, SMTP, or notification-delivery implementation exists. |
+| P3-4 | Open | `docs/importer-development.md` exists, but there is no minimal template, generator, or credential-free contract-test starter kit. |
+
+Before implementing any open or partial item, select exactly one scope,
+re-check its evidence against the then-current `main`, grill the design, and
+create the spec or ADR that scope requires.
 
 ## How to use this brief
 

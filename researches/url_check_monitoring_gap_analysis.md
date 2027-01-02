@@ -1,5 +1,16 @@
 # URL Check Monitoring Gap Analysis
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-123`, `ADR-124`, `ADR-125`
+> - **Implementation:** `specs/052-url-check-probe-bounds`, `specs/053-component-check-summary`, `specs/054-url-check-onboarding`, `specs/056-url-check-failure-policy`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** All gaps identified by the review were closed; retained as the historical gap record.
+
 > **Implementation status (2026-12-03):** All gaps identified here have been closed: G1 shipped as spec `052-url-check-probe-bounds`, G2 as `053-component-check-summary`, G3 as `054-url-check-onboarding`, and the repeated-failure/status-hygiene follow-up as `056-url-check-failure-policy`. The gap descriptions below are retained as the historical review record.
 
 > **Purpose**: Compare the URL importer/multi-endpoint research with the

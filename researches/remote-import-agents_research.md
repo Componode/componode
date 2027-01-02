@@ -1,5 +1,16 @@
 # Remote Import Agents Research
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-116`, `ADR-117`
+> - **Implementation:** `specs/025-import-agents-foundation`, `specs/026-agent-managed-credentials`, `specs/027-remote-import-execution`, `specs/028-agent-operations-observability`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The Remote Import Agents architecture program shipped.
+
 > **Implementation status (2026-12-03):** The Remote Import Agents program is implemented: foundation shipped in spec `025`, agent-managed credentials in `026`, remote execution in `027`, and operations observability in `028`. Later specs enriched dashboard/agent metadata, but the architecture program described here is complete.
 
 > **Purpose**: Define an architecture for running Componode importers in a
