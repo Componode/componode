@@ -471,3 +471,23 @@ Defects confirmed in source during grilling, not reproduced at runtime:
 5. Product health reads the reported `environment` and ignores the human override (ADR-034 Amendment 1).
 
 Items 3 and 5 were not in the original assessment. All five belong to the first bugfix spec. The spec order is in the [roadmap](../docs/roadmap.md).
+
+## 15. Follow-ups from the role-gating bugfixes (2027-01-02)
+
+Left unfixed by specs 117 ([PR 422](https://github.com/Componode/componode/pull/422)) and 118 ([PR 423](https://github.com/Componode/componode/pull/423)). They are reported by those workloads and were not re-verified here. The spec that takes an item confirms it first, then marks it in place. The spec numbers are positions in the [roadmap](../docs/roadmap.md) program list, not `specs/` directory numbers. Specs 2 and 3 MUST either fix their items or say why not.
+
+| # | Finding | Take it in |
+| --- | --- | --- |
+| F1 | An agent-supplied `errorType` is free text, up to 100 characters, returned to every role, so it can carry an admin-only name | Program spec 2 |
+| F2 | Run errors can still be sorted by the `errorMessage` that non-ADMIN users cannot see | Program spec 2 |
+| F3 | The frontend checks `FORBIDDEN` in `app.tsx`, but the API returns `AUTH_FORBIDDEN`, so a 403 shows a generic toast | Program spec 2 |
+| F4 | `tls-certificate-import.test.ts` (US4) reads the dependency edge right after `COMPLETED`, before it is written; it failed once | Program spec 2 |
+| F5 | The certificate attention Playwright tests failed in a full local run and passed in a smaller one; not compared with the base commit | Program spec 2 |
+| F6 | Hub target entity history is readable by every role | Program spec 3 |
+| F7 | Run pages show non-ADMIN users a raw user id as "triggered by" | Program spec 3 |
+| F8 | The empty Importers list invites every role to add one | Program spec 3 |
+| F9 | ADMIN sees "Rotate the credential “None”" when no credential is linked | Program spec 3 |
+| F10 | The unauthenticated `/metrics` endpoint carries an `agent` label with agent names | Security/auth batch |
+| F11 | `docs:importers:check` and `docs:schema:check` report stale files on Windows because of line endings only | Unassigned |
+| F12 | `docs/roadmap.md` has one invalid UTF-8 byte on the `115-bugfix-import-phase-crash` entry | Unassigned |
+| F13 | Seven broken relative links in `alibaba-cloud-importer_research.md`, `docker-importer-research.md` and `url_check_monitoring_gap_analysis.md` | Unassigned |

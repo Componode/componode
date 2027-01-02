@@ -952,6 +952,8 @@ Next steps, in order (full gap entries in
    [ADR-143](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-143-shared-map-and-potential-exposure.md),
    [ADR-144](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-144-health-explanation-and-fleet-monitoring.md),
    [ADR-145](https://github.com/Componode/componode/blob/main/researches/adrs/ADR-145-imported-tags-for-product-suggestions.md).
+   Open follow-ups from the bugfixes, with the spec that takes each:
+   [section 15 of the assessment](https://github.com/Componode/componode/blob/main/researches/ux_frontend_evolution_research.md).
    1. Role-gating bugfix — shipped (see the list above).
    2. **Next**: dashboard populations, Source freshness, attention worklist,
       and bounded loading.
