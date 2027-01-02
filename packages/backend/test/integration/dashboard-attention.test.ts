@@ -386,4 +386,12 @@ describe("dashboard attention (spec 119)", () => {
     expect(timeless).toContain(true);
     expect(timeless).toEqual([...timeless].sort((a, b) => Number(a) - Number(b)));
   });
+
+  it("keeps rows without a time last within their kind when severity is reversed", async () => {
+    const { data } = await list("?sort=severity&order=desc&kind=OFFLINE_AGENT&pageSize=100");
+    const timeless = data.map((i: any) => i.at === null);
+    expect(timeless).toContain(true);
+    expect(timeless).toContain(false);
+    expect(timeless).toEqual([...timeless].sort((a, b) => Number(a) - Number(b)));
+  });
 });

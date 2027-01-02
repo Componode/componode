@@ -450,10 +450,10 @@ function compareAt(a: string | null, b: string | null, direction: 1 | -1): numbe
 
 const byKey = (a: AttentionItem, b: AttentionItem) => a.key.localeCompare(b.key);
 
-const bySeverity = (a: AttentionItem, b: AttentionItem) =>
-  rank(a.kind) - rank(b.kind) ||
-  compareAt(a.at, b.at, OLDEST_FIRST.has(a.kind) ? 1 : -1) ||
-  byKey(a, b);
+const bySeverity = (a: AttentionItem, b: AttentionItem, direction: 1 | -1) =>
+  (rank(a.kind) - rank(b.kind)) * direction ||
+  compareAt(a.at, b.at, OLDEST_FIRST.has(a.kind) ? direction : (-direction as 1 | -1)) ||
+  byKey(a, b) * direction;
 
 function sortItems(
   items: AttentionItem[],
@@ -463,7 +463,7 @@ function sortItems(
   return items.sort((a, b) => {
     if (sort === "latest") return compareAt(a.at, b.at, direction) || byKey(a, b);
     if (sort === "name") return (a.label.localeCompare(b.label) || byKey(a, b)) * direction;
-    return bySeverity(a, b) * direction;
+    return bySeverity(a, b, direction);
   });
 }
 

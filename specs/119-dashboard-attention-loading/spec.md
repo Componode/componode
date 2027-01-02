@@ -174,7 +174,7 @@ full-collection sweep, a read for an unopened tab, or a per-row read.
 ### Bounded loading
 
 - **FR-015**: Dashboard, sidebar badges, importer list and product detail MUST
-  NOT download a full collection to count or join it, request data for a tab
+  NOT, in the browser, download a full collection to count or join it, request data for a tab
   that is not open, send one request per row, or read an unbounded graph.
   Pickers opened by the user are exempt (ADR-130 decision 6).
 - **FR-016**: Page code MUST be split by route. Auth pages and the settings
