@@ -111,19 +111,21 @@ export function UxImportersPage() {
         actions={
           <div className="flex items-center gap-2">
             {isAdmin && (
-              <Button asChild variant="outline">
-                <Link to={ux("/importers/new/docker")}>
-                  <ContainerIcon data-icon="inline-start" />
-                  Guided Docker setup
-                </Link>
-              </Button>
+              <>
+                <Button asChild variant="outline">
+                  <Link to={ux("/importers/new/docker")}>
+                    <ContainerIcon data-icon="inline-start" />
+                    Guided Docker setup
+                  </Link>
+                </Button>
+                <Button asChild>
+                  <Link to={ux("/importers/new")}>
+                    <PlusIcon data-icon="inline-start" />
+                    Add importer
+                  </Link>
+                </Button>
+              </>
             )}
-            <Button asChild>
-              <Link to={ux("/importers/new")}>
-                <PlusIcon data-icon="inline-start" />
-                Add importer
-              </Link>
-            </Button>
           </div>
         }
       />

@@ -5030,6 +5030,9 @@ paths:
     get:
       tags: [Audit]
       summary: Per-entity history (paginated, spec 068)
+      description: >-
+        History of `import_agent` and `credential` records is ADMIN-only; other
+        roles get 403.
       parameters:
         - in: path
           name: entityType
@@ -5102,6 +5105,7 @@ paths:
                       hasNext: { type: boolean }
         "400": { $ref: "#/components/responses/ValidationFailed" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
 
   /audit/corrections:
     post:
@@ -6561,7 +6565,9 @@ components:
           description: >-
             Spec 040: server-composed one-line context (e.g. last-heartbeat
             + disconnect reason, run error summary, expiry distance);
-            null when the kind has nothing to add beyond the label
+            null when the kind has nothing to add beyond the label. For
+            non-ADMIN callers a `FAILED_RUN` detail is a general reason
+            derived from the run's error type
         href: { type: string }
         at: { type: string, format: date-time }
     CatalogCoverage:
@@ -7309,7 +7315,9 @@ components:
         agent:
           type: object
           nullable: true
-          description: Summary of the bound agent, null when unbound
+          description: >-
+            Summary of the bound agent; null when unbound, and always null for
+            non-ADMIN callers (`agentId` still identifies an agent-bound config)
           properties:
             id: { type: string, format: uuid }
             name: { type: string }
@@ -7537,7 +7545,9 @@ components:
         agentName:
           type: string
           nullable: true
-          description: Joined agent display name; null when run is in-process or agent was deleted
+          description: >-
+            Joined agent display name; null when run is in-process or agent was
+            deleted, and always null for non-ADMIN callers
         credentialIds:
           type: array
           nullable: true
@@ -7561,7 +7571,16 @@ components:
           nullable: true
           enum: [USER_REQUESTED, TARGET_DISABLED]
           description: Why the run was cancelled; null unless cancelRequestedAt is set
-        errorMessage: { type: string, nullable: true }
+        errorMessage:
+          type: string
+          nullable: true
+          description: >-
+            Failure text. Non-ADMIN callers get a general reason derived from
+            `errorType`
+        errorStack:
+          type: string
+          nullable: true
+          description: Stack text; always null for non-ADMIN callers
         errorType: { type: string, nullable: true }
         createdAt: { type: string, format: date-time }
     DockerTarget:
@@ -7618,7 +7637,15 @@ components:
         runId: { type: string, format: uuid }
         assetExternalId: { type: string, nullable: true }
         errorType: { type: string }
-        errorMessage: { type: string }
+        errorMessage:
+          type: string
+          description: >-
+            Error text. Non-ADMIN callers get a general reason derived from
+            `errorType`
+        errorStack:
+          type: string
+          nullable: true
+          description: Stack text; always null for non-ADMIN callers
         createdAt: { type: string, format: date-time }
     Credential:
       type: object
@@ -7713,7 +7740,10 @@ components:
         cadenceSeconds: { type: integer, minimum: 60, maximum: 86400 }
         vantage: { type: string, enum: [HUB, AGENT] }
         agentId: { type: string, format: uuid, nullable: true }
-        agentName: { type: string, nullable: true }
+        agentName:
+          type: string
+          nullable: true
+          description: Always null for non-ADMIN callers
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     UpdateMonitoringSetupInput:
@@ -7951,7 +7981,10 @@ components:
             - $ref: "#/components/schemas/UrlCheckLatest"
           nullable: true
         vantage: { type: string, enum: [HUB, AGENT] }
-        agentName: { type: string, nullable: true }
+        agentName:
+          type: string
+          nullable: true
+          description: Always null for non-ADMIN callers
         target:
           type: object
           nullable: true

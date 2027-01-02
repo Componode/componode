@@ -40,7 +40,10 @@ async function componentExists(componentId: string): Promise<void> {
 }
 
 /** Agent must exist and not be revoked (mirrors assertAgentAssignable). */
-export async function assertAgentUsable(agentId: string): Promise<void> {
+export async function assertAgentUsable(
+  agentId: string,
+  { nameAgent = true }: { nameAgent?: boolean } = {},
+): Promise<void> {
   const agent = await db
     .selectFrom("import_agents")
     .select(["id", "name", "revokedAt"])
@@ -50,7 +53,8 @@ export async function assertAgentUsable(agentId: string): Promise<void> {
     throw coded(`Import agent not found: ${agentId}`, 404, "AGENT_NOT_FOUND");
   }
   if (agent.revokedAt !== null) {
-    throw coded(`Agent "${agent.name}" has been revoked`, 400, "AGENT_INCOMPATIBLE");
+    const subject = nameAgent ? `Agent "${agent.name}"` : "The Import Agent";
+    throw coded(`${subject} has been revoked`, 400, "AGENT_INCOMPATIBLE");
   }
 }
 
@@ -101,6 +105,7 @@ export async function upsertSetup(
   componentId: string,
   input: UpdateMonitoringSetupInput,
   actor: Actor,
+  options: { nameAgent?: boolean } = {},
 ): Promise<MonitoringSetup> {
   const parsed = updateMonitoringSetupSchema.parse(input);
   await componentExists(componentId);
@@ -113,7 +118,7 @@ export async function upsertSetup(
     );
   }
   if (parsed.agentId) {
-    await assertAgentUsable(parsed.agentId);
+    await assertAgentUsable(parsed.agentId, options);
   }
 
   return db.transaction().execute(async (trx) => {

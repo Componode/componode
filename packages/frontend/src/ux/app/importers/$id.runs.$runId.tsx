@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { facetValue } from "@/api/list-query";
 import { useRunChanges, type RunChangesSortKey } from "@/api/hooks/audit";
+import { useSession } from "@/api/hooks/auth";
 import { useCredentials } from "@/api/hooks/credentials";
 import {
   useImporterConfig,
@@ -21,6 +22,7 @@ import { PageContainer } from "@/ux/components/patterns/page-header";
 import { ErrorState, ForbiddenState, NotFoundState, TableSkeleton } from "@/ux/components/patterns/states";
 import { Card } from "@/ux/components/ui/card";
 import { useSubListState } from "@/ux/hooks/use-sub-list-state";
+import { canAccess } from "@/ux/lib/nav";
 import { errorMessage, isForbidden, isNotFound } from "@/ux/lib/api-state";
 import { ux } from "@/ux/lib/paths";
 
@@ -28,8 +30,12 @@ export function UxRunDetailPage() {
   const { id, runId } = useParams<{ id: string; runId: string }>();
   const config = useImporterConfig(id ?? null);
   const run = useImporterRun(id ?? null, runId ?? null);
-  const credentials = useCredentials();
-  const users = useUsers();
+  const session = useSession();
+  const isAdmin = canAccess(session.data?.role ?? "VIEWER", "ADMIN");
+  // Credential labels are ADMIN-only data; other roles never ask (spec 118).
+  const credentials = useCredentials({ enabled: isAdmin });
+  // The user list is ADMIN-only too; it only names who triggered a run.
+  const users = useUsers({ enabled: isAdmin });
 
   const errorsList = useSubListState<RunErrorsSortKey>("createdAt");
   const [errorType, setErrorType] = useState("");
@@ -96,7 +102,7 @@ export function UxRunDetailPage() {
   }
 
   const apiRun = run.data.run;
-  const credential = apiRun.credentialIds?.length
+  const credential = isAdmin && apiRun.credentialIds?.length
     ? (credentials.data?.credentials.find((c) => c.id === apiRun.credentialIds?.[0]) ?? null)
     : null;
 
@@ -137,7 +143,10 @@ export function UxRunDetailPage() {
 
   return (
     <RunDetail
-      importer={mapImporterConfig(config.data.config, credentials.data?.credentials ?? [])}
+      importer={mapImporterConfig(
+        config.data.config,
+        isAdmin ? (credentials.data?.credentials ?? []) : null,
+      )}
       run={mapImportRun(
         apiRun,
         new Map((users.data?.users ?? []).map((u) => [u.id, u.displayName ?? u.username])),

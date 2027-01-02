@@ -3,6 +3,8 @@ import { CircleAlertIcon, CircleCheckIcon, Loader2Icon, RadioTowerIcon, SearchIc
 import { Link } from "react-router-dom"
 import { useValidatedTab } from "@/ux/lib/use-validated-tab"
 import { toast } from "sonner"
+import { useSession } from "@/api/hooks/auth"
+import { canAccess } from "@/ux/lib/nav"
 import { flags } from "@/ux/lib/flags"
 import { ConfirmDialog } from "@/ux/components/patterns/confirm-dialog"
 import { PageContainer, PageHeader } from "@/ux/components/patterns/page-header"
@@ -106,6 +108,10 @@ function Counter({ label, value }: { label: string; value: number }) {
 
 export function RunDetail({ importer, run, errors, changes, errorsList, changesList, credential }: RunDetailProps) {
   const cancel = useCancelImportRun()
+  const role = useSession().data?.role ?? "VIEWER"
+  const canCancel = canAccess(role, "EDITOR")
+  // Agent names and credential labels are ADMIN-only data (spec 118).
+  const isAdmin = canAccess(role, "ADMIN")
   const [tab, setTab] = useValidatedTab(TABS)
   // Debounced errorType filter — commits ~300 ms after typing stops.
   const [errorTypeInput, setErrorTypeInput] = useListSearch({
@@ -151,7 +157,7 @@ export function RunDetail({ importer, run, errors, changes, errorsList, changesL
           </>
         }
         actions={
-          active ? (
+          active && canCancel ? (
             cancelling ? (
               <Button variant="outline" disabled>
                 <Loader2Icon data-icon="inline-start" className="animate-spin" />
@@ -269,7 +275,9 @@ export function RunDetail({ importer, run, errors, changes, errorsList, changesL
             <Card>
               <CardHeader>
                 <CardTitle>Execution</CardTitle>
-                <CardDescription>Where the importer ran and which credential it used.</CardDescription>
+                <CardDescription>
+                  {isAdmin ? "Where the importer ran and which credential it used." : "Where the importer ran."}
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 <DescriptionList
@@ -279,25 +287,38 @@ export function RunDetail({ importer, run, errors, changes, errorsList, changesL
                       value: run.agentId ? (
                         <span className="flex flex-wrap items-center gap-2">
                           <RadioTowerIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                          <span>{run.status === "PENDING" ? "Waiting for agent" : "Ran on agent"}</span>
-                          <Link to={ux(`/agents/${run.agentId}`)} className="font-mono font-medium text-primary hover:underline">
-                            {run.agentName ?? run.agentId}
-                          </Link>
+                          {isAdmin ? (
+                            <>
+                              <span>{run.status === "PENDING" ? "Waiting for agent" : "Ran on agent"}</span>
+                              <Link to={ux(`/agents/${run.agentId}`)} className="font-mono font-medium text-primary hover:underline">
+                                {run.agentName ?? run.agentId}
+                              </Link>
+                            </>
+                          ) : (
+                            <>
+                              <span className="font-medium">Import agent</span>
+                              {run.status === "PENDING" && <span className="text-muted-foreground">(waiting)</span>}
+                            </>
+                          )}
                         </span>
                       ) : (
                         "In-process on the hub"
                       ),
                     },
-                    {
-                      label: "Credential",
-                      value: usedCredential ? (
-                        <Link to={ux(`/credentials/${usedCredential.id}`)} className="font-medium text-primary hover:underline">
-                          {usedCredential.label}
-                        </Link>
-                      ) : (
-                        "None"
-                      ),
-                    },
+                    ...(isAdmin
+                      ? [
+                        {
+                          label: "Credential",
+                          value: usedCredential ? (
+                            <Link to={ux(`/credentials/${usedCredential.id}`)} className="font-medium text-primary hover:underline">
+                              {usedCredential.label}
+                            </Link>
+                          ) : (
+                            "None"
+                          ),
+                        },
+                      ]
+                      : []),
                     { label: "Importer", value: <Link to={ux(`/importers/${importer.id}`)} className="text-primary hover:underline">{importer.label}</Link> },
                     { label: "Schedule", value: importer.scheduleLabel },
                   ]}

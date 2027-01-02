@@ -132,7 +132,9 @@ export interface ImporterConfig {
   enabled: boolean;
   /** `null` when the viewer may not read credentials. */
   credentialLabel: string | null;
-  /** Bound execution agent; null = in-process on the hub. */
+  /** Agent binding; set even when the ADMIN-only `agent` record is omitted. */
+  agentId?: string | null;
+  /** Bound execution agent; null = in-process on the hub or not permitted. */
   agent?: { id: string; name: string } | null;
   /** Bound agent is revoked or its policy no longer covers this importer. */
   agentIncompatible?: boolean;
@@ -140,7 +142,8 @@ export interface ImporterConfig {
   secretRefsDeprecated?: boolean;
   lastRun: {
     status: RunStatus;
-    at: string;
+    /** null while the run is still pending or running. */
+    at: string | null;
     processed: number;
     durationSec: number;
   } | null;

@@ -5,7 +5,7 @@ import {
   entityHistoryQuerySchema,
   correctionInputSchema,
 } from "@componode/core";
-import { requireRole } from "../plugins/rbac.js";
+import { hasPermission, requireRole } from "../plugins/rbac.js";
 import type { AuthenticatedRequest } from "../plugins/session.js";
 import { getActivityFeed, getEntityHistory } from "../services/audit-query-service.js";
 import { writeCorrection } from "../services/audit-service.js";
@@ -16,6 +16,13 @@ const paramsSchema = z.object({
   entityType: z.string().min(1).max(100),
   entityId: z.string().uuid(),
 });
+
+// History of admin-only records quotes their names and labels, so it needs the
+// same permission as reading the record (spec 118, ADR-142 d5).
+const RESTRICTED_HISTORY: Record<string, string> = {
+  import_agent: "agent:read",
+  credential: "credential:read",
+};
 
 export async function auditRoutes(app: FastifyInstance): Promise<void> {
   app.get("/audit/activity", {
@@ -44,6 +51,13 @@ export async function auditRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const { entityType, entityId } = params.data;
+    const permission = RESTRICTED_HISTORY[entityType];
+    if (permission && !hasPermission(req.user?.role ?? "VIEWER", permission)) {
+      return reply.status(403).send({
+        code: "AUTH_FORBIDDEN",
+        message: "Insufficient permissions for this action",
+      });
+    }
     const result = await getEntityHistory(entityType, entityId, parsed.data);
     return reply.status(200).send(result);
   });

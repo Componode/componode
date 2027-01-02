@@ -15,9 +15,10 @@ export type UserFilterKey = (typeof USER_FILTER_KEYS)[number];
  * Fetch-all sweep for pickers/lookups (spec 068 exempt surfaces) — pages
  * through GET /users at pageSize=100 and re-wraps rows in `{users}`.
  */
-export function useUsers() {
+export function useUsers({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["users", "all"],
+    enabled,
     queryFn: () =>
       fetchAllPages<User>((page) =>
         api<UserListResponse>(`/users${allPagesQueryString(page)}`),
