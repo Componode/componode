@@ -72,6 +72,7 @@ Constraints and the relevant ADRs.
 ├── .agents/skills/                # Canonical shared skills (repo-local + pinned external skills)
 ├── .devin/skills/                 # speckit-* only (spec-kit manifest-tracked)
 ├── .claude/skills/                # Claude Code skills (only place Claude reads them)
+├── .devin/agents/ .claude/agents/ .codex/agents/  # speckit-auto host subagents (ADR-free tooling, spec 116)
 ├── skills-lock.json               # Lockfile for externally installed skills (source + hash)
 ├── docs-site/                     # VitePress config and output
 └── scripts/                       # Deployment and validation scripts
