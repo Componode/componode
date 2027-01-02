@@ -1272,7 +1272,11 @@ async function worker(runId: string): Promise<void> {
 
     const reportPhase = async (name: string) => {
       if (controller.signal.aborted) return;
-      await updateRun(runId, { currentPhase: name });
+      try {
+        await updateRun(runId, { currentPhase: name });
+      } catch (err) {
+        runLogger.warn("phase write raced run finalization — discarded", { err });
+      }
     };
 
     let reportedSourceId: string | null = null;

@@ -901,6 +901,15 @@ file tracks shipped and upcoming work — update it when a spec completes.
   broader classes remain deferred, and runner-minute/wall-clock savings are
   intentionally unrealized and unmeasured in this phase.
 
+- `115-bugfix-import-phase-crash` � makes hub-side importer phase telemetry
+  best-effort when it races terminal run bookkeeping: the local executor now
+  contains the expected ADR-100 rejection with the same warn-and-discard
+  semantics already used for remote runs, preserving terminal immutability and
+  preventing a fire-and-forget `reportPhase` promise from crashing the backend
+  process. Regression coverage forces the database-write ordering
+  deterministically and proves both active phase visibility and terminal-row
+  integrity.
+
 ## Next — post-v1.1
 
 The shipped list above is the canonical inventory. The next initiative comes
