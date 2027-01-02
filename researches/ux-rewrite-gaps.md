@@ -1,5 +1,16 @@
 # UX Rewrite — Backend Gap Registry
 
+> **Research tracking**
+> - **Status:** `partially-implemented`
+> - **Grilling:** `partial`
+> - **Decisions:** item-specific (see individual gap entries)
+> - **Implementation:** partial: implemented through `specs/080-product-package-rollup` as recorded per entry
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `reverify`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The v1.1.x gap program shipped through spec 080, while G15-G19, G26-G28, G30, and G40 remain deferred and require explicit prioritization before specification.
+
 > **Purpose**: control file for the backend/API gaps discovered while porting
 > the v0 UX prototype (spec `029-ux-rewrite`). The new UX renders fallback
 > states behind flags in `packages/frontend/src/ux/lib/flags.ts`; each entry

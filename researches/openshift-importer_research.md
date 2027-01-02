@@ -1,5 +1,16 @@
 # OpenShift Importer Research
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-138`
+> - **Implementation:** `specs/097-openshift-importer` through `specs/106-openshift-agent-local-targets`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The OpenShift importer and its ratified inventory, SBOM/topology, certificate, storage, platform-object, registry-credential, and target-execution follow-ups shipped.
+
 **Purpose:** Assess Red Hat OpenShift Container Platform (OCP) as an importer
 source and propose the design for a read-only `openshift` Componode importer
 that follows the established importer UX and capabilities.

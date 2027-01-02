@@ -1,5 +1,16 @@
 # Web/API Importers, Product Map, and Component Relationship Views
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-126`, `ADR-127`, `ADR-128`
+> - **Implementation:** `specs/058-web-api-importer-journey`, `specs/059-product-map-topology`, `specs/060-component-relationships`, refined by `specs/061-topology-component-deps` and `specs/062-prototype-ux-parity`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** All three handoff features shipped, with later topology and prototype-parity refinements.
+
 > **Implementation status (2026-12-03):** All three handoff features are implemented: Web/API importer collections and managed checks shipped as spec `058`, Product Map topology as `059`, and Component Relationships as `060`; specs `061`-`062` subsequently refined topology lanes and prototype parity.
 
 > **Purpose**: Validate the two supplied journey specifications against

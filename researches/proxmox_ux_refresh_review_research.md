@@ -1,5 +1,16 @@
 # Proxmox importer: UX and contract refresh review
 
+> **Research tracking**
+> - **Status:** `awaiting-grilling`
+> - **Grilling:** `pending`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `grill`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** UX and contract review input for the proposed Proxmox importer; identity and completeness contradictions need grilling before specification.
+
 **Purpose:** Review the proposed Proxmox importer as an input to the visual-map and frontend plans, before grilling and specification.
 
 **Scope:** Research only; no importer implementation or ratified decision. Reviewed 2027-01-02 against Componode `5c6610d40eb31b50c4fa2ffadc8150b32ac6d207` and [the merged Proxmox proposal](./proxmox-importer_research.md). Proxmox is not among the eleven registered importer packages in [the current registry](../packages/core/src/importer-registry.ts).

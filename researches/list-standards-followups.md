@@ -1,5 +1,16 @@
 # Follow-up findings — spec 068 review & e2e debt
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `specs/069-list-standards-followups` feature decisions
+> - **Implementation:** `specs/069-list-standards-followups`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The reviewed list-standard follow-ups and stale Playwright expectations were corrected in spec 069.
+
 > **Implementation status (2026-12-03):** Implemented in spec `069-list-standards-followups`: the stale Playwright journey expectations were corrected for the shipped Map/relationships UI, and the list-standards cleanup decisions landed. The findings below remain the root-cause and review record.
 
 > **Purpose**: input document that became spec `069-list-standards-followups`.

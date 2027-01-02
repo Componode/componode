@@ -1,5 +1,16 @@
 # Component Taxonomy Research for Componode
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-013`, `ADR-014`
+> - **Implementation:** `specs/001-foundation`, `specs/003-component-catalog`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The two-level taxonomy and environment-as-instance decisions were ratified and shipped in the foundation/catalog model.
+
 > **Purpose**: Inform the foundational schema decision for the component-type
 > taxonomy of Componode — specifically how "components" (the building blocks a
 > Digital Product composes/depends on) should be classified, how polymorphism

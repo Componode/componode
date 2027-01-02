@@ -1,5 +1,16 @@
 # Prototype UX comparison research
 
+> **Research tracking**
+> - **Status:** `awaiting-grilling`
+> - **Grilling:** `pending`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** [UX refresh](./ux_importer_refresh_research.md)
+> - **Superseded by:** none
+> - **Next action:** `grill`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Prototype comparison evidence for the UX evolution program; none of its recommendations is ratified or implemented by this document.
+
 ## Purpose and scope
 
 Assess which ideas in the latest available `Componode/v0-componode-dpam` source should inform the next Componode UX plan. This is informative research for later grilling, ADRs, and specification; it does not authorize implementation or supersede existing decisions.

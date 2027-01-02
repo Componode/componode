@@ -1,5 +1,16 @@
 # Docker Importer — Implementation Tracking
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** multiple item-specific ADRs (see design inputs)
+> - **Implementation:** `specs/044-importer-source-core` through `specs/049-docker-hub-execution`, `specs/063-docker-importer-onboarding`, `specs/064-docker-importer-enrichment`, `specs/065-docker-infra-inventory`, `specs/070-app-auto-groups`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The Docker importer program tracked here is complete; this file remains a historical sequencing record, not executable tasks.
+
 **Status:** Unnumbered tracking document. This file sequences the approved
 strategy across spec-kit sessions; it is not a spec, plan, or executable
 `tasks.md`. Implementation authority always comes from the generated

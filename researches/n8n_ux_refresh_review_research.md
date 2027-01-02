@@ -1,5 +1,16 @@
 # n8n and imported-tag UX review
 
+> **Research tracking**
+> - **Status:** `awaiting-grilling`
+> - **Grilling:** `pending`
+> - **Decisions:** none
+> - **Implementation:** none
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `grill`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** UX and contract review input for the proposed n8n importer; settle its contradictions with the parent proposal before specification.
+
 **Purpose:** Review the proposed n8n importer and shared imported-tag signals against the refreshed Componode code, with emphasis on truthful health, visual dependencies, setup, and efficient reads.
 
 **Scope:** Documentation-only assessment. Informative, not ratified. Reviewed against `main` commit `5c6610d40eb31b50c4fa2ffadc8150b32ac6d207` on 2027-01-02. No implementation, live n8n access, workflow execution, or secret access was performed.

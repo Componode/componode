@@ -1,5 +1,16 @@
 # Docker Importer Hub Execution Research
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-122`
+> - **Implementation:** `specs/049-docker-hub-execution`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** Hub-or-Agent Docker execution shipped; retained as informative research input.
+
 **Status:** Research only. Grilling completed and design accepted on
 2026-11-01; implementation shipped in spec `049-docker-hub-execution`. This
 remains informative input, not an ADR, feature specification, implementation

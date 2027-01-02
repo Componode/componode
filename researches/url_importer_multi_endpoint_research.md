@@ -1,5 +1,16 @@
 # URL Importer and Multi-Endpoint Monitoring Research
 
+> **Research tracking**
+> - **Status:** `implemented`
+> - **Grilling:** `complete`
+> - **Decisions:** `ADR-123`, `ADR-124`, `ADR-125`, `ADR-126`
+> - **Implementation:** `specs/051-url-check-monitoring` through `specs/056-url-check-failure-policy`, `specs/058-web-api-importer-journey`
+> - **Refreshed by:** none
+> - **Superseded by:** none
+> - **Next action:** `none`
+> - **Last reviewed:** 2027-01-02
+> - **Resolution:** The ratified URL Check monitoring direction and importer-managed collection checks shipped; alerting and multi-location aggregation remain out of scope.
+
 > **Implementation status (2026-12-03):** The monitoring direction is implemented: core URL Checks shipped in spec `051`, operational probe bounds in `052`, component summaries in `053`, onboarding recovery in `054`, repeated-failure auto-disable in `056`, and importer-managed collection checks in `058`. Alerting and multi-location aggregation remain out of scope.
 
 > **Purpose**: Assess how an administrator should configure multiple URLs for
