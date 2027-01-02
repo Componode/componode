@@ -4,7 +4,9 @@
 
 **Scope:** Dashboard usefulness, professional data visualization, navigation, importer classification and journeys, frontend/data efficiency, and API reuse. Documentation only. Recommendations below are proposals, not ratified decisions or executable implementation tasks.
 
-**Assessment date:** 2027-01-01.
+**Initial assessment:** 2027-01-01. **Latest-main refresh:** 2027-01-02 at `5c6610d40eb31b50c4fa2ffadc8150b32ac6d207`.
+
+**Current handoff:** read the [latest-main and importer refresh](./ux_importer_refresh_research.md) alongside this plan. It integrates the merged Proxmox/n8n/shared-tag research, confirms that the assessed runtime surfaces have not changed since the initial baseline, and elevates the shared visual map into the delivery sequence. New importer capabilities remain proposals, not shipped functionality.
 
 ## 1. Read this before using the recommendations
 
@@ -145,7 +147,7 @@ Every displayed metric needs a server-owned definition, population, numerator, d
 | Monitoring coverage | Eligible instances with an enabled applicable URL Check / eligible instances | New eligibility decision. A database or repository is not automatically expected to have an HTTP check. Multiple checks on one instance count once in this ratio. |
 | Source freshness | Active monitored Sources grouped by fresh, stale, never successfully imported, and unknown; UNMONITORED separately | Define lateness relative to schedule/grace and last successful run. A recent failed run is not freshness success. Manual and file-based imports need explicit policy. |
 | External discovery coverage | Imported vs discoverable objects within a provider-declared scope, only when a trustworthy denominator exists | Do not claim organization-wide discovery completeness from configured importers alone. Otherwise show configured scope, known skips, and unknown external coverage. |
-| Potential product exposure | Distinct active dependent products reachable through an approved declared-relation traversal | New semantics and API. Never merge with ADR-112 health. Count each product once across shared/group/diamond paths. |
+| Potential product exposure | Distinct active dependent products reachable through an approved declared-relation traversal | New semantics and API, presented through the shared visual map and accompanying worklist. Never merge with ADR-112 health. Count each product once across shared/group/diamond paths. |
 
 Current semantics: [coverage service](../packages/backend/src/services/catalog-coverage-service.ts), [dashboard service](../packages/backend/src/services/dashboard-service.ts), [ADR-112](./adrs/ADR-112-product-health-rollup.md), and [vocabulary](../CONTEXT.md).
 
@@ -180,7 +182,7 @@ On failed refresh, retain the last successful result with its timestamp and an e
 | How complete is the catalog? | Separate bullet/progress bars for each facet | No weighted composite score; each bar opens its exact gap filter. |
 | How has a check behaved? | Availability line and latency line in separate aligned panels | Explicit units, window, sample count, missing buckets, and target if configured; avoid dual axes. |
 | How fresh are imported observations? | Ordered freshness buckets with counts | Make never imported, stale, and unmonitored visible; do not disguise them as zero age. |
-| Which products could be exposed? | Ranked table with criticality, reason/path, health, and evidence links | More actionable and cheaper than a full-catalog force graph. Keep the existing read-only Map for relationship inspection. |
+| Which products could be exposed? | Bounded deterministic visual map with selected paths, side inspector, and synchronized ranked worklist | The map is the primary relationship investigation surface. Fetch depth/expansions on demand; the table supplies an accessible equivalent and detailed comparison. |
 
 Avoid decorative gauges, 3-D, excessive doughnuts, smoothed lines that imply unobserved intermediate values, and animation on each poll. A chart should earn its space by enabling comparison or a decision that a number cannot.
 
@@ -246,8 +248,12 @@ Use one primary category for navigation, with capability tags for overlapping co
 | Web and API endpoints | Web URL, API URL | Endpoint Components/instances and managed URL Checks | Live. Explain collection/profile authoring and check execution separately. |
 | AI tools and protocols | MCP Server | Intended MCP server/tool discovery | Scaffold: no real MCP connection today. |
 | Software composition | SBOM File | Package inventory attached to an existing Component | Real document ingestion; not vulnerability scanning. Optional declared-edge behavior needs explicit explanation. |
+| Virtualization and private infrastructure | Proxmox VE (proposed) | Hosts, VMs/LXC, power-state snapshots and observed placement | Research only; identity/completeness decisions remain open. No guest application-health or backup-recoverability claim. |
+| Automation and integration | n8n (proposed) | Workflow/publication inventory and resolvable declared calls | Research only; publication is not execution success, and external system dependencies are incomplete. |
 
 Maturity sources: [importer index](../docs/importers/index.md), [AWS](../docs/importers/aws.md), [Azure](../docs/importers/azure.md), [Kubernetes](../docs/importers/kubernetes.md), [MCP](../docs/importers/mcp-server.md), [SBOM File](../docs/importers/sbom-file.md), and each linked importer guide. A category does not imply all advertised coverage is implemented.
+
+Proposed additions: [Proxmox research](./proxmox-importer_research.md), [n8n research](./n8n-importer_research.md), and the [refresh review](./ux_importer_refresh_research.md). The registry still contains eleven importers; these two proposed rows do not change availability or operational coverage totals.
 
 Proposed metadata for later contract design: `category`, explicit implementation status, supported coverage capabilities, and setup-guide reference. Derive execution constraints from existing manifest fields rather than duplicating them. Distinguish capability **supported by importer**, **enabled in configuration**, and **successfully observed in latest evidence**. A “BOM” badge must not mean all three.
 
@@ -367,12 +373,13 @@ These are research work packages, not allocated spec numbers or implementation a
 | R1 — Metric and loading correctness | Dashboard and drill-down agree; opening it does not download full configs | Ratify population/copy changes; reuse current contracts | Fixtures for retired/GONE/library/no-data; network assertions; role checks. |
 | R2 — Navigation and importer discovery | Users find the right importer and understand its real coverage | IA/category/maturity decisions | Tree-test tasks, category filters, scaffold disclosure, role-aware setup. |
 | R3 — Dashboard/chart foundation | Useful, consistent and accessible status/coverage views | R1; chart-library evaluation | Data-table equivalence, keyboard/light/dark/zoom, transfer and rendering budgets. |
+| R3M — Shared visual map foundation | Product and Component dependency exploration with groups, inspector, URL state, and list twin | Ratified graph presentation, bounded reads, cycle handling, and accessibility decisions | Selection/deep-link parity, group paths, hidden-error disclosure, and bounded expansion with current Docker/OpenShift data. |
 | R4 — Explain health | Product error leads to specific valid evidence | Provenance availability and ADR-112 explain contract | Badge/trace parity across environments, groups, empty/gone/retired/certificate cases. |
 | R5 — Monitoring and importer profiles | Operators inspect checks across the fleet and from their configuration | Batched summaries, profile materialization joins | Server pagination/filter tests, first-run state, no per-row fan-out, managed-edit links. |
-| R6 — Potential product exposure | Owners see declared dependent products and paths | Ratified traversal rules; R4 clarifies health distinction | Diamond/cycle/cap tests, deduplicated totals, no observed-topology causal inference. |
+| R6 — Impact and Infrastructure map lenses | Owners visually investigate dependent products and separately inspect shared observed infrastructure | R3M; ratified traversal/aggregation rules; R4 clarifies health distinction | Diamond/cycle/cap tests, deduplicated totals, source evidence, no observed-topology causal inference. |
 | R7 — Advanced preview/history | Safer configuration review and meaningful trends | Explicit history, preview, and outcome semantics | Preview/actual parity where claimed; honest partial results; retention and network restrictions. |
 
-R1 should precede new dashboard widgets. R4 and R5 can be planned independently once shared contracts are settled. R6 must not block useful direct health explanations. Scoping preview/probe separately avoids turning the initial UX improvement into a broad execution-engine rewrite.
+R1 should precede new dashboard widgets. R3M is a first-class workstream alongside R4 and R5 once shared contracts are settled. R6 must not block useful direct health explanations. Provider inventory and the shared map can progress as coordinated slices: see the refresh's proposed n8n/Proxmox sequence. Scoping preview/probe separately avoids turning the initial UX improvement into a broad execution-engine rewrite.
 
 ## 11. Verification scenarios for specification authors
 
