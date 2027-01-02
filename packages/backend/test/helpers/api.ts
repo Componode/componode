@@ -1,5 +1,6 @@
 import { sql } from "kysely";
 import { uuidv7 } from "uuidv7";
+import { drainImportRunQueueIfAvailable } from "./import-run-drain.js";
 
 /**
  * Shared helpers for Fastify app.inject()-based integration tests.
@@ -116,6 +117,14 @@ export async function createPersonInDb(
  * `import_runs`.
  */
 export async function truncateImportTables(db: import("kysely").Kysely<unknown>): Promise<void> {
+  // Spec 114 / issue #410: never truncate while an import worker is alive —
+  // post-completion passes keep writing after the terminal status write, and
+  // ACCESS EXCLUSIVE truncation against an in-flight worker is the deadlock
+  // source this helper exists in front of. Draining first makes the race
+  // impossible for workers already in the local queue rather than merely
+  // unlikely (residual seams — cron-fired runs, module resets, remote
+  // finalization — are documented in spec 114).
+  await drainImportRunQueueIfAvailable();
   await sql`
     TRUNCATE TABLE
       source_instance_memberships,

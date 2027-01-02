@@ -107,6 +107,20 @@ export function setRemoteRunDispatcher(d: RemoteRunDispatcher | null): void {
   remoteDispatcher = d;
 }
 
+/**
+ * Quiesce seam for test truncation/teardown (spec 114, issue #410): resolves
+ * when every queued and in-flight local import worker has fully finished —
+ * including the post-completion passes (suggestion/BOM/edge/topology) that run
+ * inside the worker after the terminal status write. Scope is the local
+ * queue only: agent-dispatched runs finalize post-terminal on the hub through
+ * a separate fire-and-forget frame queue (see remote-run-service), which
+ * this drain does not cover.
+ * Passive observation only: no pause, cancellation, or lifecycle change.
+ */
+export async function drainImportRunQueue(): Promise<void> {
+  await queue.onIdle();
+}
+
 // Shared run internals — reused by remote-run-service so remote runs get
 // identical upsert, reconciliation, and bookkeeping behavior (ADR-116).
 

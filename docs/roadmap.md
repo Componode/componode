@@ -900,6 +900,19 @@ file tracks shipped and upcoming work — update it when a spec completes.
   matrix or required check changes, CodeQL remains ungated, enforcement and
   broader classes remain deferred, and runner-minute/wall-clock savings are
   intentionally unrealized and unmeasured in this phase.
+- `114-bugfix-import-run-drain` — eliminates the `deadlock detected` /
+  destroyed-driver flake of issue #410 at its root: import workers run their
+  post-completion passes (suggestion/BOM/edge/topology) inside the queue task
+  after the terminal status write, so truncation or database teardown could
+  fire while a worker was still writing. The fix is a passive
+  `drainImportRunQueue()` quiesce seam wired into the two shared test
+  funnels — `truncateImportTables` and both `startTestDb` cleanup paths — so
+  the race becomes impossible for queued local workers rather than rare,
+  with zero production behavior change and zero per-test-file edits (the
+  cron/module-reset residuals are documented in the spec, and the remaining
+  writer-seam gaps are tracked in #414). Regression coverage pins the contract with a
+  gate-parked importer whose park is directly observed instead of a timing
+  race.
 
 - `115-bugfix-import-phase-crash` � makes hub-side importer phase telemetry
   best-effort when it races terminal run bookkeeping: the local executor now
