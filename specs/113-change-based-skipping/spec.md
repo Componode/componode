@@ -4,7 +4,7 @@
 
 **Created**: 2027-01-02
 
-**Status**: Draft
+**Status**: Shipped
 
 **Input**: User description: "Change-based skipping"
 
