@@ -909,8 +909,8 @@ file tracks shipped and upcoming work — update it when a spec completes.
   funnels — `truncateImportTables` and both `startTestDb` cleanup paths — so
   the race becomes impossible for queued local workers rather than rare,
   with zero production behavior change and zero per-test-file edits (the
-  cron/module-reset/remote-finalization residuals are documented in the spec
-  and tracked in #414). Regression coverage pins the contract with a
+  cron/module-reset residuals are documented in the spec, and the remaining
+  writer-seam gaps are tracked in #414). Regression coverage pins the contract with a
   gate-parked importer whose park is directly observed instead of a timing
   race.
 

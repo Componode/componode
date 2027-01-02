@@ -29,9 +29,11 @@ import-run-service.ts
   }
 
 test/helpers/import-run-drain.ts — drainImportRunQueueIfAvailable()
-  try/catch dynamic import of the service (exact worker-existence test:
-  workers exist only if the module evaluated, in which case the import
-  resolves from cache regardless of later env manipulation), then drain
+  try/catch dynamic import of the service (exact worker-existence test
+  within any single module instance graph: workers exist only if the
+  module evaluated, in which case the import resolves from cache regardless
+  of later env manipulation; vi.resetModules() orphaning is the documented
+  exception — see spec edge cases), then drain
 
 test/helpers/api.ts — truncateImportTables(db)
   await drainImportRunQueueIfAvailable()   // before TRUNCATE

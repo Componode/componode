@@ -26,8 +26,9 @@ import {
 // 2. truncateImportTables cannot overlap a live worker: a gate-parked
 //    importer holds the worker inside the queue lock-free (proven by the
 //    onParked flag, not merely the RUNNING status), so an undrained
-//    truncate deterministically commits during the park and every worker
-//    write lands after it — the deterministic form of the issue-#410 race.
+//    truncate commits during the park within a wide bounded window and
+//    every worker write lands after it — deterministic in practice, with
+//    the exact contract spelled out in the truncation test below.
 //    A literal terminal-edge race cannot discriminate because TRUNCATE
 //    blocks on worker row locks in both worlds.
 
